@@ -274,10 +274,61 @@ struct SchoolWorkspaceTests {
                                        memberships: [WorkspaceFixture.firstMembership, created]) }
         api.schoolHandler = { id in WorkspaceFixture.school(id, status: id == created.schoolId ? "DRAFT" : "ACTIVE") }
         let opened = await workspace.openCreatedSchool(schoolID: created.schoolId, membershipID: created.membershipId)
-        #expect(opened)
+        #expect(opened == .opened)
         #expect(workspace.membership == created)
         #expect(workspace.school?.id == created.schoolId && workspace.school?.status == "DRAFT")
         #expect(workspace.entryDestination == .prepareSchool)
+    }
+
+    /// #454 : un trajet démarré pendant la relecture du compte garde son école ; l’école créée n’est pas ouverte.
+    @Test func aTripStartedDuringTheAccountReadKeepsItsSchool() async {
+        let api = WorkspaceAPIStub(memberships: [WorkspaceFixture.firstMembership])
+        let workspace = SchoolWorkspace(api: api)
+        await workspace.loadAccount()
+        let created = SchoolMembership(membershipId: UUID(), schoolId: WorkspaceFixture.secondSchool,
+            schoolName: "École ouverte par code", roles: ["ADMIN"], grants: [], accessEpoch: 1)
+        var tripStarted = false
+        api.meHandler = {
+            tripStarted = true
+            return SchoolPerson(personId: api.person.personId, version: 2, displayName: "Compte de test", locale: "fr",
+                                memberships: [WorkspaceFixture.firstMembership, created])
+        }
+        let opened = await workspace.openCreatedSchool(schoolID: created.schoolId, membershipID: created.membershipId,
+                                                       mayOpen: { !tripStarted })
+        #expect(opened == .deferred)
+        #expect(workspace.membership == WorkspaceFixture.firstMembership)
+        #expect(workspace.school?.id == WorkspaceFixture.firstSchool)
+        #expect(workspace.person?.memberships.contains(created) == true)
+    }
+
+    /// #454 : une relecture en panne n’ouvre rien et se réessaie ; le nouvel essai ouvre l’école créée.
+    @Test func aFailedAccountReadLeavesTheCreatedSchoolToRetry() async {
+        let api = WorkspaceAPIStub(memberships: [WorkspaceFixture.firstMembership])
+        let workspace = SchoolWorkspace(api: api)
+        await workspace.loadAccount()
+        let created = SchoolMembership(membershipId: UUID(), schoolId: WorkspaceFixture.secondSchool,
+            schoolName: "École ouverte par code", roles: ["ADMIN"], grants: [], accessEpoch: 1)
+        api.meHandler = { throw SchoolAPIError.unavailable }
+        #expect(await workspace.openCreatedSchool(schoolID: created.schoolId, membershipID: created.membershipId) == .unavailable)
+        #expect(workspace.membership == WorkspaceFixture.firstMembership)
+        api.meHandler = { SchoolPerson(personId: api.person.personId, version: 2, displayName: "Compte de test", locale: "fr",
+                                       memberships: [WorkspaceFixture.firstMembership, created]) }
+        api.schoolHandler = { id in WorkspaceFixture.school(id, status: id == created.schoolId ? "DRAFT" : "ACTIVE") }
+        #expect(await workspace.openCreatedSchool(schoolID: created.schoolId, membershipID: created.membershipId) == .opened)
+        #expect(workspace.membership == created)
+    }
+
+    /// #454 : sans l’école affichée ni celle du reçu dans la relecture, la seule autre école du compte n’est pas
+    /// ouverte d’office à leur place.
+    @Test func openingTheCreatedSchoolNeverOpensTheOnlyOtherSchoolInstead() async {
+        let api = WorkspaceAPIStub(memberships: [WorkspaceFixture.firstMembership])
+        let workspace = SchoolWorkspace(api: api)
+        await workspace.loadAccount()
+        api.meHandler = { SchoolPerson(personId: api.person.personId, version: 2, displayName: "Compte de test", locale: "fr",
+                                       memberships: [WorkspaceFixture.secondMembership]) }
+        #expect(await workspace.openCreatedSchool(schoolID: WorkspaceFixture.secondSchool, membershipID: UUID()) == .unavailable)
+        #expect(workspace.membership == nil)
+        #expect(workspace.school == nil)
     }
 
     /// Une relecture qui ne rend pas l’adhésion du reçu n’ouvre rien à sa place : l’école à l’écran reste en place.
@@ -287,7 +338,7 @@ struct SchoolWorkspaceTests {
         await workspace.loadAccount()
         await workspace.selectSchool(WorkspaceFixture.firstMembership)
         let opened = await workspace.openCreatedSchool(schoolID: WorkspaceFixture.secondSchool, membershipID: UUID())
-        #expect(!opened)
+        #expect(opened == .unavailable)
         #expect(workspace.membership == WorkspaceFixture.firstMembership)
         #expect(workspace.school?.id == WorkspaceFixture.firstSchool)
     }

@@ -191,7 +191,9 @@ final class SchoolWorkspace {
         await loadAccountFromScratch()
     }
 
-    private func loadAccountFromScratch() async {
+    /// `selectsOnlySchool` à `false` (ouverture d’une école créée) : l’école d’une adhésion unique n’est pas choisie
+    /// d’office, l’appelant ouvre lui-même l’adhésion qu’il attend. L’école déjà à l’écran reste suivie.
+    private func loadAccountFromScratch(selectsOnlySchool: Bool = true) async {
         let preferredSchool = membership?.schoolId
         reset()
         let request = accountRequest
@@ -205,7 +207,7 @@ final class SchoolWorkspace {
             isLoadingAccount = false
             if let preferred = result.memberships.first(where: { $0.schoolId == preferredSchool }) {
                 await selectSchool(preferred)
-            } else if result.memberships.count == 1, let only = result.memberships.first {
+            } else if selectsOnlySchool, result.memberships.count == 1, let only = result.memberships.first {
                 await selectSchool(only)
             }
         } catch {
@@ -219,7 +221,7 @@ final class SchoolWorkspace {
     /// every five minutes. Only a change of rights in the current school reloads it; a network
     /// failure changes nothing, a refusal from the school closes the account as any read does.
     @discardableResult
-    func refreshAccount(minimumInterval: TimeInterval = 300, now: Date = Date()) async -> Bool {
+    func refreshAccount(minimumInterval: TimeInterval = 300, now: Date = Date(), selectsOnlySchool: Bool = true) async -> Bool {
         guard let current = confirmedPerson, !isLoadingAccount else { return false }
         if let accountReadAt, now.timeIntervalSince(accountReadAt) < minimumInterval { return true }
         let request = accountRequest
@@ -232,17 +234,19 @@ final class SchoolWorkspace {
             // Several screens can request a silent refresh at once. Only the latest
             // reading may replace the account and its rights, even within one session.
             guard request == accountRequest, refresh == accountRefresh else { return false }
-            guard result.personId == current.personId else { await loadAccountFromScratch(); return confirmedPerson != nil && !accessRevoked }
+            guard result.personId == current.personId else {
+                await loadAccountFromScratch(selectsOnlySchool: selectsOnlySchool); return confirmedPerson != nil && !accessRevoked
+            }
             applyAccount(result)
             try? restoreSelfIntents()
             guard let selected = membership else {
-                if result.memberships.count == 1, let only = result.memberships.first { await selectSchool(only) }
+                if selectsOnlySchool, result.memberships.count == 1, let only = result.memberships.first { await selectSchool(only) }
                 return true
             }
             guard let updated = result.memberships.first(where: { $0.schoolId == selected.schoolId }) else {
                 // No longer a member of this school.
                 clearSchool()
-                if result.memberships.count == 1, let only = result.memberships.first { await selectSchool(only) }
+                if selectsOnlySchool, result.memberships.count == 1, let only = result.memberships.first { await selectSchool(only) }
                 return true
             }
             if updated.membershipId != selected.membershipId || updated.accessEpoch != selected.accessEpoch
@@ -565,17 +569,27 @@ final class SchoolWorkspace {
         }
     }
 
+    /// Issue de « Ouvrir mon école » : ouverte, laissée de côté (un trajet a commencé pendant la relecture) ou pas
+    /// encore ouvrable (relecture en panne, adhésion absente, école illisible) ; ce dernier cas se réessaie sans rien recréer.
+    enum CreatedSchoolOpening: Equatable, Sendable { case opened, deferred, unavailable }
+
     /// Après « Ouvrir mon école » : le compte est relu, puis l’école créée par le code est ouverte, même quand le
-    /// compte avait déjà une autre école à l’écran. Seule l’adhésion rendue par le serveur pour ce compte est choisie ;
-    /// absente de la relecture (panne, droits changés), rien n’est ouvert à sa place. Rend `true` une fois ouverte.
-    @discardableResult
-    func openCreatedSchool(schoolID: UUID, membershipID: UUID) async -> Bool {
-        await loadAccount()
+    /// compte avait déjà une autre école à l’écran. Seule l’adhésion rendue par le serveur pour ce compte est choisie :
+    /// la relecture ne choisit aucune école d’office et, l’adhésion absente, rien n’est ouvert à sa place.
+    /// `mayOpen` est relu juste avant de changer d’école, sans attente entre les deux : un trajet démarré pendant la
+    /// relecture garde son école.
+    func openCreatedSchool(schoolID: UUID, membershipID: UUID, mayOpen: () -> Bool = { true }) async -> CreatedSchoolOpening {
+        if confirmedPerson != nil, !accessRevoked, !isLoadingAccount {
+            guard await refreshAccount(minimumInterval: 0, selectsOnlySchool: false) else { return .unavailable }
+        } else {
+            await loadAccountFromScratch(selectsOnlySchool: false)
+        }
         guard !accessRevoked, let created = confirmedPerson?.memberships.first(where: {
             $0.schoolId == schoolID && $0.membershipId == membershipID
-        }) else { return false }
+        }) else { return .unavailable }
+        guard mayOpen() else { return .deferred }
         if membership != created || school?.id != schoolID { await selectSchool(created) }
-        return membership?.membershipId == membershipID
+        return membership?.membershipId == membershipID && school?.id == schoolID ? .opened : .unavailable
     }
 
     func selectSchool(_ selected: SchoolMembership) async {
