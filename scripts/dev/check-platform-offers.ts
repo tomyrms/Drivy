@@ -20,6 +20,14 @@ export async function verifyPlatformOffers(options: {
   const step = (detail: string) => setStage(`offres et modules · ${detail}`);
   const count = async (sql: string, params: unknown[] = []) => (await administration.query(sql, params)).rows[0].n as number;
   const offerName = 'Messagerie seule · synthétique';
+  // La console masque ses rubriques pendant qu'elle relit la fiche : la base se relit jusqu'à l'état attendu, sans délai fixe.
+  const settled = async (read: () => Promise<number>, expected: number) => {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if (await read() === expected) return true;
+      await page.waitForTimeout(250);
+    }
+    return false;
+  };
 
   // Appel forcé depuis la session de l'école : mêmes en-têtes que l'application, sans passer par son interface.
   const call = (method: 'GET' | 'POST', path: string, body?: Record<string, unknown>) => schoolPage.evaluate(async ({ method, path, body }) => {
@@ -112,9 +120,13 @@ export async function verifyPlatformOffers(options: {
   assert(waiting.state === 'NOT_CONFIGURED' && entitled(waiting, 'COLLECTIVE_COURSES'), 'Avant sa date, l’école garde ses cours collectifs');
   assert((await createCourseType('Premiers secours avant la date · synthétique')).status === 201, 'Une offre programmée ne ferme rien avant sa date');
   await scheduled.getByRole('button', { name: `Annuler l’attribution prévue de ${offerName}`, exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler l’attribution', exact: true }).click();
-  await scheduled.waitFor({ state: 'hidden' });
-  assert(await assignments('CANCELLED') === 1, 'L’attribution programmée est annulée en base, sans être effacée');
+  const cancelDialog = page.getByRole('dialog');
+  await cancelDialog.getByRole('button', { name: 'Annuler l’attribution', exact: true }).click();
+  await cancelDialog.waitFor({ state: 'hidden' });
+  await panel.waitFor();
+  assert(await settled(() => assignments('CANCELLED'), 1) && await assignments('ACTIVE') === 0,
+    'L’attribution programmée est annulée en base, sans être effacée');
+  assert(await scheduled.count() === 0, 'La fiche ne montre plus d’offre programmée');
 
   step('attribution immédiate : la date d’effet se lit sur la fiche');
   await assign(null);
