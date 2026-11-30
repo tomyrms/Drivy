@@ -350,7 +350,7 @@ struct SchoolObservationThemeSettingsView: View {
 }
 
 /// Le libellé dispose de la largeur que laisse la poignée de déplacement.
-/// L’annonce et l’action accessibles restent celles de l’interrupteur natif.
+/// Le libellé visuel ne se lit qu’une fois, avec l’interrupteur natif.
 private struct SchoolObservationSettingsToggleStyle: ToggleStyle {
     let stacked: Bool
 
@@ -358,15 +358,13 @@ private struct SchoolObservationSettingsToggleStyle: ToggleStyle {
         if stacked {
             VStack(alignment: .leading, spacing: 0) {
                 configuration.label
+                    .accessibilityHidden(true)
                 Toggle(isOn: configuration.$isOn) { configuration.label }
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .frame(maxWidth: .infinity, minHeight: DrivyLayout.tapTarget, alignment: .trailing)
             }
-            .accessibilityRepresentation {
-                Toggle(isOn: configuration.$isOn) { configuration.label }
-                    .toggleStyle(.switch)
-            }
+            .accessibilityElement(children: .combine)
         } else {
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .toggleStyle(.switch)

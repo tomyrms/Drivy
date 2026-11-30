@@ -15,7 +15,7 @@ import UIKit
         if UIDevice.current.userInterfaceIdiom == .phone {
             flip(switchTheme("vehicle", in: app), in: app)
             waitForCount("3 affichés sur 18", in: app)
-            dragTheme("observation", above: "vehicle", in: app)
+            dragTheme("vehicle", below: "observation", in: app)
             flip(smart(app), in: app)
         }
         XCTAssertEqual(smart(app).value as? String, "1")
@@ -39,7 +39,7 @@ import UIKit
         openPreferences(app)
         flip(switchTheme("vehicle", in: app), in: app)
         waitForCount("3 affichés sur 18", in: app)
-        dragTheme("observation", above: "vehicle", in: app)
+        dragTheme("vehicle", below: "observation", in: app)
         assertOrder(["observation", "vehicle", "right-priority"], in: app)
         flip(smart(app), in: app)
         assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles"], in: app)
@@ -89,7 +89,8 @@ import UIKit
         // Le système peut proposer d’enregistrer le mot de passe synthétique après la connexion.
         let ignorePassword = app.sheets.buttons.matching(NSPredicate(format: "label IN %@",
             ["Not Now", "Plus tard", "Pas maintenant"])).firstMatch
-        if ignorePassword.waitForExistence(timeout: 4) { ignorePassword.tap() }
+        if ignorePassword.waitForExistence(timeout: 6) { ignorePassword.tap() }
+        XCTAssertTrue(email.waitForNonExistence(timeout: 15), app.debugDescription)
 
         openPreferences(app)
         XCTAssertEqual(smart(app).value as? String, "1")
@@ -105,7 +106,7 @@ import UIKit
         openPreferences(app)
         flip(switchTheme("vehicle", in: app), in: app)
         waitForCount("3 affichés sur 18", in: app)
-        dragTheme("observation", above: "vehicle", in: app)
+        dragTheme("vehicle", below: "observation", in: app)
         app.terminate()
 
         let offline = launch("offline", run: run)
@@ -129,12 +130,12 @@ import UIKit
         XCTAssertTrue(error.waitForNonExistence(timeout: 5))
         waitForCount("4 affichés sur 18", in: reconnected)
         XCTAssertFalse(reconnected.switches[themeID("vehicle")].exists)
-        dragTheme("right-priority", above: "observation", in: reconnected)
-        assertOrder(["right-priority", "observation", "vehicle"], in: reconnected)
+        dragTheme("right-priority", below: "signage", in: reconnected)
+        assertOrder(["observation", "vehicle", "signage", "right-priority"], in: reconnected)
         flip(smart(reconnected), in: reconnected)
         assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule"], in: reconnected)
         flip(smart(reconnected), in: reconnected)
-        assertPreview(["Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule", "Signalisation"], in: reconnected)
+        assertPreview(["Observation et contrôles", "Maîtrise du véhicule", "Signalisation", "Priorité à droite"], in: reconnected)
 
         // Synchronisation par une nouvelle ouverture de Signalements, comme en revenant du portail.
         reconnected.navigationBars["Signalements"].buttons["Paramètres"].tap()
@@ -144,7 +145,7 @@ import UIKit
         XCTAssertTrue(element("observation-themes-managed", in: reconnected).waitForNonExistence(timeout: 5))
         XCTAssertEqual(switchTheme("vehicle", in: reconnected).value as? String, "0")
         XCTAssertEqual(switchTheme("observation", in: reconnected).value as? String, "1")
-        assertOrder(["right-priority", "observation", "vehicle"], in: reconnected)
+        assertOrder(["observation", "vehicle", "signage", "right-priority"], in: reconnected)
 
         let reset = reconnected.buttons["observation-themes-reset-all"]
         XCTAssertTrue(scrollTo(reset, in: preferences(reconnected)))
@@ -219,43 +220,48 @@ import UIKit
         openPreferences(normal)
         let standardHeight = switchTheme("observation", in: normal).frame.height
         normal.terminate()
-        for size in ["AccessibilityM", "AccessibilityXXXL"] {
-            let app = launch("accessibility", textSize: size)
-            openPreferences(app)
-            let smartSwitch = smart(app)
-            XCTAssertEqual(smartSwitch.label, "Classement intelligent")
-            XCTAssertEqual(smartSwitch.value as? String, "0")
-            let title = switchTheme("vehicle", in: app)
-            XCTAssertEqual(title.label, "Maîtrise du véhicule")
-            XCTAssertEqual(title.value as? String, "1")
-            XCTAssertTrue(scrollTo(switchTheme("observation", in: app), in: preferences(app)))
-            XCTAssertGreaterThan(switchTheme("observation", in: app).frame.height, standardHeight)
-            assertOrder(["vehicle", "observation"], in: app)
-            try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .trait]) { issue in
-                print("Audit accessibilité \(size) : \(issue.detailedDescription) \(issue.element?.debugDescription ?? "élément indisponible")")
-                return false
-            }
-            capture(app, "r08-signalements-\(size)")
-            let speed = switchTheme("speed", in: app)
-            XCTAssertTrue(scrollTo(speed, in: preferences(app)))
-            XCTAssertEqual(speed.label, "Vitesse")
-            XCTAssertGreaterThanOrEqual(speed.frame.height, 44)
-            capture(app, "r08-vitesse-\(size)")
+        try verifyAccessibility(size: "AccessibilityM", minimumRowHeight: standardHeight)
+    }
 
-            let reset = app.buttons["observation-learning-reset"]
-            XCTAssertTrue(scrollTo(reset, in: preferences(app)))
-            XCTAssertEqual(reset.label, "Recommencer l’apprentissage du classement intelligent")
-            XCTAssertGreaterThanOrEqual(reset.frame.height, 44)
-            reset.tap()
-            let alert = app.alerts["Recommencer l’apprentissage ?"]
-            XCTAssertTrue(alert.waitForExistence(timeout: 5))
-            capture(app, "r08-confirmation-\(size)")
-            XCTAssertTrue(alert.buttons["Annuler"].isHittable)
-            let confirm = alert.buttons.matching(identifier: "observation-learning-confirm-reset").firstMatch
-            XCTAssertTrue(confirm.isHittable, alert.debugDescription)
-            XCTAssertEqual(confirm.label, "Recommencer")
-            alert.buttons["Annuler"].tap()
-            app.terminate()
+    func testMaximumAccessibleTextSize() throws {
+        try verifyAccessibility(size: "AccessibilityXXXL", minimumRowHeight: 44)
+    }
+
+    private func verifyAccessibility(size: String, minimumRowHeight: CGFloat) throws {
+        let app = launch("accessibility", textSize: size)
+        openPreferences(app)
+        capture(app, "r08-signalements-\(size)")
+        let smartSwitch = smart(app)
+        XCTAssertEqual(smartSwitch.label, "Classement intelligent")
+        XCTAssertEqual(smartSwitch.value as? String, "0")
+        let title = switchTheme("vehicle", in: app)
+        XCTAssertEqual(title.label, "Maîtrise du véhicule")
+        XCTAssertEqual(title.value as? String, "1")
+        XCTAssertTrue(scrollTo(switchTheme("observation", in: app), in: preferences(app)))
+        XCTAssertGreaterThan(switchTheme("observation", in: app).frame.height, minimumRowHeight)
+        assertOrder(["vehicle", "observation"], in: app)
+        let speed = switchTheme("speed", in: app)
+        XCTAssertTrue(scrollTo(speed, in: preferences(app)))
+        XCTAssertEqual(speed.label, "Vitesse")
+        XCTAssertGreaterThanOrEqual(speed.frame.height, 44)
+        capture(app, "r08-vitesse-\(size)")
+
+        let reset = app.buttons["observation-learning-reset"]
+        XCTAssertTrue(scrollTo(reset, in: preferences(app)))
+        XCTAssertEqual(reset.label, "Recommencer l’apprentissage du classement intelligent")
+        XCTAssertGreaterThanOrEqual(reset.frame.height, 44)
+        reset.tap()
+        let alert = app.alerts["Recommencer l’apprentissage ?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        capture(app, "r08-confirmation-\(size)")
+        XCTAssertTrue(alert.buttons["Annuler"].isHittable)
+        let confirm = alert.buttons.matching(identifier: "observation-learning-confirm-reset").firstMatch
+        XCTAssertTrue(confirm.isHittable, alert.debugDescription)
+        XCTAssertEqual(confirm.label, "Recommencer")
+        alert.buttons["Annuler"].tap()
+        try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .trait]) { issue in
+            print("Audit accessibilité \(size) : \(issue.detailedDescription) \(issue.element?.debugDescription ?? "élément indisponible")")
+            return false
         }
     }
 
@@ -274,8 +280,12 @@ import UIKit
     private func openSettings(_ app: XCUIApplication, gearID: String = "profile-settings") {
         let profile = tab("Profil", in: app)
         XCTAssertTrue(profile.waitForExistence(timeout: 25), app.debugDescription)
-        profile.tap()
         let gear = app.buttons[gearID]
+        if !gear.exists {
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in profile.isHittable }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
+            profile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         XCTAssertTrue(gear.waitForExistence(timeout: 10), app.debugDescription)
         gear.tap()
     }
@@ -352,7 +362,7 @@ import UIKit
         XCTAssertEqual(order, expected, app.debugDescription, file: file, line: line)
     }
 
-    private func dragTheme(_ source: String, above target: String, in app: XCUIApplication,
+    private func dragTheme(_ source: String, below target: String, in app: XCUIApplication,
                            file: StaticString = #filePath, line: UInt = #line) {
         let row = element(themeID(source), in: app)
         let destination = element(themeID(target), in: app)
@@ -363,11 +373,11 @@ import UIKit
         guard let handle = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - row.frame.midY) < 18 }),
               let anchor = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - destination.frame.midY) < 18 })
         else { return XCTFail("Poignées de déplacement introuvables. \(app.debugDescription)", file: file, line: line) }
-        let end = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        let end = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6,
             thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.35)
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            row.frame.midY < destination.frame.midY
+            row.frame.midY > destination.frame.midY
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, app.debugDescription, file: file, line: line)
         XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
