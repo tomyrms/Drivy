@@ -42,6 +42,10 @@ on:
         type: choice
         options: [gps, agenda, reports, reactivity, messaging, messaging-recovery, consent, drafts, profile, all]
         default: gps
+      affected:
+        description: 'Sélection d’après le diff contre master (scripts/ios/affected_tests.py) : tests métier et suites UI concernés sur un seul build iPhone ; seul, sans autre mode'
+        type: boolean
+        default: false
       ui_test_suite:
         description: 'Suites UI ou Classe/testMéthode séparées par des espaces (8 max), sur iPhone sans IPA ; ajouter ui_ipad=true pour l’iPad'
         type: string
@@ -97,12 +101,15 @@ concurrency:
   # d'avant faisait attendre jusqu'à 51 minutes derrière une exécution déjà dépassée (mesures du 31 octobre 2026).
   # Seule une qualification, qui fournit son SHA, reste sérialisée sur son candidat. Un nom de groupe ne doit pas
   # dépasser 400 caractères : aucune sélection n'y figure.
-  group: refonte-ios-${{ inputs.qualification_sha || github.run_id }}-${{ inputs.visual_only && 'visual' || inputs.unit_only && 'unit' || inputs.ui_test_suite != '' && 'ui' || 'tests' }}
+  group: refonte-ios-${{ inputs.qualification_sha || github.run_id }}-${{ inputs.affected && 'affected' || inputs.visual_only && 'visual' || inputs.unit_only && 'unit' || inputs.ui_test_suite != '' && 'ui' || 'tests' }}
   cancel-in-progress: false
 jobs:
   apple:
-    name: ${{ inputs.visual_only && 'Captures visuelles' || inputs.unit_only && format('Tests métier iPhone · {0}', inputs.unit_test_scope || 'gps') || inputs.ui_test_suite != '' && inputs.ui_ipad && 'Parcours UI iPhone et iPad' || inputs.ui_test_suite != '' && 'Parcours UI iPhone seul' || inputs.build_ipa && 'Campagne complète et IPA' || 'Campagne complète' }}
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: ${{ inputs.affected && 'Sélection d’après le diff · iPhone' || inputs.visual_only && 'Captures visuelles' || inputs.unit_only && format('Tests métier iPhone · {0}', inputs.unit_test_scope || 'gps') || inputs.ui_test_suite != '' && inputs.ui_ipad && 'Parcours UI iPhone et iPad' || inputs.ui_test_suite != '' && 'Parcours UI iPhone seul' || inputs.build_ipa && 'Campagne complète et IPA' || 'Campagne complète' }}
+    # affected=true : le job « Sélection d'après le diff » décide d'abord sur Ubuntu ; rien à jouer, aucun Mac.
+    # Sans affected, ce job est ignoré et la condition laisse passer tous les autres modes, qualification comprise.
+    needs: affected
+    if: ${{ !cancelled() && needs.affected.result != 'failure' && needs.affected.outputs.run != 'false' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: macos-26
     # Campagne complète iPhone puis iPad : 94 min le 27 octobre, coupée à 90.
     timeout-minutes: 150
@@ -122,6 +129,9 @@ jobs:
       DRIVY_IOS_FULL_CAMPAIGN: ${{ (inputs.full_campaign || inputs.qualification_sha != '') && '1' || '0' }}
       DRIVY_IOS_BUILD_IPA: ${{ inputs.build_ipa && '1' || '0' }}
       DRIVY_IOS_VISUAL_ONLY: ${{ inputs.visual_only && '1' || '0' }}
+      DRIVY_IOS_AFFECTED: ${{ inputs.affected && '1' || '0' }}
+      DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE: ${{ needs.affected.outputs.unit_test_scope }}
+      DRIVY_IOS_AFFECTED_UI_TEST_SUITE: ${{ needs.affected.outputs.ui_test_suite }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -135,6 +145,19 @@ jobs:
           source scripts/ios/test-selection.sh
           source scripts/ios/messaging-qualification.sh
           echo "relay_required=$relay_required" >> "$GITHUB_OUTPUT"
+          echo "run_ipad=$run_ipad" >> "$GITHUB_OUTPUT"
+          if [[ "$affected" == 1 ]]; then
+            {
+              echo '## Sélection d’après le diff · iPhone seul'
+              echo
+              echo 'Sélection, pas campagne complète : un vert ne vaut que pour les suites ci-dessous.'
+              echo
+              if [[ "$unit_only" == 1 || "$unit_with_ui" == 1 ]]; then echo '- Tests métier : toute la suite `DrivyTests`'; fi
+              for suite in ${ui_test_suite}; do echo "- Suite UI : \`$suite\`"; done
+              echo
+              echo 'Motifs dans le job « Sélection d’après le diff ». iPad et IPA : non joués.'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           if [[ "$unit_only" == 1 ]]; then
             echo "Tests métier iPhone : $unit_test_scope, sans UI, iPad ni IPA."
             printf '%s\n' "${test_options[@]}"
@@ -217,7 +240,7 @@ jobs:
               raise SystemExit('Accès au trousseau absent des entitlements du simulateur.')
           shutil.copyfile(matches[0], 'artifacts/ios/simulator-entitlements.plist')
           PY
-      - name: ${{ inputs.unit_only && format('Tests métier iPhone · {0}', inputs.unit_test_scope || 'gps') || inputs.ui_test_suite != '' && !inputs.ui_ipad && 'Parcours UI iPhone' || 'Tests et parcours iPhone puis iPad' }}
+      - name: ${{ inputs.affected && 'Sélection d’après le diff · iPhone' || inputs.unit_only && format('Tests métier iPhone · {0}', inputs.unit_test_scope || 'gps') || inputs.ui_test_suite != '' && !inputs.ui_ipad && 'Parcours UI iPhone' || 'Tests et parcours iPhone puis iPad' }}
         if: inputs.visual_only != true
         shell: bash
         run: bash scripts/ios/test-simulator.sh
@@ -237,11 +260,11 @@ jobs:
           DRIVY_VISUAL_HOT_SWITCH: ${{ inputs.visual_hot_switch && '1' || '0' }}
         run: bash scripts/ios/capture-screens.sh
       - name: Construire l'IPA pour iLoader
-        if: inputs.build_ipa == true && inputs.visual_only != true && inputs.unit_only != true && inputs.ui_test_suite == '' && inputs.qualification_sha == ''
+        if: inputs.build_ipa == true && inputs.visual_only != true && inputs.unit_only != true && inputs.ui_test_suite == '' && inputs.affected != true && inputs.qualification_sha == ''
         shell: bash
         run: bash scripts/ios/build-ipa.sh
       - name: Artefact IPA
-        if: inputs.build_ipa == true && inputs.visual_only != true && inputs.unit_only != true && inputs.ui_test_suite == '' && inputs.qualification_sha == ''
+        if: inputs.build_ipa == true && inputs.visual_only != true && inputs.unit_only != true && inputs.ui_test_suite == '' && inputs.affected != true && inputs.qualification_sha == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Drivy-unsigned-${{ github.sha }}
@@ -272,10 +295,12 @@ jobs:
       - name: Exiger le scénario FFI vers Fastify et PostgreSQL réellement exécuté
         if: always() && steps.selection.outputs.relay_required == '1'
         shell: bash
+        env:
+          RUN_IPAD: ${{ steps.selection.outputs.run_ipad }}
         run: |
           set -euo pipefail
           python3 scripts/messaging-relay-qualification.py artifacts/ios/test-reports/Tests/summary.json artifacts/ios/test-reports/Tests/tests.json
-          if [[ "$DRIVY_IOS_UNIT_ONLY" != 1 ]]; then
+          if [[ "$RUN_IPAD" == 1 ]]; then
             python3 scripts/messaging-relay-qualification.py artifacts/ios/test-reports/iPadTests/summary.json artifacts/ios/test-reports/iPadTests/tests.json
           fi
       - name: Exiger les preuves métier et UI iPhone ET iPad
@@ -362,3 +387,24 @@ jobs:
             done
           done
           echo "Captures imprimées : $count"
+  # Sélection d'après le diff (affected=true) : Ubuntu lit la différence avec master et choisit tests métier et suites UI.
+  # Même prudence que changed_domains.py : au moindre doute, toute la suite métier et la fumée UI. Placé après le job
+  # Apple pour qu'il reste le premier job du fichier.
+  affected:
+    name: Sélection d'après le diff
+    if: inputs.affected == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+      unit_only: ${{ steps.select.outputs.unit_only }}
+      unit_test_scope: ${{ steps.select.outputs.unit_test_scope }}
+      ui_test_suite: ${{ steps.select.outputs.ui_test_suite }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Tout l'historique : la base est le point de divergence avec origin/master.
+          fetch-depth: 0
+      - run: bash scripts/qualification/verify-checkout.sh
+      - id: select
+        run: python3 -B scripts/ios/affected_tests.py

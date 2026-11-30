@@ -141,6 +141,21 @@ test('un lancement iOS explicite ne dépend pas de la branche : ni file d’atte
   assert.match(ipa.concurrency.group, /github\.run_id/);
 });
 
+test('affected=true décide sur Ubuntu et ne touche ni la finale ni ses autres modes', () => {
+  const ios = workflows.get('refonte-ios.yml');
+  const final = workflows.get('validation-finale.yml');
+  assert.equal(ios.on.workflow_dispatch.inputs.affected.default, false);
+  assert.equal('affected' in ios.on.workflow_call.inputs, false);
+  assert.equal('affected' in final.jobs.ios.with, false);
+  assert.equal(Object.keys(ios.jobs)[0], 'apple');
+  assert.equal(ios.jobs.affected.if, 'inputs.affected == true');
+  assert.match(ios.jobs.affected['runs-on'], /^ubuntu-/);
+  assert.equal(ios.jobs.apple.needs, 'affected');
+  // Sans affected le job de sélection est ignoré : la condition doit laisser passer tous les autres modes.
+  assert.match(ios.jobs.apple.if, /!cancelled\(\)/);
+  assert.match(ios.jobs.apple.if, /needs\.affected\.outputs\.run != 'false'/);
+});
+
 test('la suite API est coupée en trois morceaux fusionnés, jamais filtrée', () => {
   const checks = workflows.get('qualification-checks.yml');
   const shards = checks.jobs.server;

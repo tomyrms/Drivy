@@ -8,6 +8,7 @@ root = Path(__file__).resolve().parents[2]
 suite = unittest.TestSuite()
 for directory, pattern in [('scripts/qualification', 'test_*.py'),
                            ('scripts/ios', 'test_test_selection.py'),
+                           ('scripts/ios', 'test_affected_tests.py'),
                            ('scripts/ios', 'test_visual_capture.py'),
                            ('infra/deploy', 'test_configure_identity_smtp.py'),
                            ('infra/deploy', 'test_install_api_release.py'),
