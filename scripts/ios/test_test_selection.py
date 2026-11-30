@@ -136,6 +136,41 @@ class TestSelection(unittest.TestCase):
         for suite in GPS_SUITES + AGENDA_SUITES + REPORT_SUITES + REACTIVITY_SUITES + MESSAGING_SUITES + MESSAGING_RECOVERY_SUITES:
             self.assertIsNotNone(re.search(r'\b(?:struct|class)\s+' + suite + r'\b', sources), f'Suite Swift absente : {suite}')
 
+    def test_affected_combines_unit_tests_and_ui_suites_in_one_selection(self):
+        self.assert_options(['-only-testing:DrivyTests', '-only-testing:DrivyUITests/LaunchTests',
+                             '-only-testing:DrivyUITests/NativeNavigationTests'],
+                            DRIVY_IOS_AFFECTED='1', DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE='all',
+                            DRIVY_IOS_AFFECTED_UI_TEST_SUITE='LaunchTests NativeNavigationTests')
+        self.assert_options(['-only-testing:DrivyTests'], DRIVY_IOS_AFFECTED='1', DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE='all')
+        self.assert_options(['-only-testing:DrivyUITests/LaunchTests'], DRIVY_IOS_AFFECTED='1',
+                            DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE='none', DRIVY_IOS_AFFECTED_UI_TEST_SUITE='LaunchTests')
+
+    def test_affected_is_iphone_only_and_starts_the_relay_with_the_whole_unit_suite(self):
+        script = 'set -euo pipefail; source scripts/ios/test-selection.sh; printf "%s %s" "$run_ipad" "$relay_required"'
+        for scope, suites, expected in [('all', 'LaunchTests', '0 1'), ('all', '', '0 1'), ('none', 'LaunchTests', '0 0')]:
+            with self.subTest(scope=scope, suites=suites):
+                result = subprocess.run([BASH, '-c', script], cwd=ROOT, text=True, capture_output=True, timeout=10,
+                                        env=environment(DRIVY_IOS_AFFECTED='1', DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE=scope,
+                                                        DRIVY_IOS_AFFECTED_UI_TEST_SUITE=suites))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)
+
+    def test_affected_refuses_manual_modes_and_invalid_selections(self):
+        base = {'DRIVY_IOS_AFFECTED': '1', 'DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE': 'all', 'DRIVY_IOS_AFFECTED_UI_TEST_SUITE': 'LaunchTests'}
+        cases = [
+            {'DRIVY_IOS_UNIT_ONLY': '1'}, {'DRIVY_IOS_VISUAL_ONLY': '1'}, {'DRIVY_IOS_UI_TEST_SUITE': 'LaunchTests'},
+            {'DRIVY_IOS_UI_IPAD': '1'}, {'DRIVY_IOS_FULL_CAMPAIGN': '1'}, {'DRIVY_IOS_BUILD_IPA': '1'},
+            {'DRIVY_IOS_UI_IPHONE_ONLY': '1'}, {'DRIVY_IOS_AFFECTED': 'yes'},
+            {'DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE': 'gps'}, {'DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE': ''},
+            {'DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE': 'none', 'DRIVY_IOS_AFFECTED_UI_TEST_SUITE': ''},
+            {'DRIVY_IOS_AFFECTED_UI_TEST_SUITE': 'UnknownTests'},
+            {'DRIVY_IOS_AFFECTED_UI_TEST_SUITE': 'LaunchTests;echo unsafe'},
+            {'DRIVY_IOS_AFFECTED_UI_TEST_SUITE': ' '.join(['LaunchTests'] * 9)},
+        ]
+        for case in cases:
+            with self.subTest(case=case):
+                self.assertNotEqual(self.selection(**{**base, **case}).returncode, 0)
+
     def test_ui_suite_and_method_are_preserved(self):
         self.assert_options(['-only-testing:DrivyUITests/VisualOrientationTests/testRequestedScreensAtRealOrientations'],
                             DRIVY_IOS_UI_TEST_SUITE='VisualOrientationTests/testRequestedScreensAtRealOrientations')
@@ -241,6 +276,28 @@ export -f xcodebuild xcrun python3 sleep
                         self.assertEqual('<IPAD>' in result.stdout, ipad)
                         self.assertEqual('<screenshot>' in result.stdout, ipad)
 
+    def test_affected_builds_once_and_runs_unit_and_ui_on_the_same_iphone(self):
+        expected = ['-only-testing:DrivyTests', '-only-testing:DrivyUITests/LaunchTests', '-only-testing:DrivyUITests/NativeNavigationTests']
+        selection = dict(DRIVY_IOS_AFFECTED='1', DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE='none',
+                         DRIVY_IOS_AFFECTED_UI_TEST_SUITE='LaunchTests NativeNavigationTests')
+        # Sans la suite métier : le relais n'est pas démarré, le script de simulateur peut donc tourner sans lui.
+        for build in [True, False]:
+            with self.subTest(build=build):
+                result = self.run_script(build=build, **selection)
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                calls = [line for line in result.stdout.splitlines() if line.startswith('xcodebuild')]
+                self.assertEqual(len(calls), 1, result.stdout)
+                self.assertEqual(re.findall(r'<(-only-testing:[^>]+)>', calls[0]), expected[1:])
+                self.assertNotIn('<IPAD>', result.stdout)
+                self.assertNotIn('<screenshot>', result.stdout)
+        # Avec la suite métier, le build compile les deux cibles d'un seul xcodebuild.
+        result = self.run_script(build=True, **{**selection, 'DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE': 'all'})
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        calls = [line for line in result.stdout.splitlines() if line.startswith('xcodebuild')]
+        self.assertEqual(len(calls), 1, result.stdout)
+        self.assertIn('<build-for-testing>', calls[0])
+        self.assertEqual(re.findall(r'<(-only-testing:[^>]+)>', calls[0]), expected)
+
     def test_ui_iphone_only_runs_selection_once_without_ipad_or_capture(self):
         expected = ['-only-testing:DrivyUITests/VisualOrientationTests/testRequestedScreensAtRealOrientations']
         for status in ['0', '65']:
@@ -312,6 +369,12 @@ export -f xcodebuild xcrun python3 sleep
         for name in ['full_campaign', 'build_ipa', 'ui_ipad']:
             self.assertRegex(workflow, name + r':\n        description: .*\n        type: boolean\n        default: false')
         self.assertEqual(workflow.count('if: inputs.build_ipa == true && '), 2)
+        # affected=true : sélection décidée sur Ubuntu, jamais par la finale ni avec l'IPA.
+        self.assertRegex(workflow, r'affected:\n        description: .*\n        type: boolean\n        default: false')
+        self.assertIn('    needs: affected\n', workflow)
+        self.assertIn("if: inputs.affected == true", workflow)
+        self.assertEqual(workflow.count("inputs.affected != true && inputs.qualification_sha == ''"), 2)
+        self.assertIn('python3 -B scripts/ios/affected_tests.py', workflow)
         # Une qualification est la campagne complète, sans que la finale ait à le dire.
         self.assertIn("DRIVY_IOS_FULL_CAMPAIGN: ${{ (inputs.full_campaign || inputs.qualification_sha != '') && '1' || '0' }}", workflow)
 

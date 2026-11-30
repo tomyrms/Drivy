@@ -11,8 +11,31 @@ full_campaign=${DRIVY_IOS_FULL_CAMPAIGN:-0}
 # L'iPad d'une suite UI ciblée est une demande explicite : le contrôle courant tourne sur l'iPhone seul.
 ui_ipad=${DRIVY_IOS_UI_IPAD:-0}
 build_ipa=${DRIVY_IOS_BUILD_IPA:-0}
+# Sélection d'après le diff (affected=true) : scripts/ios/affected_tests.py choisit, ce fichier valide et applique.
+# Tests métier et suites UI partagent alors un seul build et un seul simulateur iPhone ; jamais l'iPad ni l'IPA.
+affected=${DRIVY_IOS_AFFECTED:-0}
+unit_with_ui=0
 test_options=()
 ui_test_options=()
+
+[[ "$affected" == 0 || "$affected" == 1 ]] || { echo 'Mode affected invalide (0 ou 1).' >&2; exit 1; }
+if [[ "$affected" == 1 ]]; then
+  [[ "$unit_only" == 0 && "$visual_only" == 0 && -z "$ui_test_suite" && "$ui_iphone_only" == 0 && "$full_campaign" == 0 && "$ui_ipad" == 0 && "$build_ipa" == 0 ]] || {
+    echo 'affected=true choisit seul : ne pas y ajouter unit_only, ui_test_suite, ui_ipad, visual_only, full_campaign ni build_ipa.' >&2
+    exit 1
+  }
+  affected_unit_scope=${DRIVY_IOS_AFFECTED_UNIT_TEST_SCOPE:-}
+  affected_ui_suite=${DRIVY_IOS_AFFECTED_UI_TEST_SUITE:-}
+  [[ "$affected_unit_scope" == all || "$affected_unit_scope" == none ]] || { echo 'Sélection affected invalide (all ou none).' >&2; exit 1; }
+  [[ "$affected_unit_scope" == all || -n "$affected_ui_suite" ]] || { echo 'Sélection affected vide : rien à jouer.' >&2; exit 1; }
+  if [[ -z "$affected_ui_suite" ]]; then
+    unit_only=1
+    unit_test_scope=all
+  else
+    ui_test_suite=$affected_ui_suite
+    if [[ "$affected_unit_scope" == all ]]; then unit_with_ui=1; fi
+  fi
+fi
 
 [[ "$unit_only" == 0 || "$unit_only" == 1 ]] || { echo 'Mode métier invalide (0 ou 1).' >&2; exit 1; }
 [[ "$visual_only" == 0 || "$visual_only" == 1 ]] || { echo 'Mode visuel invalide (0 ou 1).' >&2; exit 1; }
@@ -27,7 +50,7 @@ ui_test_options=()
 [[ "$build_ipa" == 0 || "$full_campaign" == 1 ]] || { echo 'L’IPA ne se construit qu’avec la campagne complète ; sinon, utiliser le workflow « IPA d’essai · iLoader ».' >&2; exit 1; }
 # Aucun mode implicite : sans choix, un lancement sans paramètre rejouait toute la campagne puis construisait une IPA.
 [[ "$unit_only" == 1 || "$visual_only" == 1 || -n "$ui_test_suite" || "$full_campaign" == 1 ]] || {
-  echo 'Aucun mode choisi. Préciser unit_only=true (avec unit_test_scope), ui_test_suite="Suite ...", visual_only=true ou, pour tout rejouer, full_campaign=true.' >&2
+  echo 'Aucun mode choisi. Préciser unit_only=true (avec unit_test_scope), ui_test_suite="Suite ...", affected=true (d’après le diff), visual_only=true ou, pour tout rejouer, full_campaign=true.' >&2
   exit 1
 }
 [[ "$full_campaign" == 0 || ( "$unit_only" == 0 && "$visual_only" == 0 && -z "$ui_test_suite" ) ]] || { echo 'La campagne complète exclut les modes ciblés.' >&2; exit 1; }
@@ -53,6 +76,8 @@ if [[ -n "$ui_test_suite" ]]; then
     ui_test_options+=("-only-testing:DrivyUITests/$selection")
   done
   test_options=("${ui_test_options[@]}")
+  # affected=true : toute la suite métier avant les suites UI, dans le même xcodebuild et sur le même simulateur.
+  if [[ "$unit_with_ui" == 1 ]]; then test_options=(-only-testing:DrivyTests "${ui_test_options[@]}"); fi
 elif [[ "$unit_only" == 1 ]]; then
   if [[ "$unit_test_scope" == all ]]; then
     test_options=(-only-testing:DrivyTests)
@@ -116,7 +141,8 @@ fi
 # Start its disposable service for every selection that can discover it.
 relay_required=0
 if [[ -f apps/ios/DrivyTests/MatrixMessagingRelayIntegrationTests.swift \
-      && "$visual_only" == 0 && -z "$ui_test_suite" \
-      && ( "$unit_only" == 0 || "$unit_test_scope" == all || "$unit_test_scope" == messaging ) ]]; then
+      && "$visual_only" == 0 \
+      && ( "$unit_with_ui" == 1 || ( -z "$ui_test_suite" \
+           && ( "$unit_only" == 0 || "$unit_test_scope" == all || "$unit_test_scope" == messaging ) ) ) ]]; then
   relay_required=1
 fi
