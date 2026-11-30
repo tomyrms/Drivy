@@ -92,10 +92,7 @@ struct SchoolHomeView: View {
                 .environment(captureController)
             }
         }
-        // Refus commercial reçu par un client de l’école (#455) : l’offre a changé, ses droits sont relus sans attendre.
-        .onReceive(NotificationCenter.default.publisher(for: .drivySchoolModuleRefused)) { _ in
-            Task { await workspace.refreshEntitlements(minimumInterval: 0) }
-        }
+        .rereadsEntitlementsOnModuleRefusal(workspace)
         .onReceive(NotificationCenter.default.publisher(for: .drivyLessonsDidChange)) { notification in
             SchoolTodayMemory.forget(); SchoolAgendaMemory.forget()
             // Leçon terminée (ou absence) confirmée par l’école, depuis n’importe quel écran : le point d’Aujourd’hui
@@ -752,5 +749,15 @@ private struct CaptureReturnAccessory<Accessory: View>: ViewModifier {
 private enum CaptureReturnSupport {
     static var usesTabAccessory: Bool {
         if #available(iOS 26.1, *) { true } else { false }
+    }
+}
+
+private extension View {
+    /// Refus commercial reçu par un client de l’école (#455) : l’offre a changé, ses droits sont relus sans attendre.
+    /// Un modificateur nommé garde le corps de `SchoolHomeView` dans le budget d’inférence du compilateur.
+    func rereadsEntitlementsOnModuleRefusal(_ workspace: SchoolWorkspace) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .drivySchoolModuleRefused)) { (_: Notification) in
+            Task { await workspace.refreshEntitlements(minimumInterval: 0) }
+        }
     }
 }
