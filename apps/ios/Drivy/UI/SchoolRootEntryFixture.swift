@@ -10,6 +10,8 @@ import UIKit
         case staff = "draft-to-staff", administration = "draft-to-administration"
         /// « J’ai un code » with an existing account: the first opening response is lost, only its operation may be resent.
         case opening = "opening-existing-account"
+        /// Same server, an account created with the code and no school yet.
+        case openingNewAccount = "opening-new-account"
     }
     static let current: SchoolRootEntryFixture? = {
         guard let value = ProcessInfo.processInfo.environment["DRIVY_ROOT_ENTRY_SCENARIO"] else { return nil }
@@ -38,11 +40,11 @@ import UIKit
 
     private init(scenario: Scenario) {
         self.scenario = scenario
-        if scenario == .opening {
+        if scenario == .opening || scenario == .openingNewAccount {
             guard let run = ProcessInfo.processInfo.environment["DRIVY_ROOT_ENTRY_RUN"], UUID(uuidString: run) != nil else {
                 preconditionFailure("The opening scenario needs its run identifier.")
             }
-            openingRun = RootEntryOpeningRun(run: run)
+            openingRun = RootEntryOpeningRun(run: run, hasExistingSchool: scenario == .opening)
         } else {
             openingRun = nil
         }
@@ -162,6 +164,15 @@ import UIKit
             return try json(["schoolId": run.createdSchoolID.uuidString, "schoolName": opened.schoolName, "status": "DRAFT",
                              "membershipId": run.createdMembershipID.uuidString, "roles": opened.roles],
                             status: 201, url: url)
+        case "/v1/accounts":
+            // A new account only: an existing one never goes through account creation.
+            precondition(!run.hasExistingSchool, "The existing account must sign in, not create an account.")
+            struct Account: Decodable { let code: String; let firstName: String; let lastName: String; let email: String }
+            let account = try JSONDecoder().decode(Account.self, from: body)
+            precondition(SchoolInvitationCode.normalized(account.code) == RootEntryOpeningRun.code, "Unexpected opening code.")
+            precondition(account.email == RootEntryPasswordAuthorizer.email && !account.firstName.isEmpty && !account.lastName.isEmpty,
+                         "Unexpected account fields.")
+            return try json(["kind": "SCHOOL_OPENING"], status: 201, url: url)
         default:
             preconditionFailure("The opening fixture forbids this command.")
         }
@@ -169,8 +180,9 @@ import UIKit
 
     private var schools: [(SchoolDetails, UUID)] {
         guard let openingRun else { return [(school, membershipID)] }
-        var schools = [(details(openingRun.existingSchoolID, name: RootEntryOpeningRun.existingSchoolName, status: "ACTIVE"),
-                        openingRun.existingMembershipID)]
+        var schools = openingRun.hasExistingSchool
+            ? [(details(openingRun.existingSchoolID, name: RootEntryOpeningRun.existingSchoolName, status: "ACTIVE"),
+                openingRun.existingMembershipID)] : []
         if let opened = openingRun.opened {
             schools.append((details(openingRun.createdSchoolID, name: opened.schoolName, status: "DRAFT"), openingRun.createdMembershipID))
         }
@@ -182,8 +194,9 @@ import UIKit
                           roles: activated && scenario == .administration ? ["ADMIN"] : ["ADMIN", "INSTRUCTOR"], grants: [],
                           accessEpoch: activated && scenario == .administration ? 2 : 1)]
         }
-        var memberships = [SchoolMembership(membershipId: openingRun.existingMembershipID, schoolId: openingRun.existingSchoolID,
-                                            schoolName: RootEntryOpeningRun.existingSchoolName, roles: ["ADMIN"], grants: [], accessEpoch: 1)]
+        var memberships = openingRun.hasExistingSchool
+            ? [SchoolMembership(membershipId: openingRun.existingMembershipID, schoolId: openingRun.existingSchoolID,
+                                schoolName: RootEntryOpeningRun.existingSchoolName, roles: ["ADMIN"], grants: [], accessEpoch: 1)] : []
         if let opened = openingRun.opened {
             memberships.append(.init(membershipId: openingRun.createdMembershipID, schoolId: openingRun.createdSchoolID,
                                      schoolName: opened.schoolName, roles: opened.roles, grants: [], accessEpoch: 1))
@@ -262,8 +275,12 @@ import UIKit
     let createdMembershipID: UUID
     private let store: UserDefaults
 
-    init(run: String) {
+    /// The existing account is already ADMIN of another active school; the new account has no school at all.
+    let hasExistingSchool: Bool
+
+    init(run: String, hasExistingSchool: Bool) {
         self.run = run
+        self.hasExistingSchool = hasExistingSchool
         let store = UserDefaults(suiteName: "drivy.root-entry-fixture.opening.\(run)")!
         func stable(_ key: String) -> UUID {
             if let value = store.string(forKey: key), let id = UUID(uuidString: value) { return id }

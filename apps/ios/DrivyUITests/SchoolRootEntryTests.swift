@@ -74,10 +74,41 @@ import XCTest
         assertPreparation(app)
     }
 
+    /// #454 : le même parcours avec un compte créé par le code (aucune école auparavant) : la fixture refuse
+    /// toute création de compte au scénario du compte existant, et toute connexion autre que celle du compte créé.
+    func testNewAccountOpensItsSchoolWithACodeInPreparation() {
+        let app = launch("opening-new-account", run: UUID().uuidString)
+        defer { app.terminate() }
+        enterOpeningCode(app)
+        app.buttons["access-code-continue"].tap()
+        let firstName = app.textFields["access-first-name"]
+        XCTAssertTrue(firstName.waitForExistence(timeout: 10), app.debugDescription)
+        firstName.tap()
+        firstName.typeText("Responsable")
+        let lastName = app.textFields["access-last-name"]
+        lastName.tap()
+        lastName.typeText("exemple")
+        let email = app.textFields["access-email"]
+        email.tap()
+        email.typeText("responsable@example.invalid")
+        let secret = app.secureTextFields["access-password"]
+        secret.tap()
+        secret.typeText(UUID().uuidString)
+        app.buttons["access-register"].tap()
+        submitOpeningUntilTheResponseIsLost(app)
+
+        app.buttons["opening-submit"].tap()
+        let open = app.buttons["opening-open-school"]
+        XCTAssertTrue(open.waitForExistence(timeout: 25), app.debugDescription)
+        open.tap()
+        assertPreparation(app)
+        capture(app, name: "root-entry-opening-new-account")
+    }
+
     private static let createdSchoolName = "Auto-école du test"
 
-    /// « J’ai un code » → code d’ouverture → « J’ai déjà un compte » → connexion par le formulaire de l’app.
-    private func signInWithOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    /// Accueil déconnecté → « J’ai un code » → code d’ouverture saisi.
+    private func enterOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let withCode = app.buttons["school-sign-in-with-code"]
         XCTAssertTrue(withCode.waitForExistence(timeout: 25), app.debugDescription, file: file, line: line)
         withCode.tap()
@@ -85,6 +116,11 @@ import XCTest
         XCTAssertTrue(code.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
         code.tap()
         code.typeText("K7PQM2XR")
+    }
+
+    /// Code d’ouverture → « J’ai déjà un compte » → connexion par le formulaire de l’app.
+    private func signInWithOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        enterOpeningCode(app, file: file, line: line)
         app.buttons["access-code-sign-in"].tap()
         let email = app.textFields["access-sign-in-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
