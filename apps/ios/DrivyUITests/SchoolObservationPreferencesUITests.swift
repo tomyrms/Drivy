@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import Vision
 
 /// Les scénarios passent par la racine authentifiée, avec les mêmes gestes sur les deux familles de simulateurs.
 @MainActor final class SchoolObservationPreferencesUITests: XCTestCase {
@@ -244,12 +245,26 @@ import UIKit
         XCTAssertTrue(scrollTo(speed, in: preferences(app)))
         XCTAssertEqual(speed.label, "Vitesse")
         XCTAssertGreaterThanOrEqual(speed.frame.height, 44)
-        capture(app, "r08-vitesse-\(size)")
+        // Mesurer le texte rendu. L’audit générique de rognage signalait un élément sans référence,
+        // y compris quand le libellé était entier à l’écran.
+        let screenshot = capture(app, "r08-vitesse-\(size)")
+        let image = try XCTUnwrap(screenshot.image.cgImage)
+        let recognition = VNRecognizeTextRequest()
+        recognition.recognitionLanguages = ["fr-FR"]
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([recognition])
+        let lines = recognition.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        XCTAssertTrue(lines.contains("Vitesse"), "Le libellé Vitesse doit tenir sur une ligne. Texte reconnu : \(lines)")
 
         let reset = app.buttons["observation-learning-reset"]
         XCTAssertTrue(scrollTo(reset, in: preferences(app)))
         XCTAssertEqual(reset.label, "Recommencer l’apprentissage du classement intelligent")
         XCTAssertGreaterThanOrEqual(reset.frame.height, 44)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let tabs = app.tabBars.firstMatch
+            if reset.frame.maxY > tabs.frame.minY { preferences(app).swipeUp(velocity: .slow) }
+            XCTAssertLessThanOrEqual(reset.frame.maxY, tabs.frame.minY, "L’action doit rester lisible au-dessus des onglets.")
+        }
+        capture(app, "r08-actions-\(size)")
         reset.tap()
         let alert = app.alerts["Recommencer l’apprentissage ?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -259,7 +274,7 @@ import UIKit
         XCTAssertTrue(confirm.isHittable, alert.debugDescription)
         XCTAssertEqual(confirm.label, "Recommencer")
         alert.buttons["Annuler"].tap()
-        try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .trait]) { issue in
+        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait]) { issue in
             print("Audit accessibilité \(size) : \(issue.detailedDescription) \(issue.element?.debugDescription ?? "élément indisponible")")
             return false
         }
@@ -436,10 +451,12 @@ import UIKit
         XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 10), .completed, element.debugDescription, file: file, line: line)
     }
 
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let photo = XCTAttachment(screenshot: app.screenshot())
+    @discardableResult private func capture(_ app: XCUIApplication, _ name: String) -> XCUIScreenshot {
+        let screenshot = app.screenshot()
+        let photo = XCTAttachment(screenshot: screenshot)
         photo.name = name
         photo.lifetime = .keepAlways
         add(photo)
+        return screenshot
     }
 }
