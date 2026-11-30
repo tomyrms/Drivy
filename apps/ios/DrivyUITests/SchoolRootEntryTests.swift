@@ -125,8 +125,17 @@ import XCTest
         email.typeText("responsable@example.invalid")
         let secret = app.secureTextFields["access-password"]
         secret.tap()
+        // Le champ est déclaré « nouveau mot de passe » : iOS propose un mot de passe fort dans un panneau qui capte la
+        // frappe. Le test le referme et tape le sien, comme une personne qui choisit son mot de passe.
+        if app.buttons["GenerateStrongPasswordButton"].waitForExistence(timeout: 3) {
+            app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark", "Close")).firstMatch.tap()
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 2) { secret.tap() }
+        }
         secret.typeText(UUID().uuidString)
-        app.buttons["access-register"].tap()
+        let register = app.buttons["access-register"]
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: register)
+        waitForExpectations(timeout: 10)
+        register.tap()
         submitOpeningUntilTheResponseIsLost(app)
 
         app.buttons["opening-submit"].tap()
@@ -156,8 +165,8 @@ import XCTest
         // Le presse-papiers est rempli avant l’écran du code : le bouton système s’active dès qu’il y trouve du texte.
         UIPasteboard.general.string = Self.displayedOpeningCode
         let code = openCodeEntry(app, file: file, line: line)
-        let paste = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@", "access-code-paste",
-            ["Coller le code ou le lien", "Coller", "Paste"])).firstMatch
+        // Par son identifiant seulement : sur iPad, la barre du clavier porte aussi un bouton système « Coller ».
+        let paste = app.buttons["access-code-paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
         paste.tap()
         let pasted = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
