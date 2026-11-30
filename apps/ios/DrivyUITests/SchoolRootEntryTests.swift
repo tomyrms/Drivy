@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Real SchoolRootView, IdentitySession.restore, scenePhase and AppCoverPresenter; only I/O is synthetic.
@@ -74,6 +75,37 @@ import XCTest
         assertPreparation(app)
     }
 
+    /// #454 : un code tapé au clavier se met en forme XXXX-XXXX au fil de la frappe et permet de continuer. Chaque
+    /// caractère attend son affichage ; la valeur réellement affichée après chaque frappe accompagne l’échec éventuel.
+    func testTypedOpeningCodeIsFormattedWhileTyping() {
+        let app = launch("opening-new-account", run: UUID().uuidString)
+        defer { app.terminate() }
+        let code = openCodeEntry(app)
+        code.tap()
+        var typed = ""
+        var shownAfterEachKey: [String] = []
+        for character in Self.displayedOpeningCode where character != "-" {
+            code.typeText(String(character))
+            typed.append(character)
+            let expected = SchoolRootEntryTests.formatted(typed)
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "value == %@", expected), object: code)], timeout: 5)
+            shownAfterEachKey.append(code.value as? String ?? "?")
+        }
+        XCTAssertEqual(code.value as? String, Self.displayedOpeningCode,
+                       "Affiché après chaque frappe : \(shownAfterEachKey.joined(separator: " | "))")
+        let next = app.buttons["access-code-continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(next.isEnabled, "Affiché après chaque frappe : \(shownAfterEachKey.joined(separator: " | "))")
+        capture(app, name: "root-entry-opening-code-typed")
+    }
+
+    /// La mise en forme attendue du champ (`SchoolInvitationCode.formatted`), recopiée ici : la cible de test UI
+    /// ne compile pas le code de l’app.
+    private static func formatted(_ typed: String) -> String {
+        typed.count > 4 ? String(typed.prefix(4)) + "-" + String(typed.dropFirst(4)) : typed
+    }
+
     /// #454 : le même parcours avec un compte créé par le code (aucune école auparavant) : la fixture refuse
     /// toute création de compte au scénario du compte existant, et toute connexion autre que celle du compte créé.
     func testNewAccountOpensItsSchoolWithACodeInPreparation() {
@@ -106,27 +138,32 @@ import XCTest
     }
 
     private static let createdSchoolName = "Auto-école du test"
-    /// Le code d’ouverture que la fixture reconnaît (`SchoolRootEntryFixture.code`).
-    private static let openingCode = "K7PQM2XR"
+    /// Le code d’ouverture que la fixture reconnaît (`SchoolRootEntryFixture.code`), tel que le champ l’affiche.
+    private static let displayedOpeningCode = "K7PQ-M2XR"
 
-    /// Accueil déconnecté → « J’ai un code » → code d’ouverture saisi.
-    private func enterOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    /// Accueil déconnecté → « J’ai un code » : le champ du code, vide.
+    private func openCodeEntry(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let withCode = app.buttons["school-sign-in-with-code"]
         XCTAssertTrue(withCode.waitForExistence(timeout: 25), app.debugDescription, file: file, line: line)
         withCode.tap()
         let code = app.textFields["access-code-field"]
         XCTAssertTrue(code.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
-        code.tap()
-        // Le champ remet le code en forme (XXXX-XXXX) à chaque frappe ; tapé d’un bloc, il perdait des caractères pendant
-        // cette mise en forme (« K7PQ-M2 » au lieu de « K7PQ-M2XR »). Chaque caractère attend donc son affichage.
-        var typed = ""
-        for character in Self.openingCode {
-            code.typeText(String(character))
-            typed.append(character)
-            let shown = typed.count > 4 ? String(typed.prefix(4)) + "-" + String(typed.dropFirst(4)) : typed
-            expectation(for: NSPredicate(format: "value == %@", shown), evaluatedWith: code)
-            waitForExpectations(timeout: 10)
-        }
+        return code
+    }
+
+    /// Accueil déconnecté → « J’ai un code » → code d’ouverture collé par le bouton « Coller » de l’app.
+    private func enterOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // Le presse-papiers est rempli avant l’écran du code : le bouton système s’active dès qu’il y trouve du texte.
+        UIPasteboard.general.string = Self.displayedOpeningCode
+        let code = openCodeEntry(app, file: file, line: line)
+        let paste = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@", "access-code-paste",
+            ["Coller le code ou le lien", "Coller", "Paste"])).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
+        paste.tap()
+        let pasted = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", Self.displayedOpeningCode), object: code)], timeout: 10)
+        XCTAssertEqual(pasted, .completed, "Code affiché après collage : \(code.value as? String ?? "?") — \(app.debugDescription)",
+                       file: file, line: line)
     }
 
     /// Code d’ouverture → « J’ai déjà un compte » → connexion par le formulaire de l’app.
