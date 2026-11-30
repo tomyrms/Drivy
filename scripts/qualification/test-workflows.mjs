@@ -72,7 +72,7 @@ test('finale transmet le SHA figé sans appeler le wrapper', () => {
     assert.equal(final.jobs[name].with.qualification_sha, '${{ needs.resolve.outputs.sha }}');
     assert.equal(final.jobs[name].needs, 'resolve');
   }
-  assert.deepEqual(Object.keys(workflows.get('qualification-checks.yml').jobs).sort(), ['changes', 'documentation', 'server', 'web']);
+  assert.deepEqual(Object.keys(workflows.get('qualification-checks.yml').jobs).sort(), ['changes', 'documentation', 'server', 'server-report', 'web']);
   assert.deepEqual(Object.keys(workflows.get('qualification-checks.yml').on), ['workflow_call']);
 });
 
@@ -112,6 +112,9 @@ test('la sélection par chemins ne dispense jamais une qualification', () => {
   assert.equal(checks.jobs.web.needs, 'changes');
   assert.match(checks.jobs.server.if, /needs\.changes\.outputs\.server == 'true'/);
   assert.match(checks.jobs.web.if, /needs\.changes\.outputs\.web == 'true'/);
+  // Les morceaux API gardent la même sélection ; le check stable tourne même si un morceau échoue ou est annulé.
+  assert.deepEqual(checks.jobs['server-report'].needs, ['changes', 'server']);
+  assert.match(checks.jobs['server-report'].if, /^always\(\) && .*needs\.changes\.outputs\.server == 'true'/);
   // La vérification documentaire reste inconditionnelle.
   assert.equal(checks.jobs.documentation.needs, undefined);
 });
@@ -151,4 +154,22 @@ test('affected=true décide sur Ubuntu et ne touche ni la finale ni ses autres m
   // Sans affected le job de sélection est ignoré : la condition doit laisser passer tous les autres modes.
   assert.match(ios.jobs.apple.if, /!cancelled\(\)/);
   assert.match(ios.jobs.apple.if, /needs\.affected\.outputs\.run != 'false'/);
+});
+
+test('la suite API est coupée en trois morceaux fusionnés, jamais filtrée', () => {
+  const checks = workflows.get('qualification-checks.yml');
+  const shards = checks.jobs.server;
+  assert.deepEqual(shards.strategy.matrix.shard, [1, 2, 3]);
+  assert.equal(shards.strategy['fail-fast'], false);
+  // Chaque morceau a sa base et son Mailpit : fileParallelism: false reste valable.
+  assert.deepEqual(Object.keys(shards.services).sort(), ['mailpit', 'postgres']);
+  const run = shards.steps.map(step => step.run ?? '').join('\n');
+  assert.match(run, /--shard=\$\{\{ matrix\.shard \}\}\/3 /);
+  assert.doesNotMatch(run, /--changed|--related|\.only/);
+  const report = checks.jobs['server-report'];
+  assert.equal(report.name, 'Contrats, droits et PostgreSQL');
+  const merge = report.steps.map(step => step.run ?? '').join('\n');
+  assert.match(merge, /--merge-reports=/);
+  assert.match(merge, /evidence\.py vitest .* --expected-files /);
+  assert.match(merge, /test "\$SHARDS_RESULT" = success/);
 });
