@@ -143,13 +143,15 @@ Passerelle : `apps/web/server/platform-routes.ts` (liste fermée étendue : tout
 
 ## iPhone et iPad
 
-Le code est écrit sans compilateur Swift (aucune toolchain sur ce poste) : il n'a jamais été compilé ni exécuté.
+Compilé et testé sur le runner Apple (`refonte-ios.yml`, tests métier, simulateur) le 30 novembre 2026 ; jamais vu sur un appareil.
 
 - `SchoolEntitlements` (modèle, `SchoolEntitlementsPolicy`, protocole `SchoolEntitlementsReading`) ; `DrivyAPIClient` l'adopte. Le protocole `SchoolAPI` n'est pas étendu (ses doublons de test se briseraient) ; `SchoolWorkspace` retient la source par défaut à partir de `api`.
 - `SchoolWorkspace` lit les droits à la sélection d'une école active (lecture forcée), au retour au premier plan et avec les sources de l'agenda, au plus une fois toutes les 300 secondes, ou dès que `nextChangeAt` est passé. Il écarte toute réponse arrivée après un changement d'école, vide les droits en quittant l'école, et garde la projection précédente après une panne (hors ligne, API plus ancienne qui répond 404, 401, 403, réponse invalide) sans jamais retirer l'accès au compte.
 - **Affichage ouvert par défaut** : sans lecture aboutie, ou pour un module non cité, `isEntitled` rend vrai. Seule la création d'un cours collectif (nouvel usage) se ferme (« Planifier une leçon » reste proposé). Un vieux client ou un client hors ligne n'est donc jamais une autorité, ni dans un sens ni dans l'autre.
-- Refus nommé : `MessagingFailure.moduleNotEntitled` (le message est conservé sur l'appareil, la file d'envoi s'arrête sans rien perdre, le refus se dit une fois) et un message dédié pour les cours collectifs, au lieu d'un « accès retiré ».
-- Tests Swift écrits : `SchoolEntitlementsTests.swift` (12 tests : décodage, modules inconnus jamais fermés, projections refusées, cadence, route et en-têtes du client, 404, absence de source, lecture à l'entrée, panne sans effet sur le compte, module rétabli à la lecture suivante, sortie d'école, réponse tardive d'une autre école), un cas ajouté à `SchoolCourseClientTests.swift` et un à `MessagingHTTPTransportTests.swift`. Jamais compilés ni joués.
+- Refus nommé : `MessagingFailure.moduleNotEntitled` (le message est conservé sur l'appareil, la file d'envoi s'arrête sans rien perdre, le refus se dit une fois), `MessagingMediaTransportFailure.moduleNotEntitled` pour une pièce jointe (« La messagerie n'est pas incluse dans l'offre de l'école. », la pièce reste et se renvoie), et `SchoolPlanningFailure.notEntitled(titre)` pour les cours collectifs. Le client des cours lisait le 403 avant son code et rendait « accès retiré » : le refus commercial est maintenant testé en premier, il garde la fiche et ses inscrits.
+- Usage nouveau fermé à l'écran sans le module : « S'inscrire », « Rejoindre la liste d'attente », « Accepter la place » et « Inscrire un élève » laissent place à « Inscriptions fermées pour le moment. ». Refuser une place, quitter la liste et annuler une inscription restent possibles (`SchoolCourseLearnerAction.isNewUse`, même partage que le serveur). Une fiche déjà ouverte suit le droit sans être rouverte.
+- Un refus `MODULE_NOT_ENTITLED` reçu par un client de l'école (cours, messages, pièces jointes) publie `drivySchoolModuleRefused` ; l'accueil relit alors les droits de l'école courante sans attendre la fenêtre de 300 secondes. Le signal ne porte ni identifiant ni texte du serveur.
+- Tests Swift : `SchoolEntitlementsTests.swift` (décodage, modules inconnus jamais fermés, projections refusées, cadence, route et en-têtes, 404, lecture à l'entrée, panne sans effet sur le compte, module rétabli, sortie d'école, réponse tardive d'une autre école, refus nommé et titre trop long) ; `SchoolCourseClientTests.swift` (partage usage nouveau / retrait, refus nommé jamais confondu avec une perte d'accès, inscription refusée qui garde la fiche et relit les droits, aucun engagement nouveau envoyé sans le module mais annulation acceptée, fiche ouverte qui suit le droit, inscription par l'équipe fermée) ; transports et états des médias de la messagerie.
 
 ## Concurrence et idempotence
 
@@ -162,21 +164,20 @@ Mêmes règles que les lots précédents : chaque mutation porte `Idempotency-Ke
 3. **Instantané dans l'attribution** : modifier ou archiver une offre ne change jamais une école déjà attribuée.
 4. **Un ajustement suit son attribution** : il s'arrête quand une autre attribution prend effet, au lieu de glisser silencieusement sur la suivante.
 5. **Nouvelle attribution remplace la programmée** : jamais deux échéances concurrentes.
-6. **Seule la création d'un cours se ferme sur l'iPhone** ; les autres surfaces gardent leur affichage et laissent le serveur refuser avec son message français.
+6. **Sur l'iPhone, se ferment la création d'un cours et les engagements nouveaux** (s'inscrire, liste d'attente, accepter une place, inscrire un élève) ; les autres surfaces gardent leur affichage et laissent le serveur refuser avec son message français.
 7. **Droit `MANAGE_OFFERS`** : ajouté à `platformRights` et accordé au niveau unique `COMMERCIAL` ; il apparaît dans l'aperçu d'une invitation.
 8. **Volumes seulement dans l'aperçu** : jamais un contenu, un nom ou un message ; l'opérateur ne voit aucune donnée pédagogique.
 
 ## Limites connues
 
 - L'affichage ouvert par défaut de l'iPhone suppose que le serveur refuse : c'est le cas pour tous les chemins listés dans la matrice, et c'est ce que les tests d'intégration vérifient. Un chemin d'écriture ajouté plus tard sans `requireModule` resterait ouvert.
-- Le transport des médias de la messagerie traduit encore un 403 `MODULE_NOT_ENTITLED` en « accès modifié » (`.accessChanged`) au lieu du refus nommé ; le serveur refuse correctement, seul le message diffère.
-- Sur l'iPhone, le bouton « S'inscrire » de l'élève et l'ouverture d'un brouillon de cours existant ne sont pas masqués : le serveur refuse avec le message français.
-- La lecture des droits sur l'iPhone n'est pas déclenchée par un refus `MODULE_NOT_ENTITLED` : la mise à jour vient du prochain retour au premier plan, de l'agenda ou de la fenêtre de 300 secondes.
+- Sur l'iPhone, l'ouverture d'un brouillon de cours existant n'est pas masquée : le serveur refuse ses modifications avec le message français.
+- `SchoolLessonChangeClient` et `SchoolExamClient` lisent encore un 403 avant son code : une suspension (#461) y apparaîtrait comme un accès retiré. Hors du périmètre des modules de ce lot.
 - Aucun envoi de courriel ni de notification à l'école lors d'un changement d'offre (pas de SMTP, CC1.1) ; l'école le constate à la prochaine lecture.
 - L'aperçu d'une attribution est un calcul instantané : si les droits changent entre l'aperçu et l'envoi, la version (`If-Match`) fait refuser et recharger.
 - Le catalogue vit en deux copies (table et modèle) : un test d'intégration les compare, mais ajouter un module sans les tenir ensemble échoue seulement dans ce test.
-- Aucun test de ce lot n'a tourné (règle du porteur) : les gardes, les triggers, les fonctions SQL et la migration elle-même n'ont été exécutés ni sur PostgreSQL ni en CI. Seuls le typecheck et le build ont été passés.
-- Non vérifié : appareil physique, VoiceOver, GPS, iOS (Swift jamais compilé ici), console contre la vraie API dans un navigateur, déploiement.
+- Tests exécutés le 30 novembre 2026 : `platform-offers.integration.test.ts` et les tests de modèle et de contrat des offres sur PostgreSQL 17 locale (54/54) ; tests métier iOS sur le runner Apple (run 46394858087 : 713 tests XCTest et 1 340 tests Swift Testing, aucun échec) ; recette navigateur (run 46401426617 sur une fusion d'essai avec #491, 179 contrôles réussis) `check-platform-offers.ts` (console → BFF → API → PostgreSQL, appelée par la recette d'ouverture d'école) : création d'une offre, attribution programmée lisible puis annulée, attribution immédiate avec sa date d'effet, appel forcé refusé (403 `MODULE_NOT_ENTITLED`, rien d'écrit), l'école qui tente de s'accorder un module (403), réactivation par ajustement sans perte.
+- Non vérifié : appareil physique, VoiceOver, déploiement.
 
 ## À savoir pour #456 (conditions commerciales)
 

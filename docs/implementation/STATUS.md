@@ -1,3 +1,11 @@
+## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
+
+- Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, à jour de #491 avant la PR. Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).
+- iPhone/iPad : le client des cours lit le refus commercial (403 `MODULE_NOT_ENTITLED`) avant tout autre 403 et ne le confond plus avec une perte d'accès ; sans le module, « S'inscrire », la liste d'attente, « Accepter la place » et « Inscrire un élève » sont fermés (« Inscriptions fermées pour le moment. »), refuser, quitter et annuler restent ; une pièce jointe refusée garde sa cause ; tout refus commercial fait relire les droits de l'école sans attendre.
+- Recette navigateur `scripts/dev/check-platform-offers.ts`, appelée par la recette d'ouverture d'école : offre créée depuis la console, attribution programmée lisible puis annulée, attribution immédiate datée, appel forcé refusé, école qui ne s'accorde rien, réactivation sans perte. Le workflow suit désormais `scripts/dev/check-platform-*.ts`.
+- **Exécuté** : tests API des offres sur PostgreSQL 17 locale 54/54 ; tests métier iOS sur le runner Apple (run 46394858087, 713 XCTest et 1 340 Swift Testing, aucun échec) ; recette navigateur (run 46401426617, 179 contrôles réussis).
+- **À qualifier** : appareil physique et VoiceOver pour les inscriptions fermées et le refus d'une pièce jointe.
+
 ## 23 novembre 2026 — R01-T11 : préparation de la mise en service (#463)
 
 - Branche `tomyrms/r01-t11-qualification`, issue de T10. Aucune PR, rien de fusionné, déployé ni poussé. L'issue reste ouverte.
