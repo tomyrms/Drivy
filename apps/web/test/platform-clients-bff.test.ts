@@ -14,6 +14,8 @@ afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())
 const secret = () => randomBytes(32).toString('base64url');
 const iso = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toISOString();
 const openingPattern = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+/** Un code d'ouverture dans un corps JSON, mais pas deux groupes de chiffres d'un UUID aléatoire (…-4953-9747-…). */
+const openingInBody = /(?<![0-9a-fA-F-])[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}(?![0-9a-fA-F-])/;
 const key = randomUUID();
 
 const setup = { step: 'IDENTITY', stepsDone: 2, stepsTotal: 6, completedAt: null, savedAt: null };
@@ -129,11 +131,13 @@ test('anonyme, origine étrangère ou jeton CSRF faux : aucun appel à l’API p
 
 test('lectures : requête reconstruite champ par champ, champs inconnus retirés, forme inattendue refusée', async () => {
   const calls: PlatformRequest[] = [], client = summary({ preparation: 'IN_PREPARATION', school: facts() }), opened = detail({ id: client.id, codes: [codeRow({ state: 'USED' })] });
+  // Un UUID peut contenir deux groupes de chiffres qui ressemblent à un code d’ouverture.
+  const listedCode = codeRow({ id: '12345678-2345-4678-9234-567892345678', clientId: client.id });
   const h = await harness(async command => {
     calls.push(structuredClone(command));
     if (command.path.startsWith('/v1/platform/clients?') || command.path === '/v1/platform/clients') return { status: 200, body: { data: { items: [{ ...client, internalNotes: 'jamais relayé', passwordHash: 'x' }], total: 135, nextCursor: 'AbC_-1' }, requestId: 'r' } };
     if (command.path.startsWith('/v1/platform/clients/')) return { status: 200, body: { data: opened } };
-    if (command.path.startsWith('/v1/platform/school-codes')) return { status: 200, body: { data: { items: [codeRow()], total: 1, nextCursor: null } } };
+    if (command.path.startsWith('/v1/platform/school-codes')) return { status: 200, body: { data: { items: [{ ...listedCode, code: 'ABCD-EFGH' }], total: 1, nextCursor: null } } };
     return { status: 200, body: { data: { items: [{ id: randomUUID(), name: 'École pilote', status: 'ACTIVE', contactEmail: 'pilote@example.invalid', contactPhone: null, setup }] } } };
   });
   await h.login();
@@ -151,7 +155,7 @@ test('lectures : requête reconstruite champ par champ, champs inconnus retirés
   expect((await h.get('platform/clients/not-a-uuid')).statusCode).toBe(400); expect((await h.get(`platform/clients/${client.id}?x=1`)).statusCode).toBe(400);
   const codes = await h.get(`platform/school-codes?clientId=${client.id.toUpperCase()}&state=AVAILABLE&limit=10`);
   expect(codes.statusCode).toBe(200); expect(calls.at(-1)?.path).toBe(`/v1/platform/school-codes?limit=10&clientId=${client.id}&state=AVAILABLE`);
-  expect(codes.body).not.toMatch(/[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}/);
+  expect(codes.json()).toEqual({ data: { items: [listedCode], total: 1, nextCursor: null } });
   for (const bad of ['state=ALL', 'clientId=1', 'preparation=ACTIVE', 'limit=500']) expect((await h.get(`platform/school-codes?${bad}`)).statusCode, bad).toBe(400);
   const unattached = await h.get('platform/unattached-schools?q=pilote&limit=20');
   expect(unattached.statusCode).toBe(200); expect(unattached.json().data.items[0].name).toBe('École pilote'); expect(calls.at(-1)?.path).toBe('/v1/platform/unattached-schools?limit=20&q=pilote');
@@ -279,7 +283,7 @@ test('code : réponse perdue ou panne gardent le même code ; un refus définiti
 test('code : une réponse du service hors contrat est une erreur, et le code reste gardé pour la reprise', async () => {
   const h = await harness(async () => ({ status: 201, body: { data: { codeId: 'pas-un-uuid' } } })); await h.login();
   const response = await h.post('platform/school-codes', { operationId: randomUUID() });
-  expect(response.statusCode).toBe(503); expect(response.json().code).toBe('INVALID_RESPONSE'); expect(response.body).not.toMatch(/[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}/);
+  expect(response.statusCode).toBe(503); expect(response.json().code).toBe('INVALID_RESPONSE'); expect(response.body).not.toMatch(openingInBody);
   expect(h.current().platformCode?.code).toMatch(openingPattern);
 });
 

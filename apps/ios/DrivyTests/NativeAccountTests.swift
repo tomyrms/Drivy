@@ -195,6 +195,31 @@ struct NativeAccountTests {
         #expect(session.suggestedDisplayName == nil && !session.isAuthenticated)
     }
 
+    /// #454 : « Ouvrir mon école » ne recrée rien. Un échec de l’ouverture reste sur le reçu avec son explication, et le
+    /// même bouton réessaie la seule ouverture ; la création n’est envoyée qu’une fois.
+    @Test func openingTheCreatedSchoolKeepsTheReceiptAndRetriesWithoutCreatingAnotherSchool() async throws {
+        let transport = OpeningReceiptTransport()
+        let model = SchoolOpeningWorkspace(client: SchoolOpeningClient(configuration: configuration, tokenSource: OpeningToken(), transport: transport),
+            code: "K7Q4-MX2P", displayName: "Camille", email: "camille@example.test")
+        model.schoolName = "Auto-école synthétique"
+        await model.submit()
+        let receipt = try #require(model.receipt)
+        var attempts: [SchoolOpeningReceipt] = []
+        let failed = await model.openSchool { attempts.append($0); return false }
+        #expect(!failed)
+        #expect(model.errorMessage == "Ton école n’a pas pu être ouverte. Réessaie.")
+        #expect(model.receipt == receipt && !model.hasOpenedSchool && !model.isOpeningSchool)
+        let opened = await model.openSchool { attempts.append($0); return true }
+        #expect(opened)
+        #expect(model.errorMessage == nil && model.hasOpenedSchool)
+        // Une fois ouverte, un second appui n’ouvre plus rien.
+        let again = await model.openSchool { attempts.append($0); return true }
+        #expect(!again)
+        #expect(attempts == [receipt, receipt])
+        let requests = await transport.requests
+        #expect(requests == 1)
+    }
+
     @Test func schoolOpeningReusesAccountInformationAndDoesNotSelectInstructorByDefault() {
         let model = opening(displayName: "Camille Anne De la Tour-Roux")
         #expect(model.displayName == "Camille Anne De la Tour-Roux")
@@ -381,6 +406,18 @@ private actor AccessPreviewTransport: SchoolHTTPTransport {
         } else { payload = ["code": "ACCESS_CODE_INVALID"] }
         return .init(data: try JSONSerialization.data(withJSONObject: payload), status: kind == nil ? 404 : 200,
             url: url, contentType: "application/json")
+    }
+}
+
+private actor OpeningReceiptTransport: SchoolHTTPTransport {
+    private(set) var requests = 0
+    func send(_ request: URLRequest) async throws -> SchoolHTTPResponse {
+        let url = try #require(request.url)
+        #expect(url.path == "/v1/school-openings")
+        requests += 1
+        let payload: [String: Any] = ["data": ["schoolId": UUID().uuidString, "schoolName": "Auto-école synthétique", "status": "DRAFT",
+                                               "membershipId": UUID().uuidString, "roles": ["ADMIN"]]]
+        return .init(data: try JSONSerialization.data(withJSONObject: payload), status: 201, url: url, contentType: "application/json")
     }
 }
 

@@ -1,10 +1,25 @@
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 
-- Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, à jour de #491 avant la PR. Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).
+- Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, puis à jour de `master` après la fusion de #491 (50795438). Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).
 - iPhone/iPad : le client des cours lit le refus commercial (403 `MODULE_NOT_ENTITLED`) avant tout autre 403 et ne le confond plus avec une perte d'accès ; sans le module, « S'inscrire », la liste d'attente, « Accepter la place » et « Inscrire un élève » sont fermés (« Inscriptions fermées pour le moment. »), refuser, quitter et annuler restent ; une pièce jointe refusée garde sa cause ; tout refus commercial fait relire les droits de l'école sans attendre.
 - Recette navigateur `scripts/dev/check-platform-offers.ts`, appelée par la recette d'ouverture d'école : offre créée depuis la console, attribution programmée lisible puis annulée, attribution immédiate datée, appel forcé refusé, école qui ne s'accorde rien, réactivation sans perte. Le workflow suit désormais `scripts/dev/check-platform-*.ts`.
 - **Exécuté** : tests API des offres sur PostgreSQL 17 locale 54/54 ; tests métier iOS sur le runner Apple (run 46394858087, 713 XCTest et 1 340 Swift Testing, aucun échec) ; recette navigateur (run 46401426617, 179 contrôles réussis).
 - **À qualifier** : appareil physique et VoiceOver pour les inscriptions fermées et le refus d'une pièce jointe.
+
+## 30 novembre 2026 — R01-T02 : écoles clientes et codes d'ouverture (#454)
+
+- Branche `tomyrms/drivy-454-ecoles-codes`, issue de la tête de l'épic R01 sur `master`. PR vers `master` ; aucun déploiement, homelab non touché, aucun envoi WhatsApp.
+- Déjà livré par l'épic (API, console web, recette `check-platform-clients.ts`) ; ce lot ferme les écarts restants :
+  - API : une fiche déjà rattachée à une école pilote rend son code inopérant par un 410 `OPENING_LINK_REVOKED`, sans fuite ni écriture, au lieu d'une erreur générique.
+  - iOS (iPhone et iPad) : un compte existant qui ouvre son école par un code arrive sur l'école créée, en préparation, et non sur l'école déjà affichée (`SchoolWorkspace.openCreatedSchool`). La feuille du reçu reste modale jusqu'à l'ouverture ; un échec y reste affiché et « Ouvrir mon école » réessaie la seule ouverture ; un trajet démarré pendant la relecture garde son école ; la relecture ne choisit jamais d'office une autre école (relecture Copilot de la PR #491).
+  - La PR #493 a remis au vert les tests web, la recette navigateur et le test de montée de version des cours après R01-T03 à T10. La recette ouvre l'onglet « Écoles » depuis le tableau de bord et prépare les rôles de facturation sur sa base vierge.
+  - Relais web : le test de lecture des codes contrôle la réponse JSON et injecte un code à retirer. Un UUID qui ressemble à un code ne provoque plus de faux échec.
+  - Harnais PostgreSQL : le test de migration des préférences de signalement appelle le migrateur commun. Le cas reproduit en exécutant ensuite la suite de complétude du profil sur la même base passe avec Node 24.
+  - Preuves : test PostgreSQL du refus, cinq tests métier Swift d'ouverture, un test du reçu réessayable, trois parcours UI synthétiques (`SchoolRootEntryTests`, scénario `opening-existing-account` : code → compte existant → réponse perdue → « Réessayer » → préparation ; réponse perdue → relance de l'app → aucune seconde école).
+- **Exécuté en local** : builds et typage de l'API et du web, suite web (1 122 réussites et un échec attendu), suite API sur PostgreSQL 17 et Mailpit (1 516 réussites et un test POSIX ignoré sous Windows). La [PR #491](https://github.com/tomyrms/Drivy/pull/491) rassemble les résultats CI.
+- **Sur le runner Apple** : le [run 46401900605](https://github.com/tomyrms/Drivy/actions/runs/46401900605) a validé la saisie et le collage du code sur iPhone et iPad. Ses deux échecs viennent de la capture de l'application sur iPhone et d'AutoFill qui intercepte la frappe sur iPad. Le test de création utilise la proposition système quand elle est présentée, et les captures passent par l'écran du simulateur. Les résultats de qualification sont liés dans la PR.
+- **Rejeu Apple** : les six tests iPad passent sur le [run 46475695208](https://github.com/tomyrms/Drivy/actions/runs/46475695208). Sur iPhone, le champ affichait le code attendu malgré l'expiration de l'attente XCTest. Le test vérifie la valeur relue après l'attente.
+- **Non vérifié** : appareil physique, VoiceOver, vraie école cliente, SMTP (le code est transmis hors de la console).
 
 ## 23 novembre 2026 — R01-T11 : préparation de la mise en service (#463)
 

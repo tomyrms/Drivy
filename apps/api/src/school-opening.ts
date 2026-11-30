@@ -21,6 +21,15 @@ function assertAvailable(row:OpeningLinkRow) {
   if(row.status==='USED') throw new ApiError(409,'OPENING_LINK_USED','Ce lien a déjà été utilisé.');
   if(row.expires_at.getTime()<=Date.now()) throw new ApiError(410,'OPENING_LINK_EXPIRED','Ce lien a expiré. Demandez un nouveau lien à Drivy.');
 }
+/**
+ * La fiche du code a déjà reçu son école (rattachement d'une école pilote) : le code n'ouvre plus rien. Le destinataire
+ * apprend seulement que le code n'est plus valable, comme pour un code révoqué ; la transaction est annulée, rien n'est écrit.
+ */
+function linkedElsewhere(error:unknown) {
+  const failure=error as {code?:string;message?:string};
+  return failure?.code==='23514' && failure.message?.includes('platform_client_already_linked')
+    ? new ApiError(410,'OPENING_LINK_REVOKED','Ce lien n’est plus valable. Demandez un nouveau lien à Drivy.') : undefined;
+}
 async function transaction<T>(pool:Pool,identity:Identity,operator:boolean,tokenHash:string|undefined,work:(db:PoolClient)=>Promise<T>) {
   const db=await pool.connect();let broken=false;
   try {
@@ -75,7 +84,8 @@ async function createSchool(pool:Pool,identity:Identity,body:SchoolOpeningComman
     await db.query("INSERT INTO drivy.membership(id,school_id,person_id,roles,grants) VALUES($1,$2,$3,$4,ARRAY['CONFIGURE_CATALOG'])",
       [row.reserved_membership_id,row.reserved_school_id,personId,roles]);
     const used=(await db.query<OpeningLinkRow>(`UPDATE drivy.school_opening_link SET status='USED',used_at=clock_timestamp(),used_by_issuer=$2,used_by_subject=$3,
-      used_by_person_id=$4,consume_operation_id=$5,consume_hash=$6 WHERE id=$1 RETURNING *`,[row.id,identity.issuer,identity.subject,personId,body.operationId,hash])).rows[0]!;
+      used_by_person_id=$4,consume_operation_id=$5,consume_hash=$6 WHERE id=$1 RETURNING *`,[row.id,identity.issuer,identity.subject,personId,body.operationId,hash])
+      .catch(error=>{throw linkedElsewhere(error)??error;})).rows[0]!;
     const data=await currentResult(db,used,identity);
     await recordCommand(db,{personId,membershipId:row.reserved_membership_id,roles},row.reserved_school_id,'OPEN_SCHOOL',body.operationId,hash,
       {data,resourceId:row.reserved_school_id,resourceType:'School',resourceVersion:1,action:'SchoolOpened',changedFields:['identity','membership','instructs']});
