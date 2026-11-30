@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "skills": {
+    "animation-patterns": {
+      "source": "rshankras/claude-code-apple-skills",
+      "ref": "main",
+      "sourceType": "github",
+      "skillPath": "skills/design/animation-patterns/SKILL.md",
+      "computedHash": "5da5d4a5b451bf5561dae3799d7b1af3701bd641bd0975551f4d557625ae817f"
+    },
+    "animation-principles": {
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github",
+      "skillPath": "skills/animation-principles/SKILL.md",
+      "computedHash": "0a326d3bf3488aa365077a0a8974205e9dd92a474d4ce0c8f77591c56e831676"
+    },
+    "aso": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/aso/SKILL.md",
+      "computedHash": "fb4332940ff667da24e462f49b65737e16aa6f290ef499c587e416f3b4df0e9e"
+    },
+    "b2b-brand-marketing": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/b2b-brand-marketing/SKILL.md",
+      "computedHash": "985250c7e301ffa3e22632d01cf057126f3d68c52df51baddd27989e0bb7e198"
+    },
+    "brand-architecture": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-architecture/SKILL.md",
+      "computedHash": "e00a2c75f9d76ea1b620751ebce26ca388d332965ab7089895ffc3e05511a2b2"
+    },
+    "brand-audit": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-audit/SKILL.md",
+      "computedHash": "8499413f7af69080d34ed75dfada16d5aaaa60be0b7705a8195860a10bef112a"
+    },
+    "brand-context": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-context/SKILL.md",
+      "computedHash": "b620743f9a8f8cf8fbc9802061b58f5923c07f0ea8b47f15330c3b3117d97fb0"
+    },
+    "brand-guidelines": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-guidelines/SKILL.md",
+      "computedHash": "491d130b3a55021441e30632e0a5445b8c498f4b3605cda51002823649324d58"
+    },
+    "brand-identity": {
+      "source": "fatihaydost/brand-identity-skill",
+      "sourceType": "github",
+      "skillPath": "skills/brand-identity/SKILL.md",
+      "computedHash": "1bd4c1969ac1939452a54996f01fce381acf21254de9c19469dfc2f21ec53e52"
+    },
+    "brand-init": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-init/SKILL.md",
+      "computedHash": "56ea3f1374d087d0eefe60b293f1ea9055193d5a17428cf818dd80a8e30d246b"
+    },
+    "brand-launch": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-launch/SKILL.md",
+      "computedHash": "b2cc8d63c22583de618007eff7cc6265b1b05b74b56d0b1cf286e72c5bddfd9c"
+    },
+    "brand-manifesto": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-manifesto/SKILL.md",
+      "computedHash": "0b81252aa71933644d2f02dd7660ccaf34fbd12f51b2cb9e77e27537ab9b61e3"
+    },
+    "brand-measurement": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-measurement/SKILL.md",
+      "computedHash": "3d638e637aeb34c316342a604bb6a9658ae0b1f027a7b9ad707129de31e33cfe"
+    },
+    "brand-messaging": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-messaging/SKILL.md",
+      "computedHash": "34c853f08e53b833f70162575df145cf9727d5a3af82b2f793a367d9503edb4c"
+    },
+    "brand-mod": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-mod/SKILL.md",
+      "computedHash": "140be11a5e92c6b5bc9d16bd71195df53ec10a4a824452f1f0a2009da1a0d62c"
+    },
+    "brand-naming": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-naming/SKILL.md",
+      "computedHash": "74b94a6c9bda97c20aa0b6ca6a1d41f4a24690bb4d46f55696c574e3e4c98eba"
+    },
+    "brand-packaging": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-packaging/SKILL.md",
+      "computedHash": "2a36d1f9503ac57304cb1ff1102c5f54e19f58418767bcb18f3af5bbdfae63f6"
+    },
+    "brand-partnerships": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-partnerships/SKILL.md",
+      "computedHash": "d08edd1630f7ba526d82e225683d1b0c3a34f62dee0128927fc1b2dbb1f461b3"
+    },
+    "brand-positioning": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-positioning/SKILL.md",
+      "computedHash": "33054486e331830038036a2e021267d2fde87d36bb70535a93a115d3f5232ced"
+    },
+    "brand-story": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-story/SKILL.md",
+      "computedHash": "f86deb46f36b17d14f47454acacf1f58ab7d133b28496c3c9aa04537e43abc38"
+    },
+    "brand-strategy": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-strategy/SKILL.md",
+      "computedHash": "7620c7d3081646dd754d783a056adaab19da80ff4573ed4da0c0929965c57ab8"
+    },
+    "brand-voice": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/brand-voice/SKILL.md",
+      "computedHash": "5fd2c5d48feb4a51f77f1d2ffd740edb8f8345031859be5b97e2751164971d00"
+    },
+    "competitor-branding": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/competitor-branding/SKILL.md",
+      "computedHash": "b50500e0691a55808fb7923c466cd77f0bdc2c50673e0750a734739210592103"
+    },
+    "d2c-marketing": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/d2c-marketing/SKILL.md",
+      "computedHash": "49abbe0adfb2d6c0b3382268cc30bbfd17a6a9bb91f40ad23312036a9a38a8b2"
+    },
+    "email-marketing": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/email-marketing/SKILL.md",
+      "computedHash": "d1fafde8f84d54c8ac5c985a2a31168e1d963572e7f588b784085493e23132d6"
+    },
+    "google-ads": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/google-ads/SKILL.md",
+      "computedHash": "ad1c8d9cefd4231c9a202a709bf0101b1f378419c60103b4a3f69d38e92f7d62"
+    },
+    "influencer-marketing": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/influencer-marketing/SKILL.md",
+      "computedHash": "a783d3480d6fd4c2ec1e2adbd1697e7b0409383610677b625d84c6e046d27f2f"
+    },
+    "logo-animation": {
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github",
+      "skillPath": "skills/logo-animation/SKILL.md",
+      "computedHash": "2458d6dd7ddf187c34dd09bf32fa664a97a88e8e190922b51b7280f948b1f3e5"
+    },
+    "logo-design": {
+      "source": "kaankiziltug/logo-design-skill",
+      "sourceType": "github",
+      "skillPath": "skills/logo-design/SKILL.md",
+      "computedHash": "aca4a65f0f14694de625b5f2fe6469f3e58d5b26bbb99b8068dcc80c982b0a6b"
+    },
+    "meta-ads": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/meta-ads/SKILL.md",
+      "computedHash": "13a548bb4b084dda3cfd5d46c508213c0d9a1d29ef074410f3aea5262b55cd90"
+    },
+    "motion-art-direction": {
+      "source": "iart-ai/motion-design-skills",
+      "sourceType": "github",
+      "skillPath": "skills/motion-art-direction/SKILL.md",
+      "computedHash": "80b93986865759aeeb8b316a9e416eae213f096216ce42b1c1f906e2055f2399"
+    },
+    "naming": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/naming/SKILL.md",
+      "computedHash": "2b117206189524fd950828339d57b9624a0c52e6009e27355de5d3d86e7b2d39"
+    },
+    "personal-brand": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/personal-brand/SKILL.md",
+      "computedHash": "97c01e51e0ff467149307c39b1933b2c9b819c8f3f5e1d9fc09d41f86952c922"
+    },
+    "rebranding": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/rebranding/SKILL.md",
+      "computedHash": "da8668f81d8745c730aaf977bc2e50a3b188c97ea9046064c94c3a85263b8228"
+    },
+    "target-audience": {
+      "source": "cofoundy/brand-skills",
+      "sourceType": "github",
+      "skillPath": "skills/target-audience/SKILL.md",
+      "computedHash": "627e8f1ac4062f1007150223d3c17913e0cc169c23e2180228b28e8aa598f64e"
+    },
+    "ugc-strategy": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ugc-strategy/SKILL.md",
+      "computedHash": "c69acc74027b97a54beb25ec84e7fc942ce8a618ddd31ec2409fda3083f41890"
+    },
+    "whatsapp-marketing": {
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github",
+      "skillPath": "skills/whatsapp-marketing/SKILL.md",
+      "computedHash": "1db7dbdea5fc51424be7fb20765c34b998373866d571a4017bd62f46739c68f3"
+    }
+  }
+}
