@@ -196,8 +196,8 @@ describe('écoles clientes : contrats du relais', () => {
     const brief = { offerId: id, name: 'Offre complète', effectiveAt: when, modules: ['MESSAGING', 'COLLECTIVE_COURSES'] };
     const inForce = { ...client, commercial: { state: 'OFFER_ACTIVE', offer: brief, scheduledOffer: { ...brief, name: 'Offre à venir' }, entitlementVersion: 3, dueDates: [] } };
     expect(platformClientsResult.safeParse({ data: { items: [inForce], total: 1, nextCursor: null } }).success).toBe(true);
-    // Les échéances restent un emplacement réservé : l'écran les tolère sans les interpréter (conditions commerciales, #456).
-    const later = { ...client, commercial: { ...client.commercial, dueDates: [{ on: when }] } };
+    // Les échéances sont des instants datés (cycle commercial, R01-T04) ; l'écran les tolère sans les interpréter.
+    const later = { ...client, commercial: { ...client.commercial, dueDates: [when] } };
     expect(platformClientsResult.safeParse({ data: { items: [later], total: 1, nextCursor: null } }).success).toBe(true);
   });
 
@@ -305,7 +305,9 @@ describe('écoles clientes : affichage', () => {
   /** Un état minimal : seul ce que la section lit. Aucun appel réseau, aucune action. */
   const state = (clients: Record<string, unknown>) => ({ busy: false, error: null, clients: {
     page: { items: [client], total: 1, nextCursor: null }, search: '', preparation: 'ALL', selected: null, pending: null, ...clients,
-  } }) as unknown as PlatformConsoleState;
+  },
+  // Panneaux commerciaux de la fiche (R01-T03 à T09) : rien de chargé, aucune alerte.
+  rights: { rights: null }, commercial: { commercial: null }, billing: { billing: null }, dunning: { dunning: null, alerts: [] } }) as unknown as PlatformConsoleState;
 
   it('l’annuaire met « Créer un code » en action principale et n’affiche aucun code', () => {
     const html = renderToStaticMarkup(<ClientsSection state={state({})} />);
@@ -343,7 +345,7 @@ describe('écoles clientes : affichage', () => {
 
   it('la fiche montre l’école, son contact et sa progression, l’offre et les échéances réservées, et rien du contenu pédagogique', () => {
     const html = renderToStaticMarkup(<ClientsSection state={state({ selected: detail })} />);
-    for (const expected of ['Auto-école du Léman', 'Contact de l’école', '3 sur 6 étapes', 'Ouverte avec un code', 'Offre', 'Non configurée', 'Échéances', 'Aucune', 'Codes d’ouverture', 'Adresse de facturation', 'Notes internes'])
+    for (const expected of ['Auto-école du Léman', 'Contact de l’école', '3 sur 6 étapes', 'Ouverte avec un code', 'Offre', 'Non configurée', 'Prochaine échéance', 'Aucune', 'Codes d’ouverture', 'Adresse de facturation', 'Notes internes'])
       expect(html).toContain(expected);
     expect(html).not.toMatch(/élève|trajet|message|dossier/i);
     // Une école ouverte n'émet plus de code et ne se rattache plus.
