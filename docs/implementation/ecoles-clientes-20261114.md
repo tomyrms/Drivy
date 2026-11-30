@@ -61,15 +61,21 @@ Aucune école existante n'est touchée par la migration. L'opérateur voit les �
 
 ## Console web
 
-Onglet « Écoles » (premier, par défaut) de `/app/plateforme`, avant Équipe, Invitations et Journal. Annuaire : recherche, filtres de préparation, « Afficher plus » (curseur), état de chaque code lisible par un badge seulement quand il est inhabituel (code expiré, révoqué). Fiche : école, contact, progression, offre (« Non configurée ») et échéances (« Aucune ») réservées, codes, facturation, notes ; modification enregistrée avec la seule différence (une zone vidée passe à null, une adresse invalide est signalée sur sa zone) ; création de code et rattachement seulement quand ils ont un sens. Les écrans n'ont aucun lien de navigation : tout est action (bouton) ou lecture, donc aucun contrôle de rôle `link` à poser ici. Relais `/app/bff/platform/*` à liste fermée étendue (toute route d'API appelée par le web doit y figurer, sinon 404 en production : voir la note sur la passerelle).
+L'onglet « Écoles » de `/app/plateforme` suit le tableau de bord depuis R01-T10 (#462). Annuaire : recherche, filtres de préparation, « Afficher plus » (curseur), état de chaque code lisible par un badge seulement quand il est inhabituel (code expiré, révoqué). Fiche : école, contact, progression, offre (« Non configurée ») et échéances (« Aucune ») réservées, codes, facturation, notes ; modification enregistrée avec la seule différence (une zone vidée passe à null, une adresse invalide est signalée sur sa zone) ; création de code et rattachement seulement quand ils ont un sens. Les écrans n'ont aucun lien de navigation : tout est action (bouton) ou lecture, donc aucun contrôle de rôle `link` à poser ici. Relais `/app/bff/platform/*` à liste fermée étendue (toute route d'API appelée par le web doit y figurer, sinon 404 en production : voir la note sur la passerelle).
 
 Contrôle navigateur reproductible : `scripts/dev/check-platform-console.mjs` (63 vérifications sur l'aperçu synthétique, Edge, bureau 1280 x 900 et mobile 390 x 844, clair et sombre) ; l'aperçu sert 45 écoles fictives, 3 écoles à rattacher, des codes factices et rejoue la réponse perdue. L'aperçu est fictif : ce n'est ni un essai contre la vraie API ni une qualification sur appareil.
 
-Recette sur la chaîne réelle : `scripts/dev/check-platform-clients.ts`, appelée par `scripts/dev/check-school-opening.ts` juste après la création de l'école par un code. L'opérateur retrouve l'école par la recherche, lit sa fiche (ouverture par un code, offre « Non configurée », échéances « Aucune », aucun contenu pédagogique), la base ne porte qu'une fiche liée avec le premier administrateur et le code utilisé, le journal retient l'ouverture ; il crée ensuite une fiche et un code depuis l'interface (code court, lien avec fragment, aucune école créée, code absent de toutes les tables de la plateforme) puis le révoque. Cette étape a été écrite sans avoir été jouée (pas de Keycloak sur le poste) et n'a jamais tourné : voir `STATUS.md`.
+Recette sur la chaîne réelle : `scripts/dev/check-platform-clients.ts`, appelée par `scripts/dev/check-school-opening.ts` juste après la création de l'école par un code. L'opérateur retrouve l'école par la recherche, lit sa fiche (ouverture par un code, offre « Non configurée », échéances « Aucune », aucun contenu pédagogique), la base ne porte qu'une fiche liée avec le premier administrateur et le code utilisé, le journal retient l'ouverture ; il crée ensuite une fiche et un code depuis l'interface (code court, lien avec fragment, aucune école créée, code absent de toutes les tables de la plateforme) puis le révoque. La recette tourne en CI sur une base PostgreSQL et un Keycloak isolés. [Résultats de qualification](https://github.com/tomyrms/Drivy/pull/491)
 
 ## Parcours iPhone / iPad
 
-Le parcours existe déjà et n'a pas été modifié (Swift non touché, rien ne compile sur ce poste) : saisie ou lien de code, aperçu, création de l'école (`SchoolOpeningView`, `SchoolOpeningClient`), message « Ton école est créée. Termine sa préparation sur le portail web. » (retour clair vers le web), messages distincts pour code invalide, déjà utilisé et expiré ou révoqué (même texte, pour ne rien révéler), « Réessayer » qui renvoie la même demande. Jugé par lecture et par les tests existants (`NativeAccountTests`) ; non exécuté.
+Le parcours existait : saisie ou lien de code, aperçu, création de l'école (`SchoolOpeningView`, `SchoolOpeningClient`), messages distincts pour code invalide, déjà utilisé et expiré ou révoqué (même texte, pour ne rien révéler), « Réessayer » qui renvoie la même demande.
+
+Complété le 30 novembre 2026 dans la PR #491 :
+
+- **Compte existant** : un responsable déjà membre d'une autre école qui ouvre la sienne par un code arrivait sur l'école déjà affichée ; « Ouvrir mon école » ne la changeait pas. `SchoolWorkspace.openCreatedSchool` relit le compte et sélectionne l'adhésion du reçu (école et adhésion identiques, jamais une autre) ; un trajet en cours garde son école.
+- **Ouverture sûre et réessayable** (relecture de la PR #491) : la feuille du reçu reste ouverte, donc modale, pendant la relecture du compte et le changement d'école ; l'état des trajets est relu juste avant de changer d'école, sans attente entre les deux (`.deferred` : le trajet garde son école). Un échec (`.unavailable` : relecture en panne, adhésion absente) reste sur le reçu, avec son explication, et « Ouvrir mon école » réessaie la seule ouverture sans rien recréer. La relecture faite pour l'école créée ne choisit pas d'office la seule autre adhésion du compte (`selectsOnlySchool: false`). Tests : `aTripStartedDuringTheAccountReadKeepsItsSchool`, `aFailedAccountReadLeavesTheCreatedSchoolToRetry`, `openingTheCreatedSchoolNeverOpensTheOnlyOtherSchoolInstead`, `openingTheCreatedSchoolKeepsTheReceiptAndRetriesWithoutCreatingAnotherSchool`.
+- **Preuves écrites** : des tests métier (`SchoolWorkspaceTests`, `NativeAccountTests`) et trois parcours UI (`SchoolRootEntryTests`, scénarios synthétiques `opening-existing-account` et `opening-new-account`, ce dernier pour un compte créé par le code) sur la vraie racine de l'app : code → « J'ai déjà un compte » → connexion par le formulaire → réponse perdue → « Réessayer » (la fixture refuse toute autre opération que la première) → école créée en préparation ; et réponse perdue → arrêt de l'app → relance → l'école créée est sur le compte, sans seconde ouverture. Ils tournent sur le runner Apple, iPhone puis iPad ; rien ne compile sur ce poste.
 
 ## Arbitrages hors énoncé
 
@@ -79,16 +85,16 @@ Le parcours existe déjà et n'a pas été modifié (Swift non touché, rien ne 
 4. **Pas de liste d'élèves ni de moniteurs** pour l'opérateur : seulement école, contact, progression de mise en place.
 5. **Fiche** : au plus les 50 derniers codes ; corps de requête de 16 Kio ; notes de 4 000 caractères.
 6. **Validité** : 7 jours par défaut, options 1, 3, 7, 14, 30.
-7. **Onglet Écoles premier et par défaut** ; la recette du lot précédent clique « Équipe » avant ses étapes.
+7. **Onglet Écoles** accessible depuis le tableau de bord commercial de R01-T10.
 8. **Création de code et rattachement** proposés seulement sur une fiche sans école et sans code disponible.
 
 ## Limites connues
 
-- `platform_client_already_linked` (déclencheur d'ouverture) n'est pas traduit en message d'erreur amical dans `createSchool` : cas très rare, gardé par la règle « un seul code utilisable par fiche » et par un verrou consultatif ; il remonterait comme une erreur générique sans rien écrire.
-- Aucun test n'est exécuté avant la fin de l'épic R01 (règle du porteur du 13 novembre 2026) : ce qui a tourné avant la règle et ce qui n'a jamais tourné sont distingués dans `STATUS.md`. La reprise après fermeture ou redémarrage de l'app est prouvée côté API et relais (tests) et par lecture côté iOS ; elle n'est pas rejouée dans l'aperçu (l'état de l'aperçu repart à zéro à chaque chargement).
+- `platform_client_already_linked` (déclencheur d'ouverture, fiche du code déjà rattachée à une école pilote) est traduit en 410 `OPENING_LINK_REVOKED` : le destinataire apprend seulement que le code n'est plus valable, rien n'est écrit (test `platform-clients.integration.test.ts`).
+- La reprise après fermeture ou redémarrage de l'app est prouvée côté API et relais (tests PostgreSQL) et côté iOS par le parcours UI synthétique ; elle n'est pas rejouée dans l'aperçu web (l'état de l'aperçu repart à zéro à chaque chargement).
 - L'identifiant d'opération de l'app iOS vit en mémoire : après un arrêt de l'app, la reprise passe par l'identité (même compte, même code : même école), pas par l'identifiant du premier envoi.
 - Pas de SMTP : le code est transmis par l'opérateur hors de la console.
-- Non vérifié : appareil physique, VoiceOver, GPS, iOS (Swift jamais compilé ici).
+- Non vérifié : appareil physique, VoiceOver, GPS. iOS est vérifié sur simulateur seulement (runner Apple).
 
 ## À savoir pour #455 (offres et modules) et #456 (conditions)
 

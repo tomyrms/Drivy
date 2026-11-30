@@ -254,7 +254,7 @@ struct SchoolRootView: View {
                     .onChange(of: route.model.isFinished) { _, finished in if finished { accessRoute = nil } }
             }
             .sheet(item: $openingRoute, onDismiss: openingDismissed) { route in
-                SchoolOpeningView(model: route.model, openSchool: { _ in openingRoute = nil })
+                SchoolOpeningView(model: route.model, openSchool: { receipt in await openCreatedSchool(receipt) })
             }
     }
 
@@ -445,10 +445,25 @@ struct SchoolRootView: View {
         }
     }
     private func closeOpening() { openingRoute = nil }
+    /// « Ouvrir mon école » : la feuille reste ouverte, donc modale, pendant la relecture du compte et l’ouverture de
+    /// l’école créée. Rend `true` quand elle peut se fermer : école ouverte, ou laissée à un trajet en cours.
+    private func openCreatedSchool(_ receipt: SchoolOpeningReceipt) async -> Bool {
+        guard let workspace else { return false }
+        // Un trajet en cours garde son école : l’école créée se choisit ensuite par « Changer d’école ».
+        if tripInProgress { await workspace.loadAccount(); return true }
+        switch await workspace.openCreatedSchool(schoolID: receipt.schoolId, membershipID: receipt.membershipId,
+                                                 mayOpen: { !tripInProgress }) {
+        case .opened: selectedHomeTab = .session; return true
+        case .deferred: return true
+        case .unavailable: return false
+        }
+    }
     private func openingDismissed() {
-        let created = openingWorkspace?.receipt != nil
+        let model = openingWorkspace
         openingWorkspace = nil
-        if created { Task { await workspace?.loadAccount() } }
+        // Fermée sans ouvrir l’école créée : elle reste dans « Changer d’école », le compte est relu.
+        guard let model, model.receipt != nil, !model.hasOpenedSchool, let workspace else { return }
+        Task { await workspace.loadAccount() }
     }
 
     // MARK: Rejoindre avec un code

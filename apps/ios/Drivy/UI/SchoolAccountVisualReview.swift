@@ -51,7 +51,7 @@ struct SchoolAccountVisualReview: View {
                     .frame(maxWidth: screen == "access-register-narrow" ? 320 : .infinity)
                     .frame(maxWidth: .infinity)
             } else if let openingModel {
-                SchoolOpeningView(model: openingModel, openSchool: { _ in })
+                SchoolOpeningView(model: openingModel, openSchool: { _ in false })
             } else if let codeModel {
                 SchoolCodeJoinView(model: codeModel, openSchool: { _ in }, useLink: {}, loadsOnAppear: false)
             } else if let linkModel {

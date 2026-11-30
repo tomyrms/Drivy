@@ -464,6 +464,28 @@ test('un code encore utilisable réserve l’école de la fiche : rattacher une 
   expect(attached.json().data.codes.map((item: { state: string }) => item.state)).toEqual(['REVOKED']);
 });
 
+test('un code dont la fiche a déjà son école n’ouvre rien : refus de code plus valable, sans fuite ni écriture', async () => {
+  const { code, data } = await issueCode(A);
+  // État que les routes empêchent (rattachement refusé tant qu'un code est utilisable) : la base est écrite à la main,
+  // sans ses déclencheurs, pour prouver la dernière garde du déclencheur d'ouverture.
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN'); await db.query("SET LOCAL session_replication_role='replica'");
+    await db.query("UPDATE drivy.platform_client SET school_id=$2, link_source='EXISTING_SCHOOL', school_linked_at=now(), school_linked_by=$3 WHERE id=$1",
+      [data.client.id, fixtureIds.schoolA, await operatorId(A)]);
+    await db.query('COMMIT');
+  } finally { db.release(); }
+  const schools = await count('school'), people = await count('person'), memberships = await count('membership'), events = (await journal()).length;
+  const refused = await openSchool(code, 'late-person');
+  expect(refused.statusCode, refused.body).toBe(410); expect(refused.json().code).toBe('OPENING_LINK_REVOKED');
+  for (const secret of [fixtureIds.schoolA, data.client.id, 'Horizon', fiche.displayName]) expect(refused.body.includes(secret), secret).toBe(false);
+  expect(await count('school')).toBe(schools); expect(await count('person')).toBe(people); expect(await count('membership')).toBe(memberships);
+  expect((await journal()).length).toBe(events);
+  expect((await pool.query('SELECT status,used_at FROM drivy.school_opening_link WHERE id=$1', [data.codeId])).rows[0]).toEqual({ status: 'AVAILABLE', used_at: null });
+  expect((await pool.query('SELECT school_id,first_admin_membership_id FROM drivy.platform_client WHERE id=$1', [data.client.id])).rows[0])
+    .toEqual({ school_id: fixtureIds.schoolA, first_admin_membership_id: null });
+});
+
 test('annuaire : pagination stable au-delà de 100 fiches, recherche, filtres et curseur lié à la demande', async () => {
   const operator = await operatorId(A);
   await pool.query(`INSERT INTO drivy.platform_client(id,display_name,created_by,created_at,updated_at)

@@ -1,7 +1,7 @@
-import {readFile} from 'node:fs/promises';
 import {Pool} from 'pg';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {freshDatabase,harness,id,type Call} from './support/harness.js';
+import {migrate} from '../scripts/migrations.js';
 import {observationThemes} from '../src/observation-themes.js';
 
 /** Migration 20261111 sur une copie synthétique peuplée à l'état antérieur : reprise répétable, sans écrasement, divergences gardées. */
@@ -24,7 +24,8 @@ beforeAll(async()=>{
  await legacy(id.schoolA,id.adminMember,'MANUAL',[],null);
  // Ancien droit de gestion scolaire, accordé avant la migration à un moniteur : il doit rester enregistré sans rien ouvrir.
  await pool.query("UPDATE drivy.membership SET grants=ARRAY['MANAGE_OBSERVATION_THEMES'] WHERE id=$1",[id.otherInstructorMember]);
- await migrator.query(await readFile(new URL('../migrations/20261111_observation_preferences.sql',import.meta.url),'utf8'));
+ // Le registre doit refléter le schéma pour les suites qui réutilisent la base.
+ await migrate(migrator);
  ({call,app}=await harness(pool));
 });
 afterAll(async()=>{await app?.close();await migrator?.end();await pool?.end();});

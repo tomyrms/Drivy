@@ -16,10 +16,10 @@ on:
         default: ''
   push:
     branches: [master, 'codex/**', 'claude/**']
-    paths: ['apps/api/**', 'apps/web/**', 'scripts/dev/check-school-*.ts', 'infra/dev/**', 'infra/identity/**', 'infra/deploy/runtime-lock.json', '.github/workflows/school-opening-e2e.yml']
+    paths: ['apps/api/**', 'apps/web/**', 'scripts/dev/check-school-*.ts', 'scripts/dev/check-platform-*.ts', 'infra/dev/**', 'infra/identity/**', 'infra/deploy/runtime-lock.json', '.github/workflows/school-opening-e2e.yml']
   pull_request:
     branches: [master]
-    paths: ['apps/api/**', 'apps/web/**', 'scripts/dev/check-school-*.ts', 'infra/dev/**', 'infra/identity/**', 'infra/deploy/runtime-lock.json', '.github/workflows/school-opening-e2e.yml']
+    paths: ['apps/api/**', 'apps/web/**', 'scripts/dev/check-school-*.ts', 'scripts/dev/check-platform-*.ts', 'infra/dev/**', 'infra/identity/**', 'infra/deploy/runtime-lock.json', '.github/workflows/school-opening-e2e.yml']
 permissions:
   contents: read
 concurrency:
