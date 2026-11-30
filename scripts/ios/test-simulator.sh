@@ -14,13 +14,30 @@ if [[ "$relay_required" == 1 ]]; then
   relay_plan=$(python3 scripts/ios/configure-relay-tests.py artifacts/ios/DerivedData/Build/Products "$relay_url")
   test_plan_options=(-xctestrun "$relay_plan")
 fi
-device_id=$(xcrun simctl list devices available -j | python3 -c '
+if [[ "$ui_compact_iphone" == 1 ]]; then
+  runtime=$(xcrun simctl list runtimes -j | python3 -c '
 import json,sys
+runtimes=[r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and ".iOS-" in r["identifier"]]
+if not runtimes: raise SystemExit("Aucun runtime iOS disponible pour l’iPhone SE")
+print(max(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))))["identifier"])
+')
+  device_type=com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+  device_id=$(xcrun simctl create 'iPhone SE (3rd generation)' "$device_type" "$runtime")
+  trap 'xcrun simctl delete "$device_id"' EXIT
+else
+  device_id=$(xcrun simctl list devices available -j | python3 -c '
+import json,pathlib,sys
 devices=json.load(sys.stdin)["devices"]
 candidates=[d for runtime,items in devices.items() if "iOS" in runtime for d in items if d.get("isAvailable") and d["name"].startswith("iPhone")]
 if not candidates: raise SystemExit("Aucun simulateur iPhone disponible")
-print(candidates[0]["udid"])
+selected=candidates[0]
+pathlib.Path("artifacts/ios/test-device-iPhone.json").write_text(json.dumps(dict(deviceFamily="iPhone", simulatorName=selected["name"])) + "\n", encoding="utf-8")
+print(selected["udid"])
 ')
+fi
+if [[ "$ui_compact_iphone" == 1 ]]; then
+  printf '%s\n' '{"deviceFamily":"iPhone","simulatorName":"iPhone SE (3rd generation)"}' > artifacts/ios/test-device-iPhone.json
+fi
 boot_started=$SECONDS
 xcrun simctl boot "$device_id" || true
 xcrun simctl bootstatus "$device_id" -b

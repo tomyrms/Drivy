@@ -1,0 +1,347 @@
+import XCTest
+
+/// Les scénarios passent par la racine authentifiée, avec les mêmes gestes sur les deux familles de simulateurs.
+@MainActor final class SchoolObservationPreferencesUITests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    func testAccountsAndSchoolsKeepTheirOwnState() {
+        let app = launch("schools")
+        choose("École A", in: app)
+        openPreferences(app)
+        switchTheme("vehicle", in: app).tap()
+        waitForCount("3 affichés sur 18", in: app)
+        dragTheme("observation", above: "vehicle", in: app)
+        assertOrder(["observation", "vehicle", "right-priority"], in: app)
+        smart(app).tap()
+        assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles"], in: app)
+        capture(app, "r08-ecole-libre")
+
+        backToProfile(app)
+        app.buttons["choose-school"].tap()
+        choose("École B", in: app)
+        openPreferences(app)
+        XCTAssertTrue(element("observation-themes-managed", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(smart(app).value as? String, "1")
+        XCTAssertTrue(app.switches.matching(identifier: themeID("vehicle")).allElementsBoundByIndex.isEmpty)
+        assertOrder(["observation", "vehicle", "right-priority"], in: app)
+        assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
+        XCTAssertFalse(scrollTo(app.buttons["observation-themes-reset-all"], in: preferences(app)))
+        let learning = app.buttons["observation-learning-reset"]
+        XCTAssertTrue(learning.isHittable && learning.isEnabled)
+        learning.tap()
+        let confirmation = app.alerts["Recommencer l’apprentissage ?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        confirmation.buttons["Recommencer"].tap()
+        assertPreview(["Maîtrise du véhicule", "Priorité à droite", "Signalisation"], in: app)
+        capture(app, "r08-ecole-imposee")
+
+        backToProfile(app)
+        app.buttons["choose-school"].tap()
+        choose("École A", in: app)
+        openPreferences(app)
+        XCTAssertEqual(smart(app).value as? String, "1")
+        XCTAssertEqual(switchTheme("vehicle", in: app).value as? String, "0")
+        assertPreview(["Observation et contrôles", "Priorité à droite", "Signalisation"], in: app)
+        smart(app).tap()
+        assertOrder(["observation", "vehicle", "right-priority"], in: app)
+
+        app.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        let logout = app.buttons["school-sign-out"]
+        XCTAssertTrue(scrollTo(logout, in: element("staff-settings-list", in: app)))
+        logout.tap()
+        let email = app.textFields["school-sign-in-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 15))
+        email.tap()
+        email.typeText("moniteur-b@example.invalid")
+        let password = app.secureTextFields["school-sign-in-password"]
+        password.tap()
+        password.typeText(UUID().uuidString)
+        app.buttons["school-sign-in"].tap()
+
+        openPreferences(app)
+        XCTAssertEqual(smart(app).value as? String, "1")
+        XCTAssertEqual(switchTheme("vehicle", in: app).value as? String, "1")
+        assertOrder(["vehicle", "observation", "right-priority"], in: app)
+        // B garde le classement appris que A vient de remettre à zéro.
+        assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule"], in: app)
+    }
+
+    func testOfflineWriteIsRejectedWhenSchoolImposesVisibilityThenPersonalChoicesReturn() {
+        let run = UUID()
+        let app = launch("transition", run: run)
+        openPreferences(app)
+        switchTheme("vehicle", in: app).tap()
+        waitForCount("3 affichés sur 18", in: app)
+        dragTheme("observation", above: "vehicle", in: app)
+        app.terminate()
+
+        let offline = launch("offline", run: run)
+        openPreferences(offline)
+        waitForCount("3 affichés sur 18", in: offline)
+        XCTAssertEqual(switchTheme("vehicle", in: offline).value as? String, "0")
+        assertOrder(["observation", "vehicle", "right-priority"], in: offline)
+        assertPreview(["Observation et contrôles", "Priorité à droite", "Signalisation"], in: offline)
+        offline.terminate()
+
+        let reconnected = launch("transition", run: run)
+        openPreferences(reconnected)
+        switchTheme("observation", in: reconnected).tap()
+        let error = reconnected.staticTexts["Réglage non enregistré. Vérifie ta connexion puis réessaie."]
+        XCTAssertTrue(error.waitForExistence(timeout: 10))
+        XCTAssertEqual(switchTheme("observation", in: reconnected).value as? String, "1")
+        capture(reconnected, "r08-hors-ligne-non-enregistre")
+        reconnected.buttons["school-error-retry"].tap()
+        let notice = reconnected.staticTexts["L’école impose désormais l’affichage des signalements. Voici ce qui est enregistré."]
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertTrue(error.waitForNonExistence(timeout: 5))
+        waitForCount("4 affichés sur 18", in: reconnected)
+        XCTAssertFalse(reconnected.switches[themeID("vehicle")].exists)
+        dragTheme("right-priority", above: "observation", in: reconnected)
+        assertOrder(["right-priority", "observation", "vehicle"], in: reconnected)
+        smart(reconnected).tap()
+        assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule"], in: reconnected)
+        smart(reconnected).tap()
+        assertPreview(["Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule", "Signalisation"], in: reconnected)
+
+        // Synchronisation par une nouvelle ouverture de Signalements, comme en revenant du portail.
+        reconnected.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        foreground(reconnected)
+        enterPreferences(reconnected)
+        waitForCount("3 affichés sur 18", in: reconnected)
+        XCTAssertTrue(element("observation-themes-managed", in: reconnected).waitForNonExistence(timeout: 5))
+        XCTAssertEqual(switchTheme("vehicle", in: reconnected).value as? String, "0")
+        XCTAssertEqual(switchTheme("observation", in: reconnected).value as? String, "1")
+        assertOrder(["right-priority", "observation", "vehicle"], in: reconnected)
+
+        let reset = reconnected.buttons["observation-themes-reset-all"]
+        XCTAssertTrue(scrollTo(reset, in: preferences(reconnected)))
+        reset.tap()
+        let confirmation = reconnected.alerts["Rétablir l’ordre et la visibilité ?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirmation.staticTexts["Ton ordre et ton affichage reviennent à ceux de l’école. Cela ne change que ton compte."].exists)
+        confirmation.buttons["Rétablir"].tap()
+        assertPreview(["Maîtrise du véhicule", "Observation et contrôles", "Priorité à droite", "Signalisation"], in: reconnected)
+    }
+
+    func testPaletteStaysInPlaceDuringRemoteChangeAndAfterRestart() {
+        let run = UUID()
+        let app = launch("lesson", run: run)
+        openPreferences(app)
+        assertPreview(["Maîtrise du véhicule", "Observation et contrôles", "Priorité à droite", "Signalisation"], in: app)
+        backToProfile(app)
+        tab("Aujourd’hui", in: app).tap()
+        openLessonPalette(app)
+        let original = ["Maîtrise du véhicule", "Observation et contrôles", "Priorité à droite", "Signalisation"]
+        assertPalette(original, in: app)
+        let first = app.buttons["live-observation-theme-Maîtrise du véhicule"]
+        let position = first.frame
+        foreground(app)
+        assertPalette(original, in: app)
+        XCTAssertEqual(first.frame, position)
+        XCTAssertFalse(app.buttons["live-observation-theme-Céder le passage"].exists)
+        capture(app, "r08-palette-pendant-lecon")
+        app.terminate()
+
+        let resumed = launch("lesson", run: run)
+        openPreferences(resumed)
+        assertPreview(["Céder le passage", "Signalisation", "Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule"], in: resumed)
+        backToProfile(resumed)
+        tab("Aujourd’hui", in: resumed).tap()
+        openLessonPalette(resumed)
+        assertPalette(original + ["Céder le passage"], in: resumed)
+        capture(resumed, "r08-palette-apres-reprise")
+    }
+
+    func testLearnerDoesNotSeeObservationPreferences() {
+        let app = launch("learner")
+        openSettings(app, gearID: "profile-open-settings")
+        XCTAssertTrue(app.navigationBars["Paramètres"].exists)
+        XCTAssertFalse(scrollTo(element("profile-observation-themes", in: app),
+            in: element("learner-settings-list", in: app)))
+    }
+
+    func testLabelsTraitsReadingOrderAndAccessibleTextSizes() throws {
+        let normal = launch("accessibility", textSize: "L")
+        openPreferences(normal)
+        let standardHeight = switchTheme("observation", in: normal).frame.height
+        normal.terminate()
+        for size in ["AccessibilityM", "AccessibilityXXXL"] {
+            let app = launch("accessibility", textSize: size)
+            openPreferences(app)
+            let smartSwitch = smart(app)
+            XCTAssertEqual(smartSwitch.label, "Classement intelligent")
+            XCTAssertEqual(smartSwitch.value as? String, "0")
+            let title = switchTheme("vehicle", in: app)
+            XCTAssertEqual(title.label, "Maîtrise du véhicule")
+            XCTAssertEqual(title.value as? String, "1")
+            XCTAssertTrue(scrollTo(switchTheme("observation", in: app), in: preferences(app)))
+            XCTAssertGreaterThan(switchTheme("observation", in: app).frame.height, standardHeight)
+            assertOrder(["vehicle", "observation"], in: app)
+            try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .trait])
+            capture(app, "r08-signalements-\(size)")
+
+            let reset = app.buttons["observation-learning-reset"]
+            XCTAssertTrue(scrollTo(reset, in: preferences(app)))
+            XCTAssertEqual(reset.label, "Recommencer l’apprentissage du classement intelligent")
+            XCTAssertGreaterThanOrEqual(reset.frame.height, 44)
+            reset.tap()
+            let alert = app.alerts["Recommencer l’apprentissage ?"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 5))
+            XCTAssertTrue(alert.buttons["Annuler"].isHittable)
+            XCTAssertTrue(alert.buttons["Recommencer"].isHittable)
+            capture(app, "r08-confirmation-\(size)")
+            alert.buttons["Annuler"].tap()
+            app.terminate()
+        }
+    }
+
+    // MARK: Gestes et assertions
+
+    private func launch(_ scenario: String, run: UUID = UUID(), textSize: String = "L") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["DRIVY_OBSERVATION_ROOT_SCENARIO"] = scenario
+        app.launchEnvironment["DRIVY_OBSERVATION_ROOT_RUN"] = run.uuidString
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH", "-drivy.appearance", "light",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(textSize)"]
+        app.launch()
+        return app
+    }
+
+    private func openSettings(_ app: XCUIApplication, gearID: String = "profile-settings") {
+        let profile = tab("Profil", in: app)
+        XCTAssertTrue(profile.waitForExistence(timeout: 25), app.debugDescription)
+        profile.tap()
+        let gear = app.buttons[gearID]
+        XCTAssertTrue(gear.waitForExistence(timeout: 10), app.debugDescription)
+        gear.tap()
+    }
+
+    private func openPreferences(_ app: XCUIApplication) {
+        openSettings(app)
+        enterPreferences(app)
+    }
+
+    private func enterPreferences(_ app: XCUIApplication) {
+        let link = element("profile-observation-themes", in: app)
+        XCTAssertTrue(scrollTo(link, in: element("staff-settings-list", in: app)), app.debugDescription)
+        link.tap()
+        XCTAssertTrue(smart(app).waitForExistence(timeout: 15), app.debugDescription)
+    }
+
+    private func backToProfile(_ app: XCUIApplication) {
+        app.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        app.navigationBars["Paramètres"].buttons["Profil"].tap()
+    }
+
+    private func choose(_ school: String, in app: XCUIApplication) {
+        let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "school-choice-", school)).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 15), app.debugDescription)
+        choice.tap()
+    }
+
+    private func tab(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(identifier: name).firstMatch
+    }
+
+    private func preferences(_ app: XCUIApplication) -> XCUIElement {
+        app.collectionViews["observation-themes"]
+    }
+
+    private func smart(_ app: XCUIApplication) -> XCUIElement { app.switches["observation-ranking-smart"] }
+    private func themeID(_ key: String) -> String { "observation-theme-\(key)" }
+    private func switchTheme(_ key: String, in app: XCUIApplication) -> XCUIElement { app.switches[themeID(key)] }
+    private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func waitForCount(_ text: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let counter = element("observation-themes-count", in: app)
+        wait(for: NSPredicate(format: "exists == true AND label == %@", text), on: counter, file: file, line: line)
+    }
+
+    private func assertOrder(_ keys: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let expected = keys.map(themeID)
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", expected))
+        // La requête native renvoie les rangées dans l'ordre de la hiérarchie d'accessibilité.
+        let order = rows.allElementsBoundByIndex.map(\.identifier)
+        XCTAssertEqual(order, expected, app.debugDescription, file: file, line: line)
+    }
+
+    private func dragTheme(_ source: String, above target: String, in app: XCUIApplication,
+                           file: StaticString = #filePath, line: UInt = #line) {
+        let row = element(themeID(source), in: app)
+        let destination = element(themeID(target), in: app)
+        XCTAssertTrue(row.isHittable && destination.isHittable, app.debugDescription, file: file, line: line)
+        let handles = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(reorder|réorgani|réordonn|déplac).*"))
+        guard let handle = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - row.frame.midY) < 18 }),
+              let anchor = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - destination.frame.midY) < 18 })
+        else { return XCTFail("Poignées de déplacement introuvables. \(app.debugDescription)", file: file, line: line) }
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.3,
+            thenDragTo: anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+        XCTAssertLessThan(row.frame.midY, destination.frame.midY, file: file, line: line)
+        wait(for: NSPredicate(format: "exists == false"), on: element("observation-themes-saving", in: app), file: file, line: line)
+    }
+
+    private func assertPreview(_ names: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons["observation-themes-preview"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
+        button.tap()
+        let grid = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Aperçu de la grille")).firstMatch
+        wait(for: NSPredicate(format: "exists == true AND value == %@", names.joined(separator: ", ")),
+            on: grid, file: file, line: line)
+        app.navigationBars["Aperçu"].buttons["Fermer"].tap()
+    }
+
+    private func openLessonPalette(_ app: XCUIApplication) {
+        let lesson = app.buttons["today-continue-lesson"]
+        XCTAssertTrue(lesson.waitForExistence(timeout: 25), app.debugDescription)
+        lesson.tap()
+        let observations = app.buttons["lesson-private-observations"]
+        XCTAssertTrue(observations.waitForExistence(timeout: 20), app.debugDescription)
+        if !observations.isHittable { XCTAssertTrue(scrollTo(observations, in: app.collectionViews.firstMatch)) }
+        observations.tap()
+        let signal = app.buttons["school-observation-signal"]
+        XCTAssertTrue(signal.waitForExistence(timeout: 20), app.debugDescription)
+        signal.tap()
+    }
+
+    private func assertPalette(_ names: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "live-observation-theme-"))
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
+        XCTAssertEqual(tiles.allElementsBoundByIndex.map(\.identifier), names.map { "live-observation-theme-\($0)" },
+            app.debugDescription, file: file, line: line)
+    }
+
+    private func scrollTo(_ element: XCUIElement, in list: XCUIElement) -> Bool {
+        if element.exists && element.isHittable { return true }
+        guard list.waitForExistence(timeout: 10) else { return false }
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { return true }
+            list.swipeUp(velocity: .fast)
+        }
+        return element.exists && element.isHittable
+    }
+
+    private func foreground(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    }
+
+    private func wait(for predicate: NSPredicate, on element: XCUIElement, file: StaticString, line: UInt) {
+        let condition = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 10), .completed, element.debugDescription, file: file, line: line)
+    }
+
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let photo = XCTAttachment(screenshot: app.screenshot())
+        photo.name = name
+        photo.lifetime = .keepAlways
+        add(photo)
+    }
+}

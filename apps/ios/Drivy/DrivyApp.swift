@@ -19,6 +19,21 @@ struct DrivyApp: App {
 
     init() {
         #if DEBUG && targetEnvironment(simulator)
+        if let fixture = SchoolObservationRootFixture.current {
+            let configuration = fixture.configuration
+            let identity = fixture.makeIdentity()
+            let appLock = fixture.makeAppLock()
+            self.configuration = configuration
+            _identity = State(initialValue: identity)
+            _appLock = State(initialValue: appLock)
+            _cover = State(initialValue: AppCoverPresenter(lock: appLock))
+            _workspace = State(initialValue: SchoolWorkspace(api: DrivyAPIClient(
+                baseURL: configuration.apiBaseURL, tokenSource: identity, transport: fixture),
+                accountIntentBaseURL: configuration.apiBaseURL))
+            _clients = State(initialValue: SchoolHomeClients(
+                configuration: configuration, tokenSource: identity, transport: fixture, messagingTransport: fixture))
+            return
+        }
         if let fixture = SchoolRootEntryFixture.current {
             let configuration = fixture.configuration
             self.configuration = configuration

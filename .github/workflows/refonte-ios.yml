@@ -58,6 +58,10 @@ on:
         description: 'Obsolète : l’iPhone seul est le comportement par défaut d’une suite UI (incompatible avec ui_ipad)'
         type: boolean
         default: false
+      ui_compact_iphone:
+        description: 'Avec ui_test_suite : utiliser un iPhone SE (3e génération)'
+        type: boolean
+        default: false
       full_campaign:
         description: 'Campagne complète : toute la suite métier et toute l’UI sur iPhone, puis l’iPad (plus de 90 minutes, relais Matrix compris)'
         type: boolean
@@ -124,6 +128,7 @@ jobs:
       DRIVY_IOS_UNIT_TEST_SCOPE: ${{ inputs.unit_test_scope || 'gps' }}
       DRIVY_IOS_UI_TEST_SUITE: ${{ inputs.ui_test_suite }}
       DRIVY_IOS_UI_IPHONE_ONLY: ${{ inputs.ui_iphone_only && '1' || '0' }}
+      DRIVY_IOS_UI_COMPACT_IPHONE: ${{ inputs.ui_compact_iphone && '1' || '0' }}
       DRIVY_IOS_UI_IPAD: ${{ inputs.ui_ipad && '1' || '0' }}
       # Une qualification (SHA fourni) est par définition la campagne complète, iPhone et iPad.
       DRIVY_IOS_FULL_CAMPAIGN: ${{ (inputs.full_campaign || inputs.qualification_sha != '') && '1' || '0' }}

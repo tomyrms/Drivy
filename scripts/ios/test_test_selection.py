@@ -189,6 +189,8 @@ class TestSelection(unittest.TestCase):
             {'DRIVY_IOS_UI_TEST_SUITE': ' '.join(['VisualOrientationTests'] * 9)},
             {'DRIVY_IOS_UI_IPHONE_ONLY': '1'},
             {'DRIVY_IOS_UI_IPHONE_ONLY': 'yes', 'DRIVY_IOS_UI_TEST_SUITE': 'VisualOrientationTests'},
+            {'DRIVY_IOS_UI_COMPACT_IPHONE': '1', 'DRIVY_IOS_UNIT_ONLY': '1'},
+            {'DRIVY_IOS_UI_COMPACT_IPHONE': 'yes', 'DRIVY_IOS_UI_TEST_SUITE': 'VisualOrientationTests'},
             {},
             {'DRIVY_IOS_FULL_CAMPAIGN': '2'},
             {'DRIVY_IOS_FULL_CAMPAIGN': '1', 'DRIVY_IOS_UNIT_ONLY': '1'},
@@ -219,8 +221,20 @@ class SimulatorArguments(unittest.TestCase):
         harness = r'''
 set -euo pipefail
 xcodebuild() { printf 'xcodebuild'; printf ' <%s>' "$@"; printf '\n'; return "${MOCK_TEST_STATUS:-0}"; }
-xcrun() { printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'; }
-python3() { if [[ "$*" == *'startswith("iPhone")'* ]]; then echo PHONE; else echo IPAD; fi; }
+xcrun() {
+    if [[ "$*" == 'simctl create '* ]]; then
+        { printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'; } >&2
+        echo COMPACT
+    else
+        printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'
+    fi
+}
+python3() {
+    if [[ "$*" == *'startswith("iPhone")'* ]]; then echo PHONE
+    elif [[ "$*" == *'["runtimes"]'* ]]; then echo iOS-RUNTIME
+    else echo IPAD
+    fi
+}
 sleep() { :; }
 export -f xcodebuild xcrun python3 sleep
 '''
@@ -310,6 +324,15 @@ export -f xcodebuild xcrun python3 sleep
                 self.assertEqual(re.findall(r'<(-only-testing:[^>]+)>', calls[0]), expected)
                 self.assertNotIn('<IPAD>', result.stdout)
                 self.assertNotIn('<screenshot>', result.stdout)
+
+    def test_targeted_ui_can_run_on_a_real_compact_simulator_and_iPad(self):
+        result = self.run_script(DRIVY_IOS_UI_TEST_SUITE='SchoolObservationPreferencesUITests',
+                                 DRIVY_IOS_UI_COMPACT_IPHONE='1', DRIVY_IOS_UI_IPAD='1')
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn('<com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation> <iOS-RUNTIME>', result.stderr)
+        self.assertIn('<platform=iOS Simulator,id=COMPACT>', result.stdout)
+        self.assertIn('<platform=iOS Simulator,id=IPAD>', result.stdout)
+        self.assertIn('<delete> <COMPACT>', result.stdout)
 
     def test_visual_build_action_is_unchanged(self):
         for orientations, action in [('', 'build'), ('portrait', 'build-for-testing')]:

@@ -6,6 +6,7 @@ visual_only=${DRIVY_IOS_VISUAL_ONLY:-0}
 unit_test_scope=${DRIVY_IOS_UNIT_TEST_SCOPE:-gps}
 ui_test_suite=${DRIVY_IOS_UI_TEST_SUITE:-}
 ui_iphone_only=${DRIVY_IOS_UI_IPHONE_ONLY:-0}
+ui_compact_iphone=${DRIVY_IOS_UI_COMPACT_IPHONE:-0}
 # Campagne complète (toute la suite métier, toute l'UI, puis l'iPad) : jamais implicite, ou imposée par une qualification.
 full_campaign=${DRIVY_IOS_FULL_CAMPAIGN:-0}
 # L'iPad d'une suite UI ciblée est une demande explicite : le contrôle courant tourne sur l'iPhone seul.
@@ -40,11 +41,13 @@ fi
 [[ "$unit_only" == 0 || "$unit_only" == 1 ]] || { echo 'Mode métier invalide (0 ou 1).' >&2; exit 1; }
 [[ "$visual_only" == 0 || "$visual_only" == 1 ]] || { echo 'Mode visuel invalide (0 ou 1).' >&2; exit 1; }
 [[ "$ui_iphone_only" == 0 || "$ui_iphone_only" == 1 ]] || { echo 'Mode iPhone seul invalide (0 ou 1).' >&2; exit 1; }
+[[ "$ui_compact_iphone" == 0 || "$ui_compact_iphone" == 1 ]] || { echo 'Mode iPhone compact invalide (0 ou 1).' >&2; exit 1; }
 [[ "$full_campaign" == 0 || "$full_campaign" == 1 ]] || { echo 'Campagne complète invalide (0 ou 1).' >&2; exit 1; }
 [[ "$ui_ipad" == 0 || "$ui_ipad" == 1 ]] || { echo 'Mode iPad invalide (0 ou 1).' >&2; exit 1; }
 [[ "$build_ipa" == 0 || "$build_ipa" == 1 ]] || { echo 'Demande d’IPA invalide (0 ou 1).' >&2; exit 1; }
 # iPhone seul reste un contrôle intermédiaire ciblé : jamais pour la campagne complète ou finale.
 [[ "$ui_iphone_only" == 0 || -n "$ui_test_suite" ]] || { echo 'Le mode iPhone seul exige une sélection UI.' >&2; exit 1; }
+[[ "$ui_compact_iphone" == 0 || -n "$ui_test_suite" ]] || { echo 'Le mode iPhone compact exige une sélection UI.' >&2; exit 1; }
 [[ "$ui_ipad" == 0 || -n "$ui_test_suite" ]] || { echo 'L’iPad ne s’ajoute qu’à une sélection UI ; la campagne complète le lance déjà.' >&2; exit 1; }
 [[ "$ui_ipad" == 0 || "$ui_iphone_only" == 0 ]] || { echo 'iPhone seul et iPad s’excluent.' >&2; exit 1; }
 [[ "$build_ipa" == 0 || "$full_campaign" == 1 ]] || { echo 'L’IPA ne se construit qu’avec la campagne complète ; sinon, utiliser le workflow « IPA d’essai · iLoader ».' >&2; exit 1; }
