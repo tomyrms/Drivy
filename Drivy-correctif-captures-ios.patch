@@ -1,0 +1,510 @@
+diff --git a/apps/ios/DrivyUITests/VisualOrientationTests.swift b/apps/ios/DrivyUITests/VisualOrientationTests.swift
+--- a/apps/ios/DrivyUITests/VisualOrientationTests.swift
++++ b/apps/ios/DrivyUITests/VisualOrientationTests.swift
+@@ -2,6 +2,24 @@
+ 
+ /// Campagne opt-in : les captures conservent l’orientation réelle du simulateur.
+ @MainActor final class VisualOrientationTests: XCTestCase {
++    // Keep aligned with capture-screens.sh; test_visual_capture.py checks both.
++    // Unknown legacy names must not silently capture the default dossier.
++    private let supportedScreens: Set<String> = [
++        "dossier", "progression", "home-tabs", "school-choice", "no-school",
++        "profile-tab", "learner-home", "learner-progress", "start-now", "planning-settings",
++        "agenda", "learners", "learner", "lesson", "lesson-planned",
++        "lesson-observations", "lesson-evidence", "lesson-permit", "invitation-code", "trips",
++        "replay", "design-system", "gps-choice", "signal", "live-signal",
++        "signal-status", "observations", "capture-preparation", "live", "live-waiting",
++        "planning", "planning-details", "planning-confirmation", "invitations", "invitation-create",
++        "invitation-detail", "lesson-finish", "lesson-modal", "lesson-tariff", "sign-in",
++        "sign-in-error", "sign-in-loading", "sign-in-unconfigured", "account", "app-lock",
++        "join-code", "join-code-preview", "join-code-error", "join-code-pending", "join-code-confirmed",
++        "join-link", "join-link-preview", "profile", "profile-error", "onboarding-welcome",
++        "onboarding-information", "onboarding-formation", "onboarding-gps", "onboarding-review", "onboarding-ready",
++        "onboarding-staff",
++    ]
++
+     func testRequestedScreensAtRealOrientations() throws {
+         let environment = ProcessInfo.processInfo.environment
+         guard environment["DRIVY_VISUAL_ORIENTATION_TEST"] == "1" else {
+@@ -14,6 +32,11 @@
+         let appearance = try XCTUnwrap(environment["DRIVY_VISUAL_APPEARANCE"])
+         XCTAssertFalse(screens.isEmpty)
+         XCTAssertFalse(orientations.isEmpty)
++        let unknownScreens = screens.filter { !supportedScreens.contains($0) }
++        guard unknownScreens.isEmpty else {
++            XCTFail("Écrans non pris en charge par cette version : \(unknownScreens.joined(separator: ", ")). Vérifiez la version du code et la sélection de captures.")
++            return
++        }
+         XCTAssertTrue(["iPhone", "iPad"].contains(device))
+         XCTAssertTrue(["light", "dark"].contains(appearance))
+         defer { XCUIDevice.shared.orientation = .portrait }
+@@ -24,6 +47,9 @@
+             for screen in screens {
+                 XCTContext.runActivity(named: "\(device) · \(screen) · \(appearance) · \(orientation)") { _ in
+                     let app = XCUIApplication()
++                    let captureName = "\(device)-\(screen)-\(appearance)-\(orientation)-synthetic"
++                    defer { app.terminate() }
++                    print("DRIVY_VISUAL_BEGIN \(captureName)")
+                     let interactiveSignal = ["live-signal", "signal-status"].contains(screen)
+                     let lessonEvidence = screen == "lesson-evidence"
+                     let planningDetails = ["planning-details", "planning-confirmation"].contains(screen)
+@@ -33,39 +59,47 @@
+                                            "-AppleInterfaceStyle", appearance == "dark" ? "Dark" : "Light"]
+                     XCUIDevice.shared.orientation = .portrait
+                     app.launch()
+-                    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+-                    XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10))
++                    guard requireVisual(app.wait(for: .runningForeground, timeout: 20),
++                        "L’application n’est pas au premier plan.", app: app, name: captureName) else { return }
++                    guard requireVisual(app.windows.firstMatch.waitForExistence(timeout: 10),
++                        "La fenêtre de l’application est absente.", app: app, name: captureName) else { return }
+                     XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+                     let deadline = Date().addingTimeInterval(10)
+                     while !matchesOrientation(app.frame.size, landscape: landscape), Date() < deadline {
+                         RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+                     }
+-                    XCTAssertTrue(matchesOrientation(app.frame.size, landscape: landscape),
+-                                  "La fenêtre n’a pas pris l’orientation demandée.")
++                    guard requireVisual(matchesOrientation(app.frame.size, landscape: landscape),
++                        "La fenêtre n’a pas pris l’orientation demandée.", app: app, name: captureName) else { return }
+                     // Même délai de stabilisation des fixtures/MapKit que la voie simctl.
+                     RunLoop.current.run(until: Date().addingTimeInterval(10))
+                     let readyIdentifier: String? = switch screen {
+                     case "learner", "dossier": "training-lessons-menu"
++                    case "account": "account-heading"
+                     case "profile-tab": "profile-open-trips"
+                     case "onboarding-staff": "onboarding-start"
+                     default: nil
+                     }
+                     if let readyIdentifier {
+-                        XCTAssertTrue(app.descendants(matching: .any)[readyIdentifier].waitForExistence(timeout: 30), app.debugDescription)
++                        guard requireVisual(app.descendants(matching: .any)[readyIdentifier].waitForExistence(timeout: 30),
++                            "Élément de l’écran absent : \(readyIdentifier).", app: app, name: captureName) else { return }
+                     }
+                     if screen == "progression" {
+-                        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(
+-                            format: "label CONTAINS %@", "Avec accompagnement")).firstMatch.waitForExistence(timeout: 30), app.debugDescription)
++                        guard requireVisual(app.descendants(matching: .any).matching(NSPredicate(
++                            format: "label CONTAINS %@", "Avec accompagnement")).firstMatch.waitForExistence(timeout: 30),
++                            "La progression n’est pas chargée.", app: app, name: captureName) else { return }
+                     }
+                     if interactiveSignal {
+                         let signal = app.buttons["capture-signal-observation"]
+-                        XCTAssertTrue(signal.waitForExistence(timeout: 10))
++                        guard requireVisual(signal.waitForExistence(timeout: 10),
++                            "Bouton de signalement absent.", app: app, name: captureName) else { return }
+                         signal.tap()
+                         let priority = app.buttons["live-observation-theme-Priorité à droite"]
+-                        XCTAssertTrue(priority.waitForExistence(timeout: 10))
++                        guard requireVisual(priority.waitForExistence(timeout: 10),
++                            "Thème de signalement absent.", app: app, name: captureName) else { return }
+                         if screen == "signal-status" {
+                             priority.tap()
+-                            XCTAssertTrue(app.buttons["live-observation-status-ATTENTION"].waitForExistence(timeout: 10))
++                            guard requireVisual(app.buttons["live-observation-status-ATTENTION"].waitForExistence(timeout: 10),
++                                "Statut du signalement absent.", app: app, name: captureName) else { return }
+                         }
+                         RunLoop.current.run(until: Date().addingTimeInterval(1))
+                     }
+@@ -73,7 +107,8 @@
+                         let observation = app.descendants(matching: .any).matching(NSPredicate(
+                             format: "label CONTAINS %@", "Priorité à droite · regard tardif")).firstMatch
+                         let contextForm = app.collectionViews.firstMatch
+-                        XCTAssertTrue(contextForm.waitForExistence(timeout: 5))
++                        guard requireVisual(contextForm.waitForExistence(timeout: 5),
++                            "Formulaire des observations absent.", app: app, name: captureName) else { return }
+                         for _ in 0..<10 {
+                             if observation.exists && observation.isHittable { break }
+                             // Stay inside the scrolling form, above the sticky action bar in landscape.
+@@ -81,40 +116,71 @@
+                             let end = contextForm.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.2))
+                             start.press(forDuration: 0.05, thenDragTo: end)
+                         }
+-                        XCTAssertTrue(observation.exists && observation.isHittable, app.debugDescription)
++                        guard requireVisual(observation.exists && observation.isHittable,
++                            "Observation attendue absente ou inaccessible.", app: app, name: captureName) else { return }
+                     }
+                     if screen == "lesson-permit" {
+                         let reason = app.descendants(matching: .any)["lesson-permit-reason"]
+-                        XCTAssertTrue(reason.waitForExistence(timeout: 10), app.debugDescription)
++                        guard requireVisual(reason.waitForExistence(timeout: 10),
++                            "Motif du permis absent.", app: app, name: captureName) else { return }
+                         let finish = app.buttons["lesson-complete-permit"]
+-                        XCTAssertTrue(finish.waitForExistence(timeout: 5), app.debugDescription)
+-                        XCTAssertFalse(finish.isEnabled)
+-                        XCTAssertTrue(app.navigationBars["Permis d’élève"].exists)
++                        guard requireVisual(finish.waitForExistence(timeout: 5),
++                            "Bouton de validation du permis absent.", app: app, name: captureName) else { return }
++                        guard requireVisual(!finish.isEnabled,
++                            "La validation du permis devrait être désactivée.", app: app, name: captureName) else { return }
++                        guard requireVisual(app.navigationBars["Permis d’élève"].exists,
++                            "Le détail du permis n’est pas ouvert.", app: app, name: captureName) else { return }
+                     }
+                     if planningDetails {
+                         let target = screen == "planning-confirmation" ? app.buttons["planning-confirm"] : app.buttons["Conditions tarifaires"]
+                         let form = app.collectionViews.firstMatch
+-                        XCTAssertTrue(form.waitForExistence(timeout: 10))
++                        guard requireVisual(form.waitForExistence(timeout: 10),
++                            "Formulaire de planification absent.", app: app, name: captureName) else { return }
+                         for _ in 0..<10 {
+                             if target.exists && target.isHittable { break }
+                             form.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.85))
+                                 .press(forDuration: 0.05, thenDragTo: form.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.2)))
+                         }
+-                        XCTAssertTrue(target.exists && target.isHittable, app.debugDescription)
+-                        if screen == "planning-details" { XCTAssertTrue(app.switches["Prix et conditions acceptés"].exists) }
++                        guard requireVisual(target.exists && target.isHittable,
++                            "Action de planification absente ou inaccessible.", app: app, name: captureName) else { return }
++                        if screen == "planning-details" {
++                            guard requireVisual(app.switches["Prix et conditions acceptés"].exists,
++                                "Acceptation des conditions tarifaires absente.", app: app, name: captureName) else { return }
++                        }
+                     }
+-                    XCTAssertEqual(XCUIDevice.shared.orientation.isLandscape, landscape)
++                    guard requireVisual(XCUIDevice.shared.orientation.isLandscape == landscape,
++                        "Le simulateur a changé d’orientation.", app: app, name: captureName) else { return }
+                     let screenshot = XCUIScreen.main.screenshot()
+-                    XCTAssertTrue(matchesOrientation(screenshot.image.size, landscape: landscape),
+-                                  "La capture système n’a pas les dimensions de l’orientation demandée.")
++                    guard requireVisual(matchesOrientation(screenshot.image.size, landscape: landscape),
++                        "La capture système n’a pas les dimensions de l’orientation demandée.", app: app, name: captureName) else { return }
+                     let attachment = XCTAttachment(screenshot: screenshot)
+-                    attachment.name = "\(device)-\(screen)-\(appearance)-\(orientation)-synthetic"
++                    attachment.name = captureName
+                     attachment.lifetime = .keepAlways
+                     add(attachment)
+-                    app.terminate()
++                    print("DRIVY_VISUAL_PASS \(captureName)")
+                 }
+             }
+         }
++    }
++
++    /// Capture the failure BEFORE XCTFail: continueAfterFailure is false.
++    /// Only this opt-in, synthetic-fixture campaign calls this helper.
++    private func requireVisual(_ condition: @autoclosure () -> Bool, _ message: String,
++                               app: XCUIApplication, name: String,
++                               file: StaticString = #filePath, line: UInt = #line) -> Bool {
++        guard !condition() else { return true }
++        print("DRIVY_VISUAL_FAILURE \(name): \(message)")
++        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
++        // Never let the exporter count a failure image as a successful capture.
++        screenshot.name = "FAILED-\(name)"
++        screenshot.lifetime = .keepAlways
++        add(screenshot)
++        let details = XCTAttachment(string: "Capture : \(name)\nÉchec : \(message)\n\n\(app.debugDescription)")
++        details.name = "FAILED-\(name)-hierarchy"
++        details.lifetime = .keepAlways
++        add(details)
++        XCTFail("[\(name)] \(message)", file: file, line: line)
++        return false
+     }
+ 
+     private func matchesOrientation(_ size: CGSize, landscape: Bool) -> Bool {
+diff --git a/scripts/ios/capture-screens.sh b/scripts/ios/capture-screens.sh
+--- a/scripts/ios/capture-screens.sh
++++ b/scripts/ios/capture-screens.sh
+@@ -16,7 +16,7 @@
+   use_xctest=1
+ fi
+ for screen in "${screens[@]}"; do
+-  [[ "$screen" =~ ^(dossier|progression|home-tabs|school-choice|no-school|profile-tab|learner-home|learner-progress|start-now|planning-settings|agenda|learners|learner|lesson|lesson-planned|lesson-observations|lesson-evidence|lesson-permit|invitation-code|trips|replay|design-system|gps-choice|signal|live-signal|signal-status|observations|capture-preparation|live|live-waiting|planning|planning-details|planning-confirmation|invitations|invitation-create|invitation-detail|lesson-finish|lesson-modal|lesson-tariff|sign-in|sign-in-error|sign-in-loading|sign-in-unconfigured|account|app-lock|join-code|join-code-preview|join-code-error|join-code-pending|join-code-confirmed|join-link|join-link-preview|profile|profile-error|onboarding-welcome|onboarding-information|onboarding-formation|onboarding-gps|onboarding-review|onboarding-ready|onboarding-staff)$ ]] || { echo 'Écran de capture inconnu.' >&2; exit 1; }
++  [[ "$screen" =~ ^(dossier|progression|home-tabs|school-choice|no-school|profile-tab|learner-home|learner-progress|start-now|planning-settings|agenda|learners|learner|lesson|lesson-planned|lesson-observations|lesson-evidence|lesson-permit|invitation-code|trips|replay|design-system|gps-choice|signal|live-signal|signal-status|observations|capture-preparation|live|live-waiting|planning|planning-details|planning-confirmation|invitations|invitation-create|invitation-detail|lesson-finish|lesson-modal|lesson-tariff|sign-in|sign-in-error|sign-in-loading|sign-in-unconfigured|account|app-lock|join-code|join-code-preview|join-code-error|join-code-pending|join-code-confirmed|join-link|join-link-preview|profile|profile-error|onboarding-welcome|onboarding-information|onboarding-formation|onboarding-gps|onboarding-review|onboarding-ready|onboarding-staff)$ ]] || { printf 'Écran de capture inconnu : %s. Vérifiez que la sélection et le code proviennent de la même version.\n' "$screen" >&2; exit 1; }
+ done
+ for kind in "${devices[@]}"; do
+   [[ "$kind" == iPhone || "$kind" == iPad ]] || { echo 'Appareil de capture inconnu.' >&2; exit 1; }
+@@ -38,7 +38,7 @@
+ trap cleanup_device EXIT
+ 
+ capture_oriented() {
+-  local kind=$1 appearance=$2 device_id=$3 xctestrun test_status=0
++  local kind=$1 appearance=$2 device_id=$3 xctestrun test_status=0 export_status=0
+   # Copy beside the original: __TESTROOT__ paths must keep resolving to Products.
+   xctestrun=$(python3 - "$kind" "$appearance" "${screens[*]}" "${orientations[*]}" "${DRIVY_VISUAL_LARGE_TEXT:-0}" <<'PY'
+ import pathlib, plistlib, sys
+@@ -70,10 +70,24 @@
+     -only-testing:DrivyUITests/VisualOrientationTests \
+     -parallel-testing-enabled NO -resultBundlePath "$result" \
+     2>&1 | tee "artifacts/ios/visual-${kind}-${appearance}-test.log" || test_status=$?
+-  if (( test_status != 0 )); then return "$test_status"; fi
+-  local exported="artifacts/ios/oriented-exports/${kind}-${appearance}"
++  # Export failure screenshots too. Do not replace xcodebuild's failure with
++  # an export error, and never validate an incomplete matrix as a success.
++  local exported="artifacts/ios/test-reports/Visual-${kind}-${appearance}/capture-attachments"
+   mkdir -p "$exported"
+-  xcrun xcresulttool export attachments --path "$result" --output-path "$exported"
++  if [[ -d "$result" ]]; then
++    xcrun xcresulttool export attachments --path "$result" --output-path "$exported" || export_status=$?
++  else
++    echo "Résultat XCTest absent : $result" >&2
++    export_status=1
++  fi
++  if (( export_status != 0 )); then
++    echo "Export des diagnostics incomplet (code $export_status) : $result" >&2
++  fi
++  if (( test_status != 0 )); then
++    echo "Échec des captures $kind/$appearance (code $test_status). Journal : artifacts/ios/visual-${kind}-${appearance}-test.log ; diagnostics : $exported" >&2
++    return "$test_status"
++  fi
++  if (( export_status != 0 )); then return "$export_status"; fi
+   python3 - "$exported" "$kind" "$appearance" "${screens[*]}" "${orientations[*]}" <<'PY'
+ import hashlib, json, pathlib, shutil, sys
+ 
+diff --git a/scripts/ios/test_visual_capture.py b/scripts/ios/test_visual_capture.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/ios/test_visual_capture.py
+@@ -0,0 +1,186 @@
++#!/usr/bin/env python3
++"""Regression tests for capture orchestration; Apple commands are mocked.
++
++Run from any directory: python3 scripts/ios/test_visual_capture.py
++These tests do NOT compile the iOS app or run an iOS simulator.
++"""
++from __future__ import annotations
++
++import json
++import os
++import pathlib
++import plistlib
++import re
++import shutil
++import subprocess
++import tempfile
++import unittest
++
++ROOT = pathlib.Path(__file__).resolve().parents[2]
++SCRIPT = ROOT / 'scripts/ios/capture-screens.sh'
++SWIFT = ROOT / 'apps/ios/DrivyUITests/VisualOrientationTests.swift'
++
++MOCK = r'''#!/usr/bin/env python3
++import json, os, pathlib, struct, sys, zlib
++name = pathlib.Path(sys.argv[0]).name
++args = sys.argv[1:]
++with open('mock-calls.jsonl', 'a') as log:
++    log.write(json.dumps([name] + args) + '\n')
++if name == 'xcodebuild':
++    result = pathlib.Path(args[args.index('-resultBundlePath') + 1])
++    if os.environ.get('MOCK_BUNDLE', '1') == '1':
++        result.mkdir(parents=True)
++    print('Mock xcodebuild; no Apple test executed.')
++    sys.exit(int(os.environ.get('MOCK_TEST_STATUS', '0')))
++if args[:3] == ['simctl', 'list', 'devices']:
++    print(json.dumps({'devices': {'com.apple.CoreSimulator.SimRuntime.iOS-test': [
++        {'name': 'iPhone test', 'isAvailable': True, 'udid': 'TEST-DEVICE'}]}}))
++elif args[:2] == ['simctl', 'ui'] and args[3:] == ['content_size']:
++    print('large')
++elif args[:3] == ['xcresulttool', 'export', 'attachments']:
++    status = int(os.environ.get('MOCK_EXPORT_STATUS', '0'))
++    if status:
++        sys.exit(status)
++    out = pathlib.Path(args[args.index('--output-path') + 1])
++    out.mkdir(parents=True, exist_ok=True)
++    mode = os.environ.get('MOCK_MATRIX', 'complete')
++    def chunk(kind, data):
++        return (struct.pack('>I', len(data)) + kind + data +
++                struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff))
++    width, height = (2, 1) if mode == 'wrong-orientation' else (1, 2)
++    png = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
++           + chunk(b'IDAT', zlib.compress((b'\0' + b'\0' * (3 * width)) * height))
++           + chunk(b'IEND', b''))
++    (out / 'attachment.png').write_bytes(png)
++    readable = 'iPhone-dossier-dark-portrait-synthetic.png'
++    if mode == 'failure-only':
++        readable = 'FAILED-' + readable
++    attachments = [] if mode == 'missing' else [
++        {'suggestedHumanReadableName': readable, 'exportedFileName': 'attachment.png'}]
++    (out / 'manifest.json').write_text(json.dumps([{
++        'testIdentifier': 'VisualOrientationTests/testRequestedScreensAtRealOrientations()',
++        'attachments': attachments}]))
++'''
++
++
++class VisualCaptureScriptTests(unittest.TestCase):
++    def run_capture(self, **overrides: str):
++        directory = tempfile.TemporaryDirectory(prefix='drivy-visual-test-')
++        self.addCleanup(directory.cleanup)
++        root = pathlib.Path(directory.name)
++        products = root / 'artifacts/ios/DerivedData/Build/Products'
++        (products / 'Debug-iphonesimulator/Drivy.app').mkdir(parents=True)
++        (products / 'Drivy-test.xctestrun').write_bytes(plistlib.dumps({
++            'TestConfigurations': [{'TestTargets': [{'BlueprintName': 'DrivyUITests'}]}]
++        }))
++        support = root / 'scripts/ios'
++        support.mkdir(parents=True)
++        shutil.copy2(ROOT / 'scripts/ios/png_geometry.py', support)
++        binaries = root / 'bin'
++        binaries.mkdir()
++        for command in ('xcrun', 'xcodebuild'):
++            path = binaries / command
++            path.write_text(MOCK, encoding='utf-8')
++            path.chmod(0o755)
++        environment = {key: value for key, value in os.environ.items()
++                       if not key.startswith(('DRIVY_VISUAL_', 'MOCK_'))}
++        environment.update(PATH=str(binaries) + os.pathsep + os.environ.get('PATH', ''),
++                           DRIVY_VISUAL_SCREENS='dossier', DRIVY_VISUAL_DEVICES='iPhone',
++                           DRIVY_VISUAL_APPEARANCES='dark', DRIVY_VISUAL_ORIENTATIONS='portrait')
++        environment.update(overrides)
++        result = subprocess.run(['bash', str(SCRIPT)], cwd=root, env=environment,
++                                text=True, capture_output=True, timeout=20)
++        log = root / 'mock-calls.jsonl'
++        calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
++        return result, root, calls
++
++    def assert_no_proof(self, root):
++        self.assertFalse((root / 'artifacts/ios/visual-orientation-iPhone-dark.json').exists())
++
++    def test_success_preserves_original_png_and_validates_matrix(self):
++        result, root, calls = self.run_capture()
++        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
++        proof = json.loads((root / 'artifacts/ios/visual-orientation-iPhone-dark.json').read_text())
++        self.assertEqual(len(proof['files']), 1)
++        self.assertFalse(proof['imageRotationApplied'])
++        capture = root / 'artifacts/ios/iPhone-dossier-dark-portrait-synthetic.png'
++        export = root / 'artifacts/ios/test-reports/Visual-iPhone-dark/capture-attachments/attachment.png'
++        self.assertEqual(capture.read_bytes(), export.read_bytes())
++        plan = plistlib.loads((root / 'artifacts/ios/DerivedData/Build/Products/Drivy-Visual-iPhone-dark.xctestrun').read_bytes())
++        env = plan['TestConfigurations'][0]['TestTargets'][0]['EnvironmentVariables']
++        self.assertEqual(env['DRIVY_VISUAL_SCREENS'], 'dossier')
++        self.assertEqual(env['DRIVY_VISUAL_ORIENTATION_TEST'], '1')
++
++    def test_exit_65_exports_attachments_before_returning_failure(self):
++        result, root, calls = self.run_capture(MOCK_TEST_STATUS='65')
++        self.assertEqual(result.returncode, 65, result.stderr)
++        build = next(i for i, call in enumerate(calls) if call[0] == 'xcodebuild')
++        export = next(i for i, call in enumerate(calls) if call[:4] == ['xcrun', 'xcresulttool', 'export', 'attachments'])
++        self.assertGreater(export, build)
++        self.assertTrue((root / 'artifacts/ios/test-reports/Visual-iPhone-dark/capture-attachments/manifest.json').exists())
++        self.assertIn(['xcrun', 'simctl', 'shutdown', 'TEST-DEVICE'], calls)
++        self.assert_no_proof(root)
++
++    def test_export_failure_does_not_mask_exit_65(self):
++        result, root, _ = self.run_capture(MOCK_TEST_STATUS='65', MOCK_EXPORT_STATUS='7')
++        self.assertEqual(result.returncode, 65, result.stderr)
++        self.assertIn('Export des diagnostics incomplet', result.stderr)
++        self.assert_no_proof(root)
++
++    def test_missing_result_does_not_mask_exit_65(self):
++        result, root, calls = self.run_capture(MOCK_TEST_STATUS='65', MOCK_BUNDLE='0')
++        self.assertEqual(result.returncode, 65, result.stderr)
++        self.assertIn('Résultat XCTest absent', result.stderr)
++        self.assertFalse(any(c[:2] == ['xcrun', 'xcresulttool'] for c in calls))
++        self.assert_no_proof(root)
++
++    def test_export_failure_after_test_success_is_still_failure(self):
++        result, root, _ = self.run_capture(MOCK_EXPORT_STATUS='7')
++        self.assertEqual(result.returncode, 7, result.stderr)
++        self.assert_no_proof(root)
++
++    def test_missing_captures_cannot_pass(self):
++        result, root, _ = self.run_capture(MOCK_MATRIX='missing')
++        self.assertNotEqual(result.returncode, 0)
++        self.assertIn('Captures orientées manquantes', result.stderr)
++        self.assert_no_proof(root)
++
++    def test_failure_screenshot_cannot_count_as_success(self):
++        result, root, _ = self.run_capture(MOCK_MATRIX='failure-only')
++        self.assertNotEqual(result.returncode, 0)
++        self.assertIn('Captures orientées manquantes', result.stderr)
++        self.assert_no_proof(root)
++
++    def test_wrong_orientation_cannot_pass(self):
++        result, root, _ = self.run_capture(MOCK_MATRIX='wrong-orientation')
++        self.assertNotEqual(result.returncode, 0)
++        self.assertIn('Dimensions incompatibles', result.stderr)
++        self.assert_no_proof(root)
++
++    def test_unknown_screen_is_named_before_any_simulator_command(self):
++        result, root, calls = self.run_capture(DRIVY_VISUAL_SCREENS='student-file')
++        self.assertEqual(result.returncode, 1)
++        self.assertIn('student-file', result.stderr)
++        self.assertEqual(calls, [])
++        self.assert_no_proof(root)
++
++    def test_swift_and_shell_supported_screens_match(self):
++        shell = re.search(r'\[\[ "\$screen" =~ \^\(([^\n]+?)\)\$ \]\]', SCRIPT.read_text()).group(1)
++        swift = re.search(r'private let supportedScreens: Set<String> = \[(.*?)\]', SWIFT.read_text(), re.S).group(1)
++        self.assertEqual(set(shell.split('|')), set(re.findall(r'"([a-z-]+)"', swift)))
++
++    def test_visual_checks_save_diagnostics_before_failure(self):
++        source = SWIFT.read_text()
++        helper = source.split('private func requireVisual(', 1)[1]
++        self.assertLess(helper.index('add(screenshot)'), helper.index('XCTFail('))
++        self.assertLess(helper.index('add(details)'), helper.index('XCTFail('))
++        self.assertIn('screenshot.name = "FAILED-', helper)
++        self.assertLess(source.index('guard unknownScreens.isEmpty'), source.index('app.launch()'))
++        activity = source.split('XCTContext.runActivity', 1)[1].split('private func requireVisual', 1)[0]
++        self.assertNotIn('XCTAssert', activity)
++        self.assertIn('matchesOrientation(screenshot.image.size', activity)
++        self.assertIn('app.descendants(matching: .any)[readyIdentifier]', activity)
++
++
++if __name__ == '__main__':
++    unittest.main(verbosity=2)
+diff --git a/docs/implementation/STATUS.md b/docs/implementation/STATUS.md
+--- a/docs/implementation/STATUS.md
++++ b/docs/implementation/STATUS.md
+@@ -1,4 +1,10 @@
+ # État de la réalisation
++
++## 30 septembre 2026 — diagnostic de la campagne de captures iOS
++
++Correctif local de l’archive jointe : noms de captures validés avant lancement, diagnostics explicites avant les assertions, attente du compte sur son identifiant existant et export des pièces jointes même après échec. Le code 65 reste propagé ; les contrôles de rotation et de complétude restent obligatoires. **Le journal d’échec et l’archive sont des versions différentes** : l’ancien écran `student-file` n’existe pas dans cette campagne. Aucune équivalence avec un autre écran ni résolution de l’ancien parcours n’est revendiquée.
++
++**Exécuté** : syntaxe Bash, analyse syntaxique Swift Linux et 11 contrôles du script avec commandes Apple simulées. **Non exécuté** : compilation Apple et XCUITest iPhone/iPad. Aucun push ni déploiement. [Diagnostic et reprise](visual-ci-diagnostics-20260930.md).
+ 
+ ## 30 septembre 2026 — passe UI/UX native iPhone et iPad
+ 
+diff --git a/docs/implementation/visual-ci-diagnostics-20260930.md b/docs/implementation/visual-ci-diagnostics-20260930.md
+new file mode 100644
+--- /dev/null
++++ b/docs/implementation/visual-ci-diagnostics-20260930.md
+@@ -0,0 +1,48 @@
++# Captures iOS : diagnostic de l’échec 65 — 30 septembre 2026
++
++## Périmètre et diagnostic
++
++Le journal fourni se termine sur l’échec de `VisualOrientationTests.testRequestedScreensAtRealOrientations`, puis le code 65. Ce résumé ne suffit pas à lui seul à connaître l’assertion en cause.
++
++Le journal complet consulté dans la conversation situe l’échec pendant l’attente de « Mon dossier », après cinq captures. Cela identifie l’étape échouée, pas la cause ultime : écran non ouvert, chargement non terminé ou élément d’accessibilité non trouvé restent à distinguer.
++
++**L’archive jointe contient une autre version du test.** Vérification effectuée sur les fichiers à la racine `Drivy2/Drivy/`, pas dans les anciens worktrees `.claude/`. Dans cette version, `student-file`, `today`, `training` et `training-list` ne sont pas des noms de capture reconnus. Les destinations courantes incluent `dossier`, `learner`, `profile`, `account`, `home-tabs`, `progression` et `planning-details`. Ces destinations ne sont pas déclarées équivalentes aux anciens écrans. Il ne faut pas remplacer automatiquement un ancien nom par un autre.
++
++Ce correctif porte sur la campagne présente dans l’archive. Il n’est pas une preuve de résolution de l’ancien écran « Mon dossier ». Aucun changement produit, navigation métier, compte, API, signature ou rendu n’est effectué.
++
++## Modifications
++
++1. Le test refuse les noms d’écran inconnus avant le lancement de l’application. Un contrôle de régression compare sa liste à celle du script pour éviter leur divergence.
++2. Toutes les assertions visuelles explicites de la campagne passent par une aide qui joint une capture d’échec et la hiérarchie d’accessibilité avant d’appeler `XCTFail`. Le nom comprend appareil, écran, apparence et orientation. Les images d’échec sont préfixées `FAILED-`, donc exclues des captures réussies. Les exceptions internes à XCTest et les arrêts forcés du runner restent gérés par XCTest.
++3. L’écran `account` est attendu avec son identifiant existant `account-heading`, plutôt qu’avec seulement un délai fixe. Les contrôles existants des autres écrans et de la rotation sont conservés.
++4. Le script exporte les pièces jointes même si `xcodebuild` échoue. Il conserve le code de sortie du test si l’export échoue aussi et ne valide aucune matrice incomplète. Les diagnostics sont sous `artifacts/ios/test-reports/Visual-<appareil>-<apparence>/capture-attachments/`, répertoire déjà couvert par l’upload `if: always()` du workflow. Ce sous-dossier ne chevauche pas l’export `attachments/` effectué par le workflow.
++
++Les diagnostics ajoutés sont limités à la campagne opt-in de fixtures fictives. Aucun dump des variables d’environnement ou des jetons n’est ajouté.
++
++## Vérifications exécutées
++
++- PASS — `bash -n scripts/ios/capture-screens.sh`.
++- PASS — analyse syntaxique avec `swiftc -frontend -parse apps/ios/DrivyUITests/VisualOrientationTests.swift` (Swift 6.2.1 Linux). Ce n’est pas une compilation ni un contrôle des API du SDK Apple.
++- PASS — les 11 contrôles de `scripts/ios/test_visual_capture.py`, exécutés par lots/individuellement. `xcrun` et `xcodebuild` sont des doubles de test : aucun simulateur n’est lancé.
++- PASS — contrôle puis application du patch sur les fichiers originaux extraits de l’archive, et comparaison des fichiers résultants.
++- NON EXÉCUTÉ — compilation iOS, exécution XCUITest, validation iPhone/iPad, inspection des nouvelles captures Apple.
++
++### Scénarios du script
++
++Succès et conservation des octets PNG ; export après code 65 ; erreur d’export sans masquage du code 65 ; résultat absent sans masquage du code 65 ; erreur d’export après succès du test ; captures manquantes ; capture d’échec non comptée comme succès ; mauvaise orientation ; ancien nom inconnu refusé avant toute commande simulateur ; correspondance des listes d’écrans ; diagnostics avant l’assertion et contrôles d’orientation préservés.
++
++## Reprise sur GitHub Actions
++
++Appliquer le patch à la version de l’archive, puis lancer une **nouvelle exécution** de « Refonte · iOS » sur la branche qui contient ces fichiers. Commencer par cette matrice ciblée du code actuel :
++
++```text
++visual_only: true
++visual_screens: dossier account planning-details
++visual_devices: iPhone
++visual_appearances: dark
++visual_orientations: portrait landscape
++```
++
++Ce lot contrôle les destinations actuelles, sans prétendre reproduire l’ancien parcours « Mon dossier ». Ensuite seulement, élargir aux écrans souhaités, à iPad et au thème clair. Les captures originales et les rapports permettront de vérifier la présentation et les éléments réellement affichés.
++
++Ne pas relancer simplement un ancien job en pensant qu’il intégrera ces fichiers : vérifier le commit de l’exécution choisie. Aucun push, lancement GitHub Actions, déploiement ni IPA n’a été effectué par ce correctif.
