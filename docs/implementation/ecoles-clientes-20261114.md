@@ -69,7 +69,12 @@ Recette sur la chaîne réelle : `scripts/dev/check-platform-clients.ts`, appel�
 
 ## Parcours iPhone / iPad
 
-Le parcours existe déjà et n'a pas été modifié (Swift non touché, rien ne compile sur ce poste) : saisie ou lien de code, aperçu, création de l'école (`SchoolOpeningView`, `SchoolOpeningClient`), message « Ton école est créée. Termine sa préparation sur le portail web. » (retour clair vers le web), messages distincts pour code invalide, déjà utilisé et expiré ou révoqué (même texte, pour ne rien révéler), « Réessayer » qui renvoie la même demande. Jugé par lecture et par les tests existants (`NativeAccountTests`) ; non exécuté.
+Le parcours existait : saisie ou lien de code, aperçu, création de l'école (`SchoolOpeningView`, `SchoolOpeningClient`), messages distincts pour code invalide, déjà utilisé et expiré ou révoqué (même texte, pour ne rien révéler), « Réessayer » qui renvoie la même demande.
+
+Complété le 30 novembre 2026 (PR de clôture de #454) :
+
+- **Compte existant** : un responsable déjà membre d'une autre école qui ouvre la sienne par un code arrivait sur l'école déjà affichée ; « Ouvrir mon école » ne la changeait pas. `SchoolWorkspace.openCreatedSchool` relit le compte et sélectionne l'adhésion du reçu (école et adhésion identiques, jamais une autre) ; un trajet en cours garde son école.
+- **Preuves écrites** : deux tests métier (`SchoolWorkspaceTests`) et deux parcours UI (`SchoolRootEntryTests`, scénario synthétique `opening-existing-account`) sur la vraie racine de l'app : code → « J'ai déjà un compte » → connexion par le formulaire → réponse perdue → « Réessayer » (la fixture refuse toute autre opération que la première) → école créée en préparation ; et réponse perdue → arrêt de l'app → relance → l'école créée est sur le compte, sans seconde ouverture. Ils tournent sur le runner Apple, iPhone puis iPad ; rien ne compile sur ce poste.
 
 ## Arbitrages hors énoncé
 
@@ -84,11 +89,11 @@ Le parcours existe déjà et n'a pas été modifié (Swift non touché, rien ne 
 
 ## Limites connues
 
-- `platform_client_already_linked` (déclencheur d'ouverture) n'est pas traduit en message d'erreur amical dans `createSchool` : cas très rare, gardé par la règle « un seul code utilisable par fiche » et par un verrou consultatif ; il remonterait comme une erreur générique sans rien écrire.
-- Aucun test n'est exécuté avant la fin de l'épic R01 (règle du porteur du 13 novembre 2026) : ce qui a tourné avant la règle et ce qui n'a jamais tourné sont distingués dans `STATUS.md`. La reprise après fermeture ou redémarrage de l'app est prouvée côté API et relais (tests) et par lecture côté iOS ; elle n'est pas rejouée dans l'aperçu (l'état de l'aperçu repart à zéro à chaque chargement).
+- `platform_client_already_linked` (déclencheur d'ouverture, fiche du code déjà rattachée à une école pilote) est traduit en 410 `OPENING_LINK_REVOKED` : le destinataire apprend seulement que le code n'est plus valable, rien n'est écrit (test `platform-clients.integration.test.ts`).
+- La reprise après fermeture ou redémarrage de l'app est prouvée côté API et relais (tests PostgreSQL) et côté iOS par le parcours UI synthétique ; elle n'est pas rejouée dans l'aperçu web (l'état de l'aperçu repart à zéro à chaque chargement).
 - L'identifiant d'opération de l'app iOS vit en mémoire : après un arrêt de l'app, la reprise passe par l'identité (même compte, même code : même école), pas par l'identifiant du premier envoi.
 - Pas de SMTP : le code est transmis par l'opérateur hors de la console.
-- Non vérifié : appareil physique, VoiceOver, GPS, iOS (Swift jamais compilé ici).
+- Non vérifié : appareil physique, VoiceOver, GPS. iOS est vérifié sur simulateur seulement (runner Apple).
 
 ## À savoir pour #455 (offres et modules) et #456 (conditions)
 

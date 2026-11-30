@@ -565,6 +565,19 @@ final class SchoolWorkspace {
         }
     }
 
+    /// Après « Ouvrir mon école » : le compte est relu, puis l’école créée par le code est ouverte, même quand le
+    /// compte avait déjà une autre école à l’écran. Seule l’adhésion rendue par le serveur pour ce compte est choisie ;
+    /// absente de la relecture (panne, droits changés), rien n’est ouvert à sa place. Rend `true` une fois ouverte.
+    @discardableResult
+    func openCreatedSchool(schoolID: UUID, membershipID: UUID) async -> Bool {
+        await loadAccount()
+        guard !accessRevoked, let created = confirmedPerson?.memberships.first(where: {
+            $0.schoolId == schoolID && $0.membershipId == membershipID
+        }) else { return false }
+        if membership != created || school?.id != schoolID { await selectSchool(created) }
+        return membership?.membershipId == membershipID
+    }
+
     func selectSchool(_ selected: SchoolMembership) async {
         guard confirmedPerson?.memberships.contains(selected) == true else { return }
         var resumesLearner = false

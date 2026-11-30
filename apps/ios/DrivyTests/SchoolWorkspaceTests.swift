@@ -261,6 +261,37 @@ struct SchoolWorkspaceTests {
         #expect(workspace.accountError == nil)
     }
 
+    /// #454 : un compte existant, déjà dans une école, ouvre la sienne par un code : « Ouvrir mon école » montre l’école
+    /// créée, en préparation, et non l’école déjà à l’écran.
+    @Test func openingASchoolWithAnExistingAccountOpensTheCreatedSchoolInPreparation() async {
+        let api = WorkspaceAPIStub(memberships: [WorkspaceFixture.firstMembership])
+        let workspace = SchoolWorkspace(api: api)
+        await workspace.loadAccount()
+        #expect(workspace.membership == WorkspaceFixture.firstMembership)
+        let created = SchoolMembership(membershipId: UUID(), schoolId: WorkspaceFixture.secondSchool,
+            schoolName: "École ouverte par code", roles: ["ADMIN"], grants: ["CONFIGURE_CATALOG"], accessEpoch: 1)
+        api.meHandler = { SchoolPerson(personId: api.person.personId, version: 2, displayName: "Compte de test", locale: "fr",
+                                       memberships: [WorkspaceFixture.firstMembership, created]) }
+        api.schoolHandler = { id in WorkspaceFixture.school(id, status: id == created.schoolId ? "DRAFT" : "ACTIVE") }
+        let opened = await workspace.openCreatedSchool(schoolID: created.schoolId, membershipID: created.membershipId)
+        #expect(opened)
+        #expect(workspace.membership == created)
+        #expect(workspace.school?.id == created.schoolId && workspace.school?.status == "DRAFT")
+        #expect(workspace.entryDestination == .prepareSchool)
+    }
+
+    /// Une relecture qui ne rend pas l’adhésion du reçu n’ouvre rien à sa place : l’école à l’écran reste en place.
+    @Test func openingTheCreatedSchoolNeverPicksAnotherSchool() async {
+        let api = WorkspaceAPIStub(memberships: [WorkspaceFixture.firstMembership, WorkspaceFixture.secondMembership])
+        let workspace = SchoolWorkspace(api: api)
+        await workspace.loadAccount()
+        await workspace.selectSchool(WorkspaceFixture.firstMembership)
+        let opened = await workspace.openCreatedSchool(schoolID: WorkspaceFixture.secondSchool, membershipID: UUID())
+        #expect(!opened)
+        #expect(workspace.membership == WorkspaceFixture.firstMembership)
+        #expect(workspace.school?.id == WorkspaceFixture.firstSchool)
+    }
+
     @Test func switchingSchoolPurgesImmediatelyAndIgnoresItsLateResponse() async throws {
         let api = WorkspaceAPIStub(memberships: [WorkspaceFixture.firstMembership, WorkspaceFixture.secondMembership])
         let workspace = SchoolWorkspace(api: api)

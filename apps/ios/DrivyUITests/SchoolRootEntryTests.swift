@@ -36,6 +36,96 @@ import XCTest
         capture(app, name: "root-entry-foreground-administration-only")
     }
 
+    /// #454 : un responsable déjà inscrit ailleurs ouvre son école avec un code ; la réponse se perd, « Réessayer » renvoie
+    /// la même opération (la fixture refuse toute autre) et l’app ouvre l’école créée, en préparation, à la place de l’ancienne.
+    func testExistingAccountOpensItsSchoolWithACodeAfterALostResponse() {
+        let app = launch("opening-existing-account", run: UUID().uuidString)
+        defer { app.terminate() }
+        signInWithOpeningCode(app)
+        submitOpeningUntilTheResponseIsLost(app)
+
+        app.buttons["opening-submit"].tap()
+        let open = app.buttons["opening-open-school"]
+        XCTAssertTrue(open.waitForExistence(timeout: 25), app.debugDescription)
+        capture(app, name: "root-entry-opening-receipt")
+        open.tap()
+        assertPreparation(app)
+        capture(app, name: "root-entry-opening-created-school")
+    }
+
+    /// #454 : la réponse perdue puis l’app relancée, l’école créée est déjà sur le compte ; elle s’ouvre en préparation
+    /// sans seconde ouverture (la fixture arrête le test si une autre opération arrive).
+    func testLostOpeningResponseSurvivesARestartWithoutASecondSchool() {
+        let run = UUID().uuidString
+        let first = launch("opening-existing-account", run: run)
+        signInWithOpeningCode(first)
+        submitOpeningUntilTheResponseIsLost(first)
+        first.terminate()
+
+        let app = launch("opening-existing-account", run: run)
+        defer { app.terminate() }
+        let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "school-choice-"))
+        let created = choices.matching(NSPredicate(format: "label CONTAINS %@", Self.createdSchoolName)).firstMatch
+        XCTAssertTrue(created.waitForExistence(timeout: 25), app.debugDescription)
+        XCTAssertEqual(choices.count, 2)
+        XCTAssertFalse(app.otherElements["school-opening"].exists)
+        capture(app, name: "root-entry-opening-after-restart")
+        created.tap()
+        assertPreparation(app)
+    }
+
+    private static let createdSchoolName = "Auto-école du test"
+
+    /// « J’ai un code » → code d’ouverture → « J’ai déjà un compte » → connexion par le formulaire de l’app.
+    private func signInWithOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let withCode = app.buttons["school-sign-in-with-code"]
+        XCTAssertTrue(withCode.waitForExistence(timeout: 25), app.debugDescription, file: file, line: line)
+        withCode.tap()
+        let code = app.textFields["access-code-field"]
+        XCTAssertTrue(code.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
+        code.tap()
+        code.typeText("K7PQM2XR")
+        app.buttons["access-code-sign-in"].tap()
+        let email = app.textFields["access-sign-in-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
+        email.tap()
+        email.typeText("responsable@example.invalid")
+        let secret = app.secureTextFields["access-sign-in-password"]
+        secret.tap()
+        // Aucun secret écrit dans le dépôt : le fournisseur de la fixture accepte toute valeur non vide.
+        secret.typeText(UUID().uuidString)
+        app.buttons["access-sign-in"].tap()
+    }
+
+    /// Formulaire d’ouverture prérempli par le compte ; la première réponse se perd, la demande reste à renvoyer.
+    private func submitOpeningUntilTheResponseIsLost(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let schoolName = app.textFields["opening-school-name"]
+        XCTAssertTrue(schoolName.waitForExistence(timeout: 25), app.debugDescription, file: file, line: line)
+        let prefilled = NSPredicate(format: "value == %@", "Responsable exemple")
+        expectation(for: prefilled, evaluatedWith: app.textFields["opening-display-name"])
+        waitForExpectations(timeout: 15)
+        XCTAssertEqual(app.textFields["opening-contact-email"].value as? String, "responsable@example.invalid", file: file, line: line)
+        schoolName.tap()
+        schoolName.typeText(Self.createdSchoolName)
+        let submit = app.buttons["opening-submit"]
+        submit.tap()
+        let retry = NSPredicate(format: "label == %@ AND enabled == true", "Réessayer")
+        expectation(for: retry, evaluatedWith: submit)
+        waitForExpectations(timeout: 25)
+        capture(app, name: "root-entry-opening-response-lost")
+    }
+
+    /// L’école créée par le code, brouillon et administrateur seul : sa préparation continue sur le web.
+    private func assertPreparation(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let portal = app.buttons["school-open-portal"]
+        let preparation = NSPredicate(format: "exists == true AND label == %@", "Continuer la préparation sur le web")
+        expectation(for: preparation, evaluatedWith: portal)
+        waitForExpectations(timeout: 25)
+        XCTAssertTrue(portal.isHittable, file: file, line: line)
+        XCTAssertFalse(app.buttons["onboarding-start"].exists, file: file, line: line)
+        assertNoFieldActions(app, file: file, line: line)
+    }
+
     private func assertDraft(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let portal = app.buttons["school-open-portal"]
         XCTAssertTrue(portal.waitForExistence(timeout: 25), app.debugDescription, file: file, line: line)
@@ -62,9 +152,10 @@ import XCTest
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     }
 
-    private func launch(_ scenario: String) -> XCUIApplication {
+    private func launch(_ scenario: String, run: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_ROOT_ENTRY_SCENARIO"] = scenario
+        if let run { app.launchEnvironment["DRIVY_ROOT_ENTRY_RUN"] = run }
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
         app.launch()
         return app

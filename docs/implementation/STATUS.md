@@ -1,3 +1,14 @@
+## 30 novembre 2026 — R01-T02 : écoles clientes et codes d'ouverture, clôture (#454)
+
+- Branche `tomyrms/drivy-454-ecoles-codes`, issue de la tête de l'épic R01 sur `master`. PR vers `master` ; aucun déploiement, homelab non touché, aucun envoi WhatsApp.
+- Déjà livré par l'épic (API, console web, recette `check-platform-clients.ts`) ; ce lot ferme les écarts restants :
+  - API : une fiche déjà rattachée à une école pilote rend son code inopérant par un 410 `OPENING_LINK_REVOKED`, sans fuite ni écriture, au lieu d'une erreur générique.
+  - iOS (iPhone et iPad) : un compte existant qui ouvre son école par un code arrive sur l'école créée, en préparation, et non sur l'école déjà affichée (`SchoolWorkspace.openCreatedSchool`).
+  - Preuves : test PostgreSQL du refus, deux tests métier Swift, deux parcours UI synthétiques (`SchoolRootEntryTests`, scénario `opening-existing-account` : code → compte existant → réponse perdue → « Réessayer » → préparation ; réponse perdue → relance de l'app → aucune seconde école).
+- **Exécuté** sur PostgreSQL locale : `platform-clients.integration.test.ts` 14/14 ; `tsc` de l'API sans erreur ; suite API complète (résultat dans la PR).
+- **Sur le runner Apple** : tests métier et parcours UI iPhone puis iPad (runs cités dans la PR). Simulateur seulement.
+- **Non vérifié** : appareil physique, VoiceOver, vraie école cliente, SMTP (le code est transmis hors de la console).
+
 ## 23 novembre 2026 — R01-T11 : préparation de la mise en service (#463)
 
 - Branche `tomyrms/r01-t11-qualification`, issue de T10. Aucune PR, rien de fusionné, déployé ni poussé. L'issue reste ouverte.

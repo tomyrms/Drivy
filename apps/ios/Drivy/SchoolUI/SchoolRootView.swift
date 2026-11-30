@@ -446,9 +446,16 @@ struct SchoolRootView: View {
     }
     private func closeOpening() { openingRoute = nil }
     private func openingDismissed() {
-        let created = openingWorkspace?.receipt != nil
+        let receipt = openingWorkspace?.receipt
         openingWorkspace = nil
-        if created { Task { await workspace?.loadAccount() } }
+        guard let receipt, let workspace else { return }
+        Task {
+            // Un trajet en cours garde son école : l’école créée se choisit ensuite par « Changer d’école ».
+            guard !tripInProgress else { await workspace.loadAccount(); return }
+            if await workspace.openCreatedSchool(schoolID: receipt.schoolId, membershipID: receipt.membershipId) {
+                selectedHomeTab = .session
+            }
+        }
     }
 
     // MARK: Rejoindre avec un code
