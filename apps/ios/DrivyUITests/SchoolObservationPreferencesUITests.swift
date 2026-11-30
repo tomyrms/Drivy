@@ -75,7 +75,7 @@ import Vision
         flip(smart(app), in: app)
         assertOrder(["observation", "vehicle", "right-priority"], in: app)
 
-        app.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        goBack(from: "Signalements", to: "Paramètres", in: app)
         let logout = app.buttons["school-sign-out"]
         XCTAssertTrue(scrollTo(logout, in: element("staff-settings-list", in: app)))
         logout.tap()
@@ -139,7 +139,7 @@ import Vision
         assertPreview(["Observation et contrôles", "Maîtrise du véhicule", "Signalisation", "Priorité à droite"], in: reconnected)
 
         // Synchronisation par une nouvelle ouverture de Signalements, comme en revenant du portail.
-        reconnected.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        goBack(from: "Signalements", to: "Paramètres", in: reconnected)
         foreground(reconnected)
         enterPreferences(reconnected)
         waitForCount("3 affichés sur 18", in: reconnected)
@@ -202,7 +202,7 @@ import Vision
         legacy.tap()
         assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
         XCTAssertEqual(smart(app).value as? String, "1")
-        app.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        goBack(from: "Signalements", to: "Paramètres", in: app)
         enterPreferences(app)
         XCTAssertFalse(legacy.exists)
         assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
@@ -318,8 +318,23 @@ import Vision
     }
 
     private func backToProfile(_ app: XCUIApplication) {
-        app.navigationBars["Signalements"].buttons["Paramètres"].tap()
-        app.navigationBars["Paramètres"].buttons["Profil"].tap()
+        goBack(from: "Signalements", to: "Paramètres", in: app)
+        goBack(from: "Paramètres", to: "Profil", in: app)
+    }
+
+    /// Un retour tapé pendant la fermeture d’une feuille n’atteint pas le bouton : attendre l’écran d’arrivée.
+    private func goBack(from title: String, to destination: String, in app: XCUIApplication,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        let arrival = app.navigationBars[destination]
+        for _ in 0..<2 {
+            let back = app.navigationBars[title].buttons[destination]
+            guard back.waitForExistence(timeout: 10) else { break }
+            let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in back.isHittable }, object: nil)
+            _ = XCTWaiter.wait(for: [hittable], timeout: 10)
+            back.tap()
+            if arrival.waitForExistence(timeout: 10) { return }
+        }
+        XCTFail("Retour vers \(destination) sans effet. \(app.debugDescription)", file: file, line: line)
     }
 
     private func changeSchool(to school: String, in app: XCUIApplication) {
@@ -389,21 +404,28 @@ import Vision
 
     private func dragTheme(_ source: String, below target: String, in app: XCUIApplication,
                            file: StaticString = #filePath, line: UInt = #line) {
-        let row = element(themeID(source), in: app)
-        let destination = element(themeID(target), in: app)
         let saving = element("observation-themes-saving", in: app)
-        XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
-        XCTAssertTrue(row.isHittable && destination.isHittable, app.debugDescription, file: file, line: line)
-        let rowY = row.frame.midY
-        let destinationY = destination.frame.midY
-        let handles = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(reorder|réorgani|réordonn|déplac).*")).allElementsBoundByIndex
-        guard let handle = handles.first(where: { abs($0.frame.midY - rowY) < 18 }),
-              let anchor = handles.first(where: { abs($0.frame.midY - destinationY) < 18 })
-        else { return XCTFail("Poignées de déplacement introuvables. \(app.debugDescription)", file: file, line: line) }
-        let end = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
-        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6,
-            thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.35)
-        XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
+        let expected = [themeID(target), themeID(source)]
+        // Un simulateur saturé peut perdre un appui long : le geste est rejoué une fois depuis les positions relues.
+        for _ in 0..<2 {
+            XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
+            let row = element(themeID(source), in: app)
+            let destination = element(themeID(target), in: app)
+            XCTAssertTrue(row.isHittable && destination.isHittable, app.debugDescription, file: file, line: line)
+            let rowY = row.frame.midY
+            let handles = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(reorder|réorgani|réordonn|déplac).*")).allElementsBoundByIndex
+            guard let handle = handles.first(where: { abs($0.frame.midY - rowY) < 18 }) else {
+                return XCTFail("Poignée de déplacement introuvable. \(app.debugDescription)", file: file, line: line)
+            }
+            // Le centre de la rangée déplacée doit franchir nettement celui de la cible, sans atteindre la suivante.
+            let landing = destination.frame
+            let end = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: handle.frame.midX, dy: landing.midY + landing.height * 0.4))
+            handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.8,
+                thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+            XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
+            if (try? identifiers(in: preferences(app).snapshot(), matching: Set(expected))) == expected { break }
+        }
         assertOrder([target, source], in: app, file: file, line: line)
     }
 
@@ -416,6 +438,7 @@ import Vision
         XCTAssertEqual(grid.label, "Aperçu de la grille", file: file, line: line)
         wait(for: NSPredicate(format: "value == %@", names.joined(separator: ", ")), on: grid, file: file, line: line)
         app.navigationBars["Aperçu"].buttons["Fermer"].tap()
+        XCTAssertTrue(grid.waitForNonExistence(timeout: 10), app.debugDescription, file: file, line: line)
     }
 
     private func openLessonPalette(_ app: XCUIApplication) {
@@ -438,14 +461,17 @@ import Vision
             app.debugDescription, file: file, line: line)
     }
 
+    /// Atteignable ne suffit pas : une rangée coupée par le bord de l’écran l’est déjà. Elle doit tenir dans la liste.
     private func scrollTo(_ element: XCUIElement, in list: XCUIElement) -> Bool {
-        if element.exists && element.isHittable { return true }
         guard list.waitForExistence(timeout: 10) else { return false }
+        func visible() -> Bool {
+            element.exists && element.isHittable && list.frame.insetBy(dx: -1, dy: -1).contains(element.frame)
+        }
         for _ in 0..<12 {
-            if element.exists && element.isHittable { return true }
+            if visible() { return true }
             list.swipeUp(velocity: .slow)
         }
-        return element.exists && element.isHittable
+        return visible()
     }
 
     private func foreground(_ app: XCUIApplication) {
