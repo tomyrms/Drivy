@@ -31,7 +31,8 @@ export async function verifyPlatformClients(options: {
   await search('Recette');
   await page.getByText('1 sur 1 école', { exact: true }).waitFor();
   await page.getByRole('list', { name: 'Écoles clientes' }).getByRole('button').first().click();
-  const facts = page.locator('dl.platform-facts');
+  // Les panneaux de R01 (contrat, facturation, relances) ont aussi leurs faits : seuls ceux de la fiche, enfants directs, sont lus ici.
+  const facts = page.locator('.platform-fiche > dl.platform-facts');
   await facts.waitFor();
   const factsText = await facts.innerText();
   assert(factsText.includes('Ouverte avec un code') && factsText.includes(school.name) && factsText.includes('Non configurée') && factsText.includes('Aucune'),
