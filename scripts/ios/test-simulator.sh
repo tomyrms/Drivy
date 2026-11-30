@@ -69,8 +69,12 @@ case " $ui_test_suite " in
   *) observation_handoff=$full_campaign ;;
 esac
 if [[ "$observation_handoff" == 1 ]]; then
-  phone_container=$(xcrun simctl get_app_container "$device_id" ch.drivy.qualification data)
-  observation_server_state="$phone_container/Library/Application Support/r08-server-preferences.json"
+  if phone_container=$(xcrun simctl get_app_container "$device_id" ch.drivy.qualification data); then
+    observation_server_state="$phone_container/Library/Application Support/r08-server-preferences.json"
+  else
+    echo 'Conteneur iPhone introuvable pour le transfert du serveur synthétique.' >&2
+    if (( phone_status == 0 )); then phone_status=1; fi
+  fi
 fi
 xcrun simctl launch "$device_id" ch.drivy.qualification || true
 sleep 2

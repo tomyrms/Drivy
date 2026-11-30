@@ -226,6 +226,7 @@ xcrun() {
         { printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'; } >&2
         echo COMPACT
     elif [[ "$*" == 'simctl get_app_container '* ]]; then
+        if [[ "${MOCK_MISSING_PHONE_CONTAINER:-0}" == 1 && "$3" == COMPACT ]]; then return 1; fi
         printf '%s\n' "$PWD/container-$3"
     else
         printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'
@@ -343,6 +344,14 @@ export -f xcodebuild xcrun python3 sleep
         self.assertIn('<platform=iOS Simulator,id=IPAD>', result.stdout)
         self.assertIn('<install> <IPAD>', result.stdout)
         self.assertIn('<delete> <COMPACT>', result.stdout)
+
+    def test_iPad_tests_still_run_when_the_iPhone_could_not_install_the_app(self):
+        result = self.run_script(DRIVY_IOS_UI_TEST_SUITE='SchoolObservationPreferencesUITests',
+                                 DRIVY_IOS_UI_COMPACT_IPHONE='1', DRIVY_IOS_UI_IPAD='1',
+                                 MOCK_MISSING_PHONE_CONTAINER='1', MOCK_TEST_STATUS='65')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('<platform=iOS Simulator,id=IPAD>', result.stdout)
+        self.assertNotIn('<install> <IPAD>', result.stdout)
 
     def test_visual_build_action_is_unchanged(self):
         for orientations, action in [('', 'build'), ('portrait', 'build-for-testing')]:
