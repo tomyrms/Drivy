@@ -371,10 +371,20 @@ import Vision
 
     private func assertOrder(_ keys: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let expected = keys.map(themeID)
-        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", expected))
         // La requête native renvoie les rangées dans l'ordre de la hiérarchie d'accessibilité.
-        let order = rows.allElementsBoundByIndex.map(\.identifier)
-        XCTAssertEqual(order, expected, app.debugDescription, file: file, line: line)
+        // Comparer les rangées dans une seule image de l’arbre, même quand le simulateur sature après le glisser.
+        do {
+            let snapshot = try preferences(app).snapshot()
+            let order = identifiers(in: snapshot, matching: Set(expected))
+            XCTAssertEqual(order, expected, app.debugDescription, file: file, line: line)
+        } catch {
+            XCTFail("Lecture de l’arborescence des signalements impossible : \(error)", file: file, line: line)
+        }
+    }
+
+    private func identifiers(in snapshot: any XCUIElementSnapshot, matching ids: Set<String>) -> [String] {
+        if ids.contains(snapshot.identifier) { return [snapshot.identifier] }
+        return snapshot.children.flatMap { identifiers(in: $0, matching: ids) }
     }
 
     private func dragTheme(_ source: String, below target: String, in app: XCUIApplication,
@@ -384,18 +394,17 @@ import Vision
         let saving = element("observation-themes-saving", in: app)
         XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
         XCTAssertTrue(row.isHittable && destination.isHittable, app.debugDescription, file: file, line: line)
-        let handles = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(reorder|réorgani|réordonn|déplac).*"))
-        guard let handle = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - row.frame.midY) < 18 }),
-              let anchor = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - destination.frame.midY) < 18 })
+        let rowY = row.frame.midY
+        let destinationY = destination.frame.midY
+        let handles = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(reorder|réorgani|réordonn|déplac).*")).allElementsBoundByIndex
+        guard let handle = handles.first(where: { abs($0.frame.midY - rowY) < 18 }),
+              let anchor = handles.first(where: { abs($0.frame.midY - destinationY) < 18 })
         else { return XCTFail("Poignées de déplacement introuvables. \(app.debugDescription)", file: file, line: line) }
         let end = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6,
             thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.35)
-        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            row.frame.midY > destination.frame.midY
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, app.debugDescription, file: file, line: line)
         XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
+        assertOrder([target, source], in: app, file: file, line: line)
     }
 
     private func assertPreview(_ names: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
