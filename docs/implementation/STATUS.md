@@ -59,7 +59,9 @@
 ## 30 novembre 2026 — Signalements iPhone et iPad (#469)
 
 - Le parcours XCUITest part de la racine authentifiée de Drivy. Le fournisseur d’identité et les réponses de l’API sont synthétiques. L’état serveur transmis de l’iPhone à l’iPad ne contient que l’ordre, le mode, la visibilité, la version et la génération d’apprentissage du compte fictif.
-- Sur Windows, la sélection du simulateur et le transfert ont été vérifiés par `python -m unittest scripts.ios.test_test_selection` (28 tests). Les parcours et le build Swift sont à qualifier sur Apple.
+- Sur Windows, `python -m unittest scripts.ios.test_test_selection` réussit ses 29 tests, dont le transfert entre simulateurs et la poursuite des essais iPad après un échec d’installation sur iPhone. La compilation et la suite métier ont réussi sur Apple (711 XCTest et 1 334 Swift Testing). [Exécution métier](https://github.com/tomyrms/Drivy/actions/runs/46393704406)
+- Le scénario de réception d’un changement distant, de stabilité de la palette et de reprise hors ligne a réussi sur iPhone SE (3e génération). Cette exécution ciblée comporte aussi des échecs. La validation conjointe iPhone et iPad reste en cours. [Exécution ciblée](https://github.com/tomyrms/Drivy/actions/runs/46399039982)
+- Une capture à la taille d’accessibilité maximale sur iPhone SE montrait des libellés coupés en plein mot. Les réglages empilent désormais le libellé et l’interrupteur natif à ces tailles. Une rangée imposée place la mention « Masqué » sous le libellé. La capture de « Vitesse » et le contrôle des traits sont rejoués dans le parcours.
 - À qualifier sur appareil signé avec un vrai compte de moniteur en école libre puis imposée, y compris les gestes, les annonces et le rotor de VoiceOver.
 
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)

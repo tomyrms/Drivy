@@ -24,9 +24,7 @@ import UIKit
         assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles"], in: app)
         capture(app, "r08-meme-compte-ecole-a")
         if UIDevice.current.userInterfaceIdiom == .pad {
-            backToProfile(app)
-            app.buttons["choose-school"].tap()
-            choose("École B", in: app)
+            changeSchool(to: "École B", in: app)
             openPreferences(app)
             XCTAssertEqual(smart(app).value as? String, "1")
             assertOrder(["observation", "vehicle", "right-priority"], in: app)
@@ -47,9 +45,7 @@ import UIKit
         assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles"], in: app)
         capture(app, "r08-ecole-libre")
 
-        backToProfile(app)
-        app.buttons["choose-school"].tap()
-        choose("École B", in: app)
+        changeSchool(to: "École B", in: app)
         openPreferences(app)
         XCTAssertTrue(element("observation-themes-managed", in: app).waitForExistence(timeout: 10))
         XCTAssertEqual(smart(app).value as? String, "1")
@@ -70,9 +66,7 @@ import UIKit
         assertPreview(["Maîtrise du véhicule", "Priorité à droite", "Signalisation"], in: app)
         capture(app, "r08-ecole-imposee")
 
-        backToProfile(app)
-        app.buttons["choose-school"].tap()
-        choose("École A", in: app)
+        changeSchool(to: "École A", in: app)
         openPreferences(app)
         XCTAssertEqual(smart(app).value as? String, "1")
         XCTAssertEqual(switchTheme("vehicle", in: app).value as? String, "0")
@@ -92,6 +86,10 @@ import UIKit
         password.tap()
         password.typeText(UUID().uuidString)
         app.buttons["school-sign-in"].tap()
+        // Le système peut proposer d’enregistrer le mot de passe synthétique après la connexion.
+        let ignorePassword = app.sheets.buttons.matching(NSPredicate(format: "label IN %@",
+            ["Not Now", "Plus tard", "Pas maintenant"])).firstMatch
+        if ignorePassword.waitForExistence(timeout: 4) { ignorePassword.tap() }
 
         openPreferences(app)
         XCTAssertEqual(smart(app).value as? String, "1")
@@ -233,8 +231,16 @@ import UIKit
             XCTAssertTrue(scrollTo(switchTheme("observation", in: app), in: preferences(app)))
             XCTAssertGreaterThan(switchTheme("observation", in: app).frame.height, standardHeight)
             assertOrder(["vehicle", "observation"], in: app)
-            try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .trait])
+            try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .trait]) { issue in
+                print("Audit accessibilité \(size) : \(issue.detailedDescription) \(issue.element?.debugDescription ?? "élément indisponible")")
+                return false
+            }
             capture(app, "r08-signalements-\(size)")
+            let speed = switchTheme("speed", in: app)
+            XCTAssertTrue(scrollTo(speed, in: preferences(app)))
+            XCTAssertEqual(speed.label, "Vitesse")
+            XCTAssertGreaterThanOrEqual(speed.frame.height, 44)
+            capture(app, "r08-vitesse-\(size)")
 
             let reset = app.buttons["observation-learning-reset"]
             XCTAssertTrue(scrollTo(reset, in: preferences(app)))
@@ -291,6 +297,14 @@ import UIKit
         app.navigationBars["Paramètres"].buttons["Profil"].tap()
     }
 
+    private func changeSchool(to school: String, in app: XCUIApplication) {
+        backToProfile(app)
+        let change = app.buttons["school-change-school"]
+        XCTAssertTrue(scrollTo(change, in: app.collectionViews["profile-list"]), app.debugDescription)
+        change.tap()
+        choose(school, in: app)
+    }
+
     private func choose(_ school: String, in app: XCUIApplication) {
         let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "school-choice-", school)).firstMatch
@@ -325,8 +339,9 @@ import UIKit
     }
 
     private func waitForCount(_ text: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let counter = element("observation-themes-count", in: app)
-        wait(for: NSPredicate(format: "exists == true AND label == %@", text), on: counter, file: file, line: line)
+        let counter = app.staticTexts["observation-themes-count"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 12), file: file, line: line)
+        wait(for: NSPredicate(format: "label == %@", text), on: counter, file: file, line: line)
     }
 
     private func assertOrder(_ keys: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -341,24 +356,31 @@ import UIKit
                            file: StaticString = #filePath, line: UInt = #line) {
         let row = element(themeID(source), in: app)
         let destination = element(themeID(target), in: app)
+        let saving = element("observation-themes-saving", in: app)
+        XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
         XCTAssertTrue(row.isHittable && destination.isHittable, app.debugDescription, file: file, line: line)
         let handles = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(reorder|réorgani|réordonn|déplac).*"))
         guard let handle = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - row.frame.midY) < 18 }),
               let anchor = handles.allElementsBoundByIndex.first(where: { abs($0.frame.midY - destination.frame.midY) < 18 })
         else { return XCTFail("Poignées de déplacement introuvables. \(app.debugDescription)", file: file, line: line) }
-        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.3,
-            thenDragTo: anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
-        XCTAssertLessThan(row.frame.midY, destination.frame.midY, file: file, line: line)
-        wait(for: NSPredicate(format: "exists == false"), on: element("observation-themes-saving", in: app), file: file, line: line)
+        let end = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.6,
+            thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.35)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            row.frame.midY < destination.frame.midY
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 8), .completed, app.debugDescription, file: file, line: line)
+        XCTAssertTrue(saving.waitForNonExistence(timeout: 12), file: file, line: line)
     }
 
     private func assertPreview(_ names: [String], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons["observation-themes-preview"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), file: file, line: line)
         button.tap()
-        let grid = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Aperçu de la grille")).firstMatch
-        wait(for: NSPredicate(format: "exists == true AND value == %@", names.joined(separator: ", ")),
-            on: grid, file: file, line: line)
+        let grid = app.otherElements["observation-themes-preview-grid"]
+        XCTAssertTrue(grid.waitForExistence(timeout: 12), app.debugDescription, file: file, line: line)
+        XCTAssertEqual(grid.label, "Aperçu de la grille", file: file, line: line)
+        wait(for: NSPredicate(format: "value == %@", names.joined(separator: ", ")), on: grid, file: file, line: line)
         app.navigationBars["Aperçu"].buttons["Fermer"].tap()
     }
 
