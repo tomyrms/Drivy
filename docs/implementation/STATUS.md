@@ -1,3 +1,10 @@
+## 30 novembre 2026 — Démarrage du web quand Keycloak tarde (incident du 26/11)
+
+- Branche `tomyrms/drivy-web-demarrage-oidc`, issue d'`origin/master`. PR vers `master` ; rien déployé, homelab non touché.
+- Le web réessaie sa découverte OIDC sans limite (1 s doublé jusqu'à 30 s, journal sans secret) et n'écoute jamais sans fournisseur d'identité. L'unité n'est plus abandonnée (`StartLimitIntervalSec=0`, `RestartSec=15`) et démarre après Keycloak sans en dépendre. Détails et procédure de déploiement CT114 : `docs/implementation/demarrage-web-oidc-20261130.md`.
+- **Exécuté en local** : typage et build du web, suite web complète, scripts Python de qualification (dont le nouveau test de l'unité), binaire compilé lancé contre un issuer injoignable (essais à 1, 2, 4 et 8 s, aucune écoute).
+- **Non vérifié** : `systemd-analyze verify` (pas de systemd sous Windows), reprise réelle sur CT114 après coupure.
+
 ## 30 novembre 2026 — R01-T02 : écoles clientes et codes d'ouverture (#454)
 
 - Branche `tomyrms/drivy-454-ecoles-codes`, issue de la tête de l'épic R01 sur `master`. PR vers `master` ; aucun déploiement, homelab non touché, aucun envoi WhatsApp.
