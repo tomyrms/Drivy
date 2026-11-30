@@ -60,7 +60,7 @@ describe('Navigation entre les tâches de gestion', () => {
     expect(restore(`/app/gestion/${school}/signalements`)).toEqual({ schoolId: school, section: 'signalements', query: {} });
     expect(restore(`/app/gestion/${school}/signalements/`).section).toBe('signalements');
     expect(workspaceFor('signalements').home).toBe('configuration');
-    expect(workspaces.find(workspace => workspace.key === 'settings')?.items.map(item => item.section)).toEqual(['configuration', 'confidentialite', 'champs-profil', 'signalements', 'apercu']);
+    expect(workspaces.find(workspace => workspace.key === 'settings')?.items.map(item => item.section)).toEqual(['configuration', 'confidentialite', 'champs-profil', 'signalements', 'abonnement', 'apercu']);
     expect(sectionTitles.signalements).toBe('Signalements de l’école');
     // Chaque rubrique du menu existe, et aucune n'est rangée deux fois dans le même espace.
     for (const workspace of workspaces) {

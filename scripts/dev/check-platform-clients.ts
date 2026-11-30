@@ -23,12 +23,16 @@ export async function verifyPlatformClients(options: {
   step('annuaire : l’école ouverte par un code est retrouvée');
   await page.goto(`${origin}/app/plateforme`);
   await page.getByRole('heading', { name: 'Plateforme', level: 1, exact: true }).waitFor();
-  assert(await page.getByRole('tab', { name: 'Écoles', exact: true }).getAttribute('aria-selected') === 'true', 'La console s’ouvre sur les écoles clientes');
+  // Depuis R01-T10, la console s'ouvre sur le tableau de bord commercial ; l'annuaire est l'onglet Écoles.
+  assert(await page.getByRole('tab', { name: 'Tableau de bord', exact: true }).getAttribute('aria-selected') === 'true', 'La console s’ouvre sur le tableau de bord');
+  await page.getByRole('tab', { name: 'Écoles', exact: true }).click();
+  assert(await page.getByRole('tab', { name: 'Écoles', exact: true }).getAttribute('aria-selected') === 'true', 'L’onglet Écoles ouvre les écoles clientes');
   await page.getByRole('list', { name: 'Écoles clientes' }).waitFor();
   await search('Recette');
   await page.getByText('1 sur 1 école', { exact: true }).waitFor();
   await page.getByRole('list', { name: 'Écoles clientes' }).getByRole('button').first().click();
-  const facts = page.locator('dl.platform-facts');
+  // Les panneaux de R01 (contrat, facturation, relances) ont aussi leurs faits : seuls ceux de la fiche, enfants directs, sont lus ici.
+  const facts = page.locator('.platform-fiche > dl.platform-facts');
   await facts.waitFor();
   const factsText = await facts.innerText();
   assert(factsText.includes('Ouverte avec un code') && factsText.includes(school.name) && factsText.includes('Non configurée') && factsText.includes('Aucune'),
