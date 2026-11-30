@@ -1,10 +1,38 @@
 import XCTest
+import UIKit
 
 /// Les scénarios passent par la racine authentifiée, avec les mêmes gestes sur les deux familles de simulateurs.
 @MainActor final class SchoolObservationPreferencesUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
+    }
+
+    func testAccountPreferencesReadOnAnotherDevice() {
+        let app = launch("handoff")
+        choose("École A", in: app)
+        openPreferences(app)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            switchTheme("vehicle", in: app).tap()
+            waitForCount("3 affichés sur 18", in: app)
+            dragTheme("observation", above: "vehicle", in: app)
+            smart(app).tap()
+        }
+        XCTAssertEqual(smart(app).value as? String, "1")
+        XCTAssertEqual(switchTheme("vehicle", in: app).value as? String, "0")
+        assertOrder(["observation", "vehicle", "right-priority"], in: app)
+        assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles"], in: app)
+        capture(app, "r08-meme-compte-ecole-a")
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            backToProfile(app)
+            app.buttons["choose-school"].tap()
+            choose("École B", in: app)
+            openPreferences(app)
+            XCTAssertEqual(smart(app).value as? String, "1")
+            assertOrder(["observation", "vehicle", "right-priority"], in: app)
+            assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
+            capture(app, "r08-meme-compte-ecole-b")
+        }
     }
 
     func testAccountsAndSchoolsKeepTheirOwnState() {
@@ -153,6 +181,25 @@ import XCTest
         openLessonPalette(resumed)
         assertPalette(original + ["Céder le passage"], in: resumed)
         capture(resumed, "r08-palette-apres-reprise")
+    }
+
+    func testLegacyChoicesAreOfferedInPreferencesAndNeverDuringTheLesson() {
+        let app = launch("adoption")
+        openLessonPalette(app)
+        assertPalette(["Maîtrise du véhicule", "Observation et contrôles", "Priorité à droite", "Signalisation"], in: app)
+        XCTAssertFalse(app.buttons["Ancienne école B"].exists)
+        app.terminate()
+        app.launch()
+        openPreferences(app)
+        let legacy = app.buttons["Ancienne école B"]
+        XCTAssertTrue(legacy.waitForExistence(timeout: 10), app.debugDescription)
+        legacy.tap()
+        assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
+        XCTAssertEqual(smart(app).value as? String, "1")
+        app.navigationBars["Signalements"].buttons["Paramètres"].tap()
+        enterPreferences(app)
+        XCTAssertFalse(legacy.exists)
+        assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
     }
 
     func testLearnerDoesNotSeeObservationPreferences() {
@@ -321,7 +368,7 @@ import XCTest
         guard list.waitForExistence(timeout: 10) else { return false }
         for _ in 0..<12 {
             if element.exists && element.isHittable { return true }
-            list.swipeUp(velocity: .fast)
+            list.swipeUp(velocity: .slow)
         }
         return element.exists && element.isHittable
     }

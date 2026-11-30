@@ -63,6 +63,15 @@ if [[ "$relay_required" == 1 ]]; then
 fi
 # Métier seul, ou suite UI ciblée sans demande d'iPad : l'iPhone suffit, sans captures de contrôle ni second simulateur.
 if [[ "$run_ipad" != 1 ]]; then exit "$phone_status"; fi
+observation_server_state=
+case " $ui_test_suite " in
+  *' SchoolObservationPreferencesUITests '*|*' SchoolObservationPreferencesUITests/testAccountPreferencesReadOnAnotherDevice '*) observation_handoff=1 ;;
+  *) observation_handoff=$full_campaign ;;
+esac
+if [[ "$observation_handoff" == 1 ]]; then
+  phone_container=$(xcrun simctl get_app_container "$device_id" ch.drivy.qualification data)
+  observation_server_state="$phone_container/Library/Application Support/r08-server-preferences.json"
+fi
 xcrun simctl launch "$device_id" ch.drivy.qualification || true
 sleep 2
 xcrun simctl io "$device_id" screenshot artifacts/ios/iphone-light.png || true
@@ -85,6 +94,14 @@ xcrun simctl shutdown "$device_id"
 boot_started=$SECONDS
 xcrun simctl boot "$ipad_id" || true
 xcrun simctl bootstatus "$ipad_id" -b
+if [[ -f "$observation_server_state" ]]; then
+  # Une seule pièce du serveur synthétique passe d’un simulateur à l’autre. Aucun cache ni état d’identité.
+  xcrun simctl install "$ipad_id" artifacts/ios/DerivedData/Build/Products/Debug-iphonesimulator/Drivy.app
+  ipad_container=$(xcrun simctl get_app_container "$ipad_id" ch.drivy.qualification data)
+  fixture_directory="$ipad_container/Library/Application Support"
+  mkdir -p "$fixture_directory"
+  cp "$observation_server_state" "$fixture_directory/"
+fi
 if [[ "$relay_required" == 1 ]]; then
   relay_mark ipad_boot_seconds "$((SECONDS - boot_started))"
   relay_reset_fixture

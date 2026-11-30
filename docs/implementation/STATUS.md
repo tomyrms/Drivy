@@ -56,6 +56,12 @@
 - **Exécuté en local** : typage et build du web, suite web (dont les 11 tests de `account-setup-501.test.tsx` ; seuls échecs, l'échec attendu et deux tests de `pending-recovery-106` faute de `playwright-core` installé), preuve contre Keycloak 26.7.4 avec le realm de production (mot de passe temporaire et profil à compléter de bout en bout).
 - **À qualifier** : déploiement du web et du thème identity ; vérifier l'e-mail sans SMTP ne peut aboutir (libellé du thème, l'école lève l'action) ; même défaut sur iOS, non traité.
 
+## 30 novembre 2026 — Signalements iPhone et iPad (#469)
+
+- Le parcours XCUITest part de la racine authentifiée de Drivy. Le fournisseur d’identité et les réponses de l’API sont synthétiques. L’état serveur transmis de l’iPhone à l’iPad ne contient que l’ordre, le mode, la visibilité, la version et la génération d’apprentissage du compte fictif.
+- Sur Windows, la sélection du simulateur et le transfert ont été vérifiés par `python -m unittest scripts.ios.test_test_selection` (28 tests). Les parcours et le build Swift sont à qualifier sur Apple.
+- À qualifier sur appareil signé avec un vrai compte de moniteur en école libre puis imposée, y compris les gestes, les annonces et le rotor de VoiceOver.
+
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 
 - Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, puis à jour de `master` après la fusion de #491 (50795438). Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).

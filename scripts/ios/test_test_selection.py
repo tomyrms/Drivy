@@ -225,6 +225,8 @@ xcrun() {
     if [[ "$*" == 'simctl create '* ]]; then
         { printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'; } >&2
         echo COMPACT
+    elif [[ "$*" == 'simctl get_app_container '* ]]; then
+        printf '%s\n' "$PWD/container-$3"
     else
         printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'
     fi
@@ -238,6 +240,11 @@ python3() {
 sleep() { :; }
 export -f xcodebuild xcrun python3 sleep
 '''
+        handoff = overrides.pop('MOCK_OBSERVATION_HANDOFF', False)
+        if handoff:
+            (root / 'container-COMPACT/Library/Application Support').mkdir(parents=True)
+            (root / 'container-COMPACT/Library/Application Support/r08-server-preferences.json').write_text(
+                '{"version":4}', encoding='utf-8')
         if build:
             workflow = (ROOT / '.github/workflows/refonte-ios.yml').read_text(encoding='utf-8')
             block = workflow.split('- name: Compiler l\'application et les cibles nécessaires', 1)[1]
@@ -245,6 +252,8 @@ export -f xcodebuild xcrun python3 sleep
             harness += '\n'.join(line[10:] for line in block.splitlines())
         else:
             harness += 'bash scripts/ios/test-simulator.sh\n'
+            if handoff:
+                harness += '''test "$(cat "container-IPAD/Library/Application Support/r08-server-preferences.json")" = '{"version":4}'\n'''
         env = environment(VISUAL_ONLY='false', VISUAL_ORIENTATIONS='', VISUAL_SCREENS='home-tabs')
         env.update(overrides)
         return subprocess.run([BASH, '-c', harness], cwd=root, env=env, text=True, capture_output=True, timeout=15)
@@ -327,11 +336,12 @@ export -f xcodebuild xcrun python3 sleep
 
     def test_targeted_ui_can_run_on_a_real_compact_simulator_and_iPad(self):
         result = self.run_script(DRIVY_IOS_UI_TEST_SUITE='SchoolObservationPreferencesUITests',
-                                 DRIVY_IOS_UI_COMPACT_IPHONE='1', DRIVY_IOS_UI_IPAD='1')
+                                 DRIVY_IOS_UI_COMPACT_IPHONE='1', DRIVY_IOS_UI_IPAD='1', MOCK_OBSERVATION_HANDOFF=True)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn('<com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation> <iOS-RUNTIME>', result.stderr)
         self.assertIn('<platform=iOS Simulator,id=COMPACT>', result.stdout)
         self.assertIn('<platform=iOS Simulator,id=IPAD>', result.stdout)
+        self.assertIn('<install> <IPAD>', result.stdout)
         self.assertIn('<delete> <COMPACT>', result.stdout)
 
     def test_visual_build_action_is_unchanged(self):

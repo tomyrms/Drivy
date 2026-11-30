@@ -5,7 +5,7 @@ import UIKit
 
 /// Serveur et fournisseur d'identité synthétiques de #469. Les vues, clients, caches et cycle de vie restent ceux de Drivy.
 @MainActor final class SchoolObservationRootFixture: NSObject, SchoolHTTPTransport, IdentityAuthorizing, PasswordAuthorizing, IdentityVault {
-    private enum Scenario: String { case schools, transition, offline, lesson, learner, accessibility }
+    private enum Scenario: String { case schools, handoff, transition, offline, lesson, adoption, learner, accessibility }
     private enum Account: String, Codable {
         case first, second, learner
 
@@ -39,6 +39,7 @@ import UIKit
     let configuration: AppConfiguration
     private let scenario: Scenario
     private let storage: UserDefaults
+    private let lessonInstant: Date
     private lazy var visual = try! SchoolVisualData.responses(learnerRole: scenario == .learner)
     private var archivedIdentity: Data?
     private var failedOperation: SchoolObservationPreferencesBody?
@@ -47,17 +48,26 @@ import UIKit
     private let otherSchool = SchoolVisualData.identifier(602)
     private let school = SchoolVisualData.schoolID
     private let catalog = SchoolObservationThemeCatalog.embedded
+    private var hasTwoSchools: Bool { scenario == .schools || scenario == .handoff }
     private var schoolRoot: String { "/v1/schools/\(school.uuidString)" }
     private var lessonPath: String { schoolRoot + "/lessons/\(SchoolVisualData.plannedLessonID.uuidString)" }
+    /// Le runner transmet uniquement cette projection serveur synthétique au second simulateur.
+    private var handoffFile: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("r08-server-preferences.json")
+    }
 
     private init(scenario: Scenario, run: UUID) {
         self.scenario = scenario
         let key = run.uuidString.lowercased()
-        storage = UserDefaults(suiteName: "drivy.observation-root.\(key)")!
+        let storage = UserDefaults(suiteName: "drivy.observation-root.\(key)")!
+        self.storage = storage
+        lessonInstant = storage.object(forKey: "lesson-instant") as? Date ?? Date()
         configuration = AppConfiguration(apiBaseURL: URL(string: "https://r08-\(key).example.invalid")!,
             issuer: URL(string: "https://identity.example.invalid/realms/fixture")!,
             clientID: "observation-root-fixture", redirectURL: AppConfiguration.callback)
         super.init()
+        storage.set(lessonInstant, forKey: "lesson-instant")
         NotificationCenter.default.addObserver(self, selector: #selector(enteredBackground),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
@@ -131,13 +141,13 @@ import UIKit
         let method = request.httpMethod ?? "GET"
         let components = url.pathComponents
         if url.path == "/v1/me", method == "GET" {
-            let schools = scenario == .schools && account == .first ? [school, otherSchool] : [school]
+            let schools = hasTwoSchools && account == .first ? [school, otherSchool] : [school]
             let person = SchoolPerson(personId: account.id, version: 1, displayName: account == .second ? "Moniteur B" : "Compte A",
                 locale: "fr", memberships: schools.map { membership($0, account: account) })
             return try json(person, at: url)
         }
         guard components.count >= 4, let schoolID = UUID(uuidString: components[3]),
-              schoolID == school || (schoolID == otherSchool && scenario == .schools && account == .first)
+              schoolID == school || (schoolID == otherSchool && hasTwoSchools && account == .first)
         else { return problem("NOT_FOUND", status: 404, at: url) }
         if components.count >= 5, components[4] == "observation-preferences" {
             guard account != .learner else { return problem("FORBIDDEN", status: 403, at: url) }
@@ -165,7 +175,7 @@ import UIKit
             return try json(settings, at: url)
         }
         if schoolID == otherSchool { return try json(EmptyPage(), at: url, requiredNulls: ["nextCursor"]) }
-        if scenario == .lesson, url.path == schoolRoot + "/lessons" || url.path == lessonPath {
+        if scenario == .lesson || scenario == .adoption, url.path == schoolRoot + "/lessons" || url.path == lessonPath {
             let lesson = try activeLesson()
             if url.path == lessonPath { return try json(lesson, at: url) }
             return try json(SchoolPage(items: [lesson], nextCursor: nil), at: url, requiredNulls: ["nextCursor"])
@@ -182,13 +192,22 @@ import UIKit
     }
 
     private func settings(for account: Account) -> Settings {
+        if scenario == .handoff, account == .first, let data = try? Data(contentsOf: handoffFile) {
+            return try! JSONDecoder().decode(Settings.self, from: data)
+        }
         guard let stored = storage.data(forKey: account.rawValue) else {
             return account == .second ? Settings(mode: .smart) : Settings()
         }
         return try! JSONDecoder().decode(Settings.self, from: stored)
     }
     private func save(_ settings: Settings, for account: Account) {
-        storage.set(try! JSONEncoder().encode(settings), forKey: account.rawValue)
+        let bytes = try! JSONEncoder().encode(settings)
+        if scenario == .handoff, account == .first {
+            try! FileManager.default.createDirectory(at: handoffFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! bytes.write(to: handoffFile, options: .atomic)
+        } else {
+            storage.set(bytes, forKey: account.rawValue)
+        }
     }
 
     private func preferences(_ request: URLRequest, at url: URL, method: String, schoolID: UUID, account: Account) throws -> SchoolHTTPResponse {
@@ -257,8 +276,17 @@ import UIKit
             visibilityCustomized: allowVisibility && settings.visibility != nil, mode: settings.mode, themes: themes,
             palette: ranking.filter(visible.contains), rankedOn: settings.mode == .smart ? "2026-11-30" : nil,
             learning: .init(generation: settings.generation, since: settings.generation > 0 ? SchoolVisualData.time : nil),
-            adoption: nil)
+            adoption: scenario == .adoption && settings.version == 1 ? legacyChoices : nil)
         return try json(value, at: url)
+    }
+
+    private var legacyChoices: SchoolObservationAdoption {
+        .init(candidates: [
+            .init(schoolId: school, schoolName: "Ancienne école A", mode: .manual,
+                themes: catalog.map { .init(key: $0.key, visible: reference(for: school).contains($0.key)) }),
+            .init(schoolId: otherSchool, schoolName: "Ancienne école B", mode: .smart,
+                themes: catalog.reversed().map { .init(key: $0.key, visible: reference(for: otherSchool).contains($0.key)) })
+        ])
     }
 
     private func verify(_ id: UUID, version: Int, request: URLRequest) throws {
@@ -284,11 +312,10 @@ import UIKit
     private func activeLesson() throws -> SchoolLesson {
         let data = try JSONSerialization.jsonObject(with: visual[lessonPath]!) as! [String: Any]
         var lesson = data["data"] as! [String: Any]
-        let now = Date()
         let date = ISO8601DateFormatter()
-        lesson["plannedStart"] = date.string(from: now.addingTimeInterval(-30))
+        lesson["plannedStart"] = date.string(from: lessonInstant.addingTimeInterval(-30))
         lesson["actualStart"] = lesson["plannedStart"]
-        lesson["plannedEnd"] = date.string(from: now.addingTimeInterval(3_000))
+        lesson["plannedEnd"] = date.string(from: lessonInstant.addingTimeInterval(3_000))
         return try JSONDecoder().decode(SchoolLesson.self, from: JSONSerialization.data(withJSONObject: lesson))
     }
 
