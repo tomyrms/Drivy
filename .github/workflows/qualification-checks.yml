@@ -42,12 +42,18 @@ jobs:
         env:
           SELECT_BY_PATHS: ${{ inputs.select_by_paths }}
           BASE_SHA: ${{ inputs.base_sha }}
+  # Suite API en trois morceaux parallèles (--shard), chacun avec sa base PostgreSQL et son Mailpit :
+  # fileParallelism: false reste vrai dans chaque morceau. Le job « Contrats, droits et PostgreSQL » fusionne.
   server:
-    name: Contrats, droits et PostgreSQL
+    name: Contrats, droits et PostgreSQL (${{ matrix.shard }}/3)
     needs: changes
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       mailpit:
         image: axllent/mailpit:v1.31.2@sha256:74d609a42ec279aa63c6b4622a6fa9b5408d1ad5b1d76a1c4be40a265ce0863d
@@ -78,13 +84,59 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      # Typage et compilation ne dépendent pas du morceau : un seul les joue.
+      - if: matrix.shard == 1
+        run: npm run typecheck
       # PostgreSQL réel à chaque push : aucune modification du serveur sans son filet de tests.
-      - run: npm test --workspace @drivy/api -- --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/api-results.json"
+      - run: npm test --workspace @drivy/api -- --shard=${{ matrix.shard }}/3 --reporter=default --reporter=blob --outputFile.blob="$RUNNER_TEMP/api-blob/blob-${{ matrix.shard }}-3.json"
+      - if: matrix.shard == 1
+        run: npm run build
+      # Morceau réussi seulement : un rapport en échec (messages, valeurs attendues) ne quitte jamais le runner.
+      - name: Rapport du morceau pour la fusion
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: api-blob-${{ inputs.qualification_sha || github.sha }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/api-blob/
+          if-no-files-found: error
+          retention-days: 1
+  # Nom de check stable : il échoue si un morceau manque, échoue ou a été annulé, et prouve que tous les fichiers ont tourné.
+  server-report:
+    name: Contrats, droits et PostgreSQL
+    needs: [changes, server]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QUALIFICATION_SHA: ${{ inputs.qualification_sha }}
+    steps:
+      - name: Exiger les trois morceaux réussis
+        run: test "$SHARDS_RESULT" = success
+        env:
+          SHARDS_RESULT: ${{ needs.server.result }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.qualification_sha || github.sha }}
+      - run: bash scripts/qualification/verify-checkout.sh
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: api-blob-${{ inputs.qualification_sha || github.sha }}-*
+          path: ${{ runner.temp }}/api-blob
+          merge-multiple: true
+      - name: Trois rapports de morceau présents
+        run: test "$(find "$RUNNER_TEMP/api-blob" -name 'blob-*-3.json' | wc -l)" -eq 3
+      - name: Fusionner les morceaux
+        working-directory: apps/api
+        run: |
+          npx vitest list --filesOnly --json="$RUNNER_TEMP/api-files.json"
+          npx vitest run --merge-reports="$RUNNER_TEMP/api-blob" --reporter=dot --reporter=json --outputFile.json="$RUNNER_TEMP/api-results.json"
       - name: Vérifier les tests API exécutés
         if: always()
-        run: python3 scripts/qualification/evidence.py vitest "$RUNNER_TEMP/api-results.json" --output artifacts/qualification/api.json
-      - run: npm run build
+        run: python3 scripts/qualification/evidence.py vitest "$RUNNER_TEMP/api-results.json" --expected-files "$RUNNER_TEMP/api-files.json" --output artifacts/qualification/api.json
       - name: Preuves API synthétiques
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

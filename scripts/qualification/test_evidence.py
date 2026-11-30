@@ -36,6 +36,22 @@ class EvidenceTests(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(ValueError):
                 validate_vitest(bad)
 
+    def test_vitest_merged_shards_must_cover_every_file_once(self):
+        suite = lambda name: dict(name=name, status='passed', assertionResults=[dict(status='passed')])
+        report = dict(success=True, numTotalTests=2, numPassedTests=2,
+                      numFailedTests=0, numPendingTests=0, numTodoTests=0,
+                      testResults=[suite('/r/a.test.ts'), suite('/r/b.test.ts')])
+        validate_vitest(report, [dict(file='/r/b.test.ts'), dict(file='/r/a.test.ts')])
+        for expected in [[], [dict(file='/r/a.test.ts')],
+                         [dict(file='/r/a.test.ts'), dict(file='/r/b.test.ts'), dict(file='/r/c.test.ts')],
+                         [dict(file='/r/a.test.ts'), dict(file='/r/a.test.ts')]]:
+            with self.subTest(expected=expected), self.assertRaises(ValueError):
+                validate_vitest(report, expected)
+        duplicated = dict(report, numTotalTests=3, numPassedTests=3,
+                          testResults=report['testResults'] + [suite('/r/a.test.ts')])
+        with self.assertRaises(ValueError):
+            validate_vitest(duplicated, [dict(file='/r/a.test.ts'), dict(file='/r/b.test.ts')])
+
     def test_native_requires_both_targets_and_no_skips(self):
         summary = dict(totalTestCount=2, passedTests=2, failedTests=0, skippedTests=0,
                        expectedFailures=0, result='Passed',
