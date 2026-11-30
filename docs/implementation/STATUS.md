@@ -8,8 +8,9 @@
   - Relais web : le test de lecture des codes contrôle la réponse JSON et injecte un code à retirer. Un UUID qui ressemble à un code ne provoque plus de faux échec.
   - Harnais PostgreSQL : le test de migration des préférences de signalement appelle le migrateur commun. Le cas reproduit en exécutant ensuite la suite de complétude du profil sur la même base passe avec Node 24.
   - Preuves : test PostgreSQL du refus, cinq tests métier Swift d'ouverture, un test du reçu réessayable, trois parcours UI synthétiques (`SchoolRootEntryTests`, scénario `opening-existing-account` : code → compte existant → réponse perdue → « Réessayer » → préparation ; réponse perdue → relance de l'app → aucune seconde école).
-- **Exécuté** sur PostgreSQL locale : `platform-clients.integration.test.ts` 14/14 et typage de l'API. La [PR #491](https://github.com/tomyrms/Drivy/pull/491) rassemble les preuves CI pour PostgreSQL, le web et la recette navigateur.
+- **Exécuté en local** : builds et typage API/web. Sur PostgreSQL 17 avec Mailpit et Node 24, 1 516 tests API passent, un test POSIX est ignoré sous Windows. La [PR #491](https://github.com/tomyrms/Drivy/pull/491) rassemble les preuves CI pour PostgreSQL, le web et la recette navigateur.
 - **Sur le runner Apple** : le [run 46401900605](https://github.com/tomyrms/Drivy/actions/runs/46401900605) a validé la saisie et le collage du code sur iPhone et iPad. Ses deux échecs viennent de la capture de l'application sur iPhone et d'AutoFill qui intercepte la frappe sur iPad. Le test de création utilise la proposition système quand elle est présentée, et les captures passent par l'écran du simulateur. Les résultats de qualification sont liés dans la PR.
+- **Rejeu Apple** : les six tests iPad passent sur le [run 46475695208](https://github.com/tomyrms/Drivy/actions/runs/46475695208). Sur iPhone, le champ affichait le code attendu malgré l'expiration de l'attente XCTest. Le test vérifie la valeur relue après l'attente.
 - **Non vérifié** : appareil physique, VoiceOver, vraie école cliente, SMTP (le code est transmis hors de la console).
 
 ## 23 novembre 2026 — R01-T11 : préparation de la mise en service (#463)

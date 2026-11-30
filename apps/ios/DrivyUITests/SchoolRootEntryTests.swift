@@ -172,10 +172,11 @@ import XCTest
         let paste = app.buttons["access-code-paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
         paste.tap()
-        let pasted = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+        // Une lecture d’accessibilité peut dépasser le délai alors que le collage a abouti.
+        // Le champ relu et la poursuite du formulaire prouvent le collage.
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value == %@", Self.displayedOpeningCode), object: code)], timeout: 10)
-        XCTAssertEqual(pasted, .completed, "Code affiché après collage : \(code.value as? String ?? "?") — \(app.debugDescription)",
-                       file: file, line: line)
+        XCTAssertEqual(code.value as? String, Self.displayedOpeningCode, "Le champ doit afficher le code collé.", file: file, line: line)
     }
 
     /// Code d’ouverture → « J’ai déjà un compte » → connexion par le formulaire de l’app.
