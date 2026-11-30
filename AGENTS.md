@@ -22,3 +22,13 @@ Le porteur a autorisé la réalisation le 24 septembre 2026 : base vide, aucun i
 ## Vérification et suivi
 
 Mettre à jour `docs/implementation/STATUS.md` avec ce qui est exécuté et ce qui reste à qualifier. Aucun résultat physique GPS/batterie/VoiceOver ne peut être inventé depuis le simulateur. Dépendances verrouillées, contrat OpenAPI canonique 3.11.0.
+
+## CI iOS
+
+Règle de lancement approuvée par le porteur le 30 novembre 2026 ; détail et commandes dans `docs/implementation/ci-20261031.md`.
+
+- Pendant l'écriture ou la correction d'un test UI : lancer « Refonte · iOS » avec `ui_test_suite` limité aux seules méthodes rouges, sur iPhone seul, sans `ui_ipad`.
+- Ne pas relancer « Tests métier » (`unit_only`) quand le commit ne touche que `apps/ios/DrivyUITests/` (ni `Drivy/`, ni `DrivyTests/`, ni `project.yml`, ni `Package.resolved`).
+- L'iPad une seule fois, avant la fusion : une passe finale iPhone + iPad (`ui_ipad=true`) sur les suites UI touchées, sur la tête finale de la PR. Elle sert de preuve avant fusion.
+- Un seul run iOS par push et par branche ; annuler (`gh run cancel`) un run devenu dépassé.
+- Inchangé : la validation finale joue toujours tout, iPhone et iPad, et ne sélectionne rien.
