@@ -5,7 +5,7 @@ import UIKit
 
 /// Serveur et fournisseur d'identité synthétiques de #469. Les vues, clients, caches et cycle de vie restent ceux de Drivy.
 @MainActor final class SchoolObservationRootFixture: NSObject, SchoolHTTPTransport, IdentityAuthorizing, PasswordAuthorizing, IdentityVault {
-    private enum Scenario: String { case schools, handoff, transition, offline, lesson, adoption, learner, accessibility }
+    private enum Scenario: String { case schools, handoff, transition, offline, lesson, lessonOffline, adoption, learner, accessibility }
     private enum Account: String, Codable {
         case first, second, learner
 
@@ -45,6 +45,7 @@ import UIKit
     private var failedOperation: SchoolObservationPreferencesBody?
     private var imposed = false
     private var expectsReturnToFree = false
+    private var openedLessonObservations = false
     private let otherSchool = SchoolVisualData.identifier(602)
     private let school = SchoolVisualData.schoolID
     private let catalog = SchoolObservationThemeCatalog.embedded
@@ -123,14 +124,6 @@ import UIKit
             imposed = false
             expectsReturnToFree = false
         }
-        if scenario == .lesson, !storage.bool(forKey: "remote-change") {
-            var settings = settings(for: .first)
-            settings.version += 1
-            settings.order = Array(catalog.map(\.key).reversed())
-            settings.visibility = ["vehicle", "observation", "right-priority", "signage", "give-way"]
-            save(settings, for: .first)
-            storage.set(true, forKey: "remote-change")
-        }
     }
 
     func send(_ request: URLRequest) async throws -> SchoolHTTPResponse {
@@ -175,7 +168,8 @@ import UIKit
             return try json(settings, at: url)
         }
         if schoolID == otherSchool { return try json(EmptyPage(), at: url, requiredNulls: ["nextCursor"]) }
-        if scenario == .lesson || scenario == .adoption, url.path == schoolRoot + "/lessons" || url.path == lessonPath {
+        if scenario == .lesson || scenario == .lessonOffline || scenario == .adoption,
+           url.path == schoolRoot + "/lessons" || url.path == lessonPath {
             let lesson = try activeLesson()
             if url.path == lessonPath { return try json(lesson, at: url) }
             return try json(SchoolPage(items: [lesson], nextCursor: nil), at: url, requiredNulls: ["nextCursor"])
@@ -187,6 +181,9 @@ import UIKit
         visualRequest.url = visualURL.url
         do {
             let response = try await SchoolVisualTransport(responses: visual).send(visualRequest)
+            if url.path == lessonPath + "/geo-observations", response.status == 200 {
+                openedLessonObservations = true
+            }
             return .init(data: response.data, status: response.status, url: url, contentType: response.contentType)
         } catch { return problem("NOT_FOUND", status: 404, at: url) }
     }
@@ -211,14 +208,20 @@ import UIKit
     }
 
     private func preferences(_ request: URLRequest, at url: URL, method: String, schoolID: UUID, account: Account) throws -> SchoolHTTPResponse {
-        if scenario == .offline { throw URLError(.notConnectedToInternet) }
+        if scenario == .offline || scenario == .lessonOffline { throw URLError(.notConnectedToInternet) }
         var settings = settings(for: account)
         let allowVisibility = schoolID == school && !imposed
         let reference = reference(for: schoolID)
         let body = request.httpBody ?? Data()
         switch (method, url.lastPathComponent) {
         case ("GET", "observation-preferences"):
-            break
+            // La relecture déclenchée par l’ouverture de Signaler est la première à recevoir la modification distante.
+            if scenario == .lesson, openedLessonObservations, settings.version == 1 {
+                settings.version += 1
+                settings.order = Array(catalog.map(\.key).reversed())
+                settings.visibility = ["vehicle", "observation", "right-priority", "signage", "give-way"]
+                save(settings, for: account)
+            }
         case ("PUT", "observation-preferences"):
             let command = try JSONDecoder().decode(SchoolObservationPreferencesBody.self, from: body)
             try verify(command.operationId, version: settings.version, request: request)

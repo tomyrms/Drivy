@@ -13,10 +13,10 @@ import UIKit
         choose("École A", in: app)
         openPreferences(app)
         if UIDevice.current.userInterfaceIdiom == .phone {
-            switchTheme("vehicle", in: app).tap()
+            flip(switchTheme("vehicle", in: app), in: app)
             waitForCount("3 affichés sur 18", in: app)
             dragTheme("observation", above: "vehicle", in: app)
-            smart(app).tap()
+            flip(smart(app), in: app)
         }
         XCTAssertEqual(smart(app).value as? String, "1")
         XCTAssertEqual(switchTheme("vehicle", in: app).value as? String, "0")
@@ -39,11 +39,11 @@ import UIKit
         let app = launch("schools")
         choose("École A", in: app)
         openPreferences(app)
-        switchTheme("vehicle", in: app).tap()
+        flip(switchTheme("vehicle", in: app), in: app)
         waitForCount("3 affichés sur 18", in: app)
         dragTheme("observation", above: "vehicle", in: app)
         assertOrder(["observation", "vehicle", "right-priority"], in: app)
-        smart(app).tap()
+        flip(smart(app), in: app)
         assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles"], in: app)
         capture(app, "r08-ecole-libre")
 
@@ -62,7 +62,7 @@ import UIKit
         learning.tap()
         let confirmation = app.alerts["Recommencer l’apprentissage ?"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
-        confirmation.buttons["Recommencer"].tap()
+        confirmation.buttons["observation-learning-confirm-reset"].tap()
         assertPreview(["Maîtrise du véhicule", "Priorité à droite", "Signalisation"], in: app)
         capture(app, "r08-ecole-imposee")
 
@@ -73,7 +73,7 @@ import UIKit
         XCTAssertEqual(smart(app).value as? String, "1")
         XCTAssertEqual(switchTheme("vehicle", in: app).value as? String, "0")
         assertPreview(["Observation et contrôles", "Priorité à droite", "Signalisation"], in: app)
-        smart(app).tap()
+        flip(smart(app), in: app)
         assertOrder(["observation", "vehicle", "right-priority"], in: app)
 
         app.navigationBars["Signalements"].buttons["Paramètres"].tap()
@@ -101,7 +101,7 @@ import UIKit
         let run = UUID()
         let app = launch("transition", run: run)
         openPreferences(app)
-        switchTheme("vehicle", in: app).tap()
+        flip(switchTheme("vehicle", in: app), in: app)
         waitForCount("3 affichés sur 18", in: app)
         dragTheme("observation", above: "vehicle", in: app)
         app.terminate()
@@ -116,7 +116,7 @@ import UIKit
 
         let reconnected = launch("transition", run: run)
         openPreferences(reconnected)
-        switchTheme("observation", in: reconnected).tap()
+        flip(switchTheme("observation", in: reconnected), in: reconnected)
         let error = reconnected.staticTexts["Réglage non enregistré. Vérifie ta connexion puis réessaie."]
         XCTAssertTrue(error.waitForExistence(timeout: 10))
         XCTAssertEqual(switchTheme("observation", in: reconnected).value as? String, "1")
@@ -129,9 +129,9 @@ import UIKit
         XCTAssertFalse(reconnected.switches[themeID("vehicle")].exists)
         dragTheme("right-priority", above: "observation", in: reconnected)
         assertOrder(["right-priority", "observation", "vehicle"], in: reconnected)
-        smart(reconnected).tap()
+        flip(smart(reconnected), in: reconnected)
         assertPreview(["Signalisation", "Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule"], in: reconnected)
-        smart(reconnected).tap()
+        flip(smart(reconnected), in: reconnected)
         assertPreview(["Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule", "Signalisation"], in: reconnected)
 
         // Synchronisation par une nouvelle ouverture de Signalements, comme en revenant du portail.
@@ -150,7 +150,7 @@ import UIKit
         let confirmation = reconnected.alerts["Rétablir l’ordre et la visibilité ?"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         XCTAssertTrue(confirmation.staticTexts["Ton ordre et ton affichage reviennent à ceux de l’école. Cela ne change que ton compte."].exists)
-        confirmation.buttons["Rétablir"].tap()
+        confirmation.buttons["observation-themes-confirm-reset"].tap()
         assertPreview(["Maîtrise du véhicule", "Observation et contrôles", "Priorité à droite", "Signalisation"], in: reconnected)
     }
 
@@ -173,7 +173,9 @@ import UIKit
         capture(app, "r08-palette-pendant-lecon")
         app.terminate()
 
-        let resumed = launch("lesson", run: run)
+        // Au redémarrage le service des préférences ne répond plus : l’aperçu prouve que la nouvelle version est
+        // arrivée et a été mise en cache pendant que la première palette était ouverte.
+        let resumed = launch("lessonOffline", run: run)
         openPreferences(resumed)
         assertPreview(["Céder le passage", "Signalisation", "Priorité à droite", "Observation et contrôles", "Maîtrise du véhicule"], in: resumed)
         backToProfile(resumed)
@@ -237,9 +239,11 @@ import UIKit
             reset.tap()
             let alert = app.alerts["Recommencer l’apprentissage ?"]
             XCTAssertTrue(alert.waitForExistence(timeout: 5))
-            XCTAssertTrue(alert.buttons["Annuler"].isHittable)
-            XCTAssertTrue(alert.buttons["Recommencer"].isHittable)
             capture(app, "r08-confirmation-\(size)")
+            XCTAssertTrue(alert.buttons["Annuler"].isHittable)
+            let confirm = alert.buttons["observation-learning-confirm-reset"]
+            XCTAssertTrue(confirm.isHittable, alert.debugDescription)
+            XCTAssertEqual(confirm.label, "Recommencer")
             alert.buttons["Annuler"].tap()
             app.terminate()
         }
@@ -301,6 +305,17 @@ import UIKit
     private func smart(_ app: XCUIApplication) -> XCUIElement { app.switches["observation-ranking-smart"] }
     private func themeID(_ key: String) -> String { "observation-theme-\(key)" }
     private func switchTheme(_ key: String, in app: XCUIApplication) -> XCUIElement { app.switches[themeID(key)] }
+
+    private func flip(_ row: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let bounds = row.frame
+        // SwiftUI expose la rangée étiquetée et l’interrupteur visuel séparément. Le toucher vise le contrôle.
+        let switches = app.switches.matching(NSPredicate(format: "identifier == %@", ""))
+        guard let control = switches.allElementsBoundByIndex.first(where: { bounds.contains($0.frame) && $0.frame != bounds }) else {
+            return XCTFail("Interrupteur introuvable dans la rangée \(row.label). \(app.debugDescription)", file: file, line: line)
+        }
+        control.tap()
+    }
+
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
@@ -347,9 +362,9 @@ import UIKit
         let lesson = app.buttons["today-continue-lesson"]
         XCTAssertTrue(lesson.waitForExistence(timeout: 25), app.debugDescription)
         lesson.tap()
+        XCTAssertTrue(app.navigationBars["Leçon"].waitForExistence(timeout: 15), app.debugDescription)
         let observations = app.buttons["lesson-private-observations"]
-        XCTAssertTrue(observations.waitForExistence(timeout: 20), app.debugDescription)
-        if !observations.isHittable { XCTAssertTrue(scrollTo(observations, in: app.collectionViews.firstMatch)) }
+        XCTAssertTrue(scrollTo(observations, in: app.collectionViews.firstMatch), app.debugDescription)
         observations.tap()
         let signal = app.buttons["school-observation-signal"]
         XCTAssertTrue(signal.waitForExistence(timeout: 20), app.debugDescription)
