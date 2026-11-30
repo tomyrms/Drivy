@@ -106,6 +106,8 @@ import XCTest
     }
 
     private static let createdSchoolName = "Auto-école du test"
+    /// Le code d’ouverture que la fixture reconnaît (`SchoolRootEntryFixture.code`).
+    private static let openingCode = "K7PQM2XR"
 
     /// Accueil déconnecté → « J’ai un code » → code d’ouverture saisi.
     private func enterOpeningCode(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
@@ -115,7 +117,16 @@ import XCTest
         let code = app.textFields["access-code-field"]
         XCTAssertTrue(code.waitForExistence(timeout: 10), app.debugDescription, file: file, line: line)
         code.tap()
-        code.typeText("K7PQM2XR")
+        // Le champ remet le code en forme (XXXX-XXXX) à chaque frappe ; tapé d’un bloc, il perdait des caractères pendant
+        // cette mise en forme (« K7PQ-M2 » au lieu de « K7PQ-M2XR »). Chaque caractère attend donc son affichage.
+        var typed = ""
+        for character in Self.openingCode {
+            code.typeText(String(character))
+            typed.append(character)
+            let shown = typed.count > 4 ? String(typed.prefix(4)) + "-" + String(typed.dropFirst(4)) : typed
+            expectation(for: NSPredicate(format: "value == %@", shown), evaluatedWith: code)
+            waitForExpectations(timeout: 10)
+        }
     }
 
     /// Code d’ouverture → « J’ai déjà un compte » → connexion par le formulaire de l’app.
