@@ -1,4 +1,4 @@
-## 30 novembre 2026 — R01-T02 : écoles clientes et codes d'ouverture, clôture (#454)
+## 30 novembre 2026 — R01-T02 : écoles clientes et codes d'ouverture (#454)
 
 - Branche `tomyrms/drivy-454-ecoles-codes`, issue de la tête de l'épic R01 sur `master`. PR vers `master` ; aucun déploiement, homelab non touché, aucun envoi WhatsApp.
 - Déjà livré par l'épic (API, console web, recette `check-platform-clients.ts`) ; ce lot ferme les écarts restants :
@@ -6,8 +6,8 @@
   - iOS (iPhone et iPad) : un compte existant qui ouvre son école par un code arrive sur l'école créée, en préparation, et non sur l'école déjà affichée (`SchoolWorkspace.openCreatedSchool`). La feuille du reçu reste modale jusqu'à l'ouverture ; un échec y reste affiché et « Ouvrir mon école » réessaie la seule ouverture ; un trajet démarré pendant la relecture garde son école ; la relecture ne choisit jamais d'office une autre école (relecture Copilot de la PR #491).
   - Web et recette : huit tests web cassés par R01-T03 à T10 (commités en [skip ci]) remis au vert ; la recette navigateur crée aussi `drivy_billing_worker` et `drivy_billing_mailer`, que son migrateur sans CREATEROLE ne peut pas créer sur un cluster neuf ; `course-upgrade` reporte les migrations commerciales qui étendent les tables de cours.
   - Preuves : test PostgreSQL du refus, cinq tests métier Swift d'ouverture, un test du reçu réessayable, trois parcours UI synthétiques (`SchoolRootEntryTests`, scénario `opening-existing-account` : code → compte existant → réponse perdue → « Réessayer » → préparation ; réponse perdue → relance de l'app → aucune seconde école).
-- **Exécuté** sur PostgreSQL locale : `platform-clients.integration.test.ts` 14/14 ; `tsc` de l'API sans erreur ; suite API complète (résultat dans la PR).
-- **Sur le runner Apple** : tests métier et parcours UI iPhone puis iPad (runs cités dans la PR). Simulateur seulement.
+- **Exécuté** sur PostgreSQL locale : `platform-clients.integration.test.ts` 14/14 et typage de l'API. La [PR #491](https://github.com/tomyrms/Drivy/pull/491) rassemble les preuves CI pour PostgreSQL, le web et la recette navigateur.
+- **Sur le runner Apple** : le [run 46401900605](https://github.com/tomyrms/Drivy/actions/runs/46401900605) a validé la saisie et le collage du code sur iPhone et iPad. Ses deux échecs viennent de la capture de l'application sur iPhone et d'AutoFill qui intercepte la frappe sur iPad. Le test de création utilise la proposition système quand elle est présentée, et les captures passent par l'écran du simulateur. Les résultats de qualification sont liés dans la PR.
 - **Non vérifié** : appareil physique, VoiceOver, vraie école cliente, SMTP (le code est transmis hors de la console).
 
 ## 23 novembre 2026 — R01-T11 : préparation de la mise en service (#463)

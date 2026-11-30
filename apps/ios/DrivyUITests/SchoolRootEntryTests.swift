@@ -7,7 +7,7 @@ import XCTest
         let app = launch("draft-to-staff")
         defer { app.terminate() }
         assertDraft(app)
-        capture(app, name: "root-entry-draft-before-staff-activation")
+        capture(name: "root-entry-draft-before-staff-activation")
 
         returnFromBackground(app)
         // Same person, membership, roles and epoch: school activation alone must offer the real STAFF welcome.
@@ -16,14 +16,14 @@ import XCTest
         XCTAssertTrue(start.isHittable)
         XCTAssertTrue(app.buttons["onboarding-later"].isHittable)
         XCTAssertFalse(app.buttons["school-open-portal"].exists)
-        capture(app, name: "root-entry-foreground-staff-welcome")
+        capture(name: "root-entry-foreground-staff-welcome")
     }
 
     func testForegroundRereadsRightsAndKeepsAdminOnlyInTheWebEntry() {
         let app = launch("draft-to-administration")
         defer { app.terminate() }
         assertDraft(app)
-        capture(app, name: "root-entry-draft-before-role-change")
+        capture(name: "root-entry-draft-before-role-change")
 
         returnFromBackground(app)
         let portal = app.buttons["school-open-portal"]
@@ -34,7 +34,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Gestion de votre école"].exists)
         XCTAssertFalse(app.buttons["onboarding-start"].waitForExistence(timeout: 2))
         assertNoFieldActions(app)
-        capture(app, name: "root-entry-foreground-administration-only")
+        capture(name: "root-entry-foreground-administration-only")
     }
 
     /// #454 : un responsable déjà inscrit ailleurs ouvre son école avec un code ; la réponse se perd, « Réessayer » renvoie
@@ -48,10 +48,10 @@ import XCTest
         app.buttons["opening-submit"].tap()
         let open = app.buttons["opening-open-school"]
         XCTAssertTrue(open.waitForExistence(timeout: 25), app.debugDescription)
-        capture(app, name: "root-entry-opening-receipt")
+        capture(name: "root-entry-opening-receipt")
         open.tap()
         assertPreparation(app)
-        capture(app, name: "root-entry-opening-created-school")
+        capture(name: "root-entry-opening-created-school")
     }
 
     /// #454 : la réponse perdue puis l’app relancée, l’école créée est déjà sur le compte ; elle s’ouvre en préparation
@@ -70,7 +70,7 @@ import XCTest
         XCTAssertTrue(created.waitForExistence(timeout: 25), app.debugDescription)
         XCTAssertEqual(choices.count, 2)
         XCTAssertFalse(app.otherElements["school-opening"].exists)
-        capture(app, name: "root-entry-opening-after-restart")
+        capture(name: "root-entry-opening-after-restart")
         created.tap()
         assertPreparation(app)
     }
@@ -97,7 +97,7 @@ import XCTest
         let next = app.buttons["access-code-continue"]
         XCTAssertTrue(next.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(next.isEnabled, "Affiché après chaque frappe : \(shownAfterEachKey.joined(separator: " | "))")
-        capture(app, name: "root-entry-opening-code-typed")
+        capture(name: "root-entry-opening-code-typed")
     }
 
     /// La mise en forme attendue du champ (`SchoolInvitationCode.formatted`), recopiée ici : la cible de test UI
@@ -125,16 +125,19 @@ import XCTest
         email.typeText("responsable@example.invalid")
         let secret = app.secureTextFields["access-password"]
         secret.tap()
-        // Le champ est déclaré « nouveau mot de passe » : iOS propose un mot de passe fort dans un panneau qui capte la
-        // frappe. Le test le referme et tape le sien, comme une personne qui choisit son mot de passe.
-        if app.buttons["GenerateStrongPasswordButton"].waitForExistence(timeout: 3) {
-            app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "xmark", "Close")).firstMatch.tap()
-            if !app.keyboards.firstMatch.waitForExistence(timeout: 2) { secret.tap() }
-        }
-        secret.typeText(UUID().uuidString)
+        // Sur iPad, AutoFill peut ouvrir son panneau après le premier caractère et intercepter le reste.
+        // Utiliser la proposition système si elle apparaît, avant ou pendant la saisie du mot de passe de test.
         let register = app.buttons["access-register"]
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: register)
-        waitForExpectations(timeout: 10)
+        let strongPassword = app.buttons["GenerateStrongPasswordButton"]
+        if !strongPassword.exists {
+            secret.typeText(UUID().uuidString)
+        }
+        if strongPassword.exists || (!register.isEnabled && strongPassword.waitForExistence(timeout: 10)) {
+            strongPassword.tap()
+        }
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: register)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed,
+                       "Le formulaire de création de compte doit pouvoir être envoyé après la saisie du mot de passe.")
         register.tap()
         submitOpeningUntilTheResponseIsLost(app)
 
@@ -143,7 +146,7 @@ import XCTest
         XCTAssertTrue(open.waitForExistence(timeout: 25), app.debugDescription)
         open.tap()
         assertPreparation(app)
-        capture(app, name: "root-entry-opening-new-account")
+        capture(name: "root-entry-opening-new-account")
     }
 
     private static let createdSchoolName = "Auto-école du test"
@@ -205,7 +208,7 @@ import XCTest
         let retry = NSPredicate(format: "label == %@ AND enabled == true", "Réessayer")
         expectation(for: retry, evaluatedWith: submit)
         waitForExpectations(timeout: 25)
-        capture(app, name: "root-entry-opening-response-lost")
+        capture(name: "root-entry-opening-response-lost")
     }
 
     /// L’école créée par le code, brouillon et administrateur seul : sa préparation continue sur le web.
@@ -246,6 +249,7 @@ import XCTest
     }
 
     private func launch(_ scenario: String, run: String? = nil) -> XCUIApplication {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_ROOT_ENTRY_SCENARIO"] = scenario
         if let run { app.launchEnvironment["DRIVY_ROOT_ENTRY_RUN"] = run }
@@ -254,8 +258,8 @@ import XCTest
         return app
     }
 
-    private func capture(_ app: XCUIApplication, name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+    private func capture(name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
