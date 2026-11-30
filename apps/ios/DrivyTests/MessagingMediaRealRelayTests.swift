@@ -79,6 +79,7 @@ private func mediaFailureLabel(_ error: any Error) -> String {
         case .membersChanged: return "RUNTIME-MEMBERS"
         case .alreadyInFlight: return "RUNTIME-IN-FLIGHT"
         case .resultUnknown: return "RUNTIME-UNKNOWN"
+        case .moduleNotEntitled: return "RUNTIME-MODULE"
         }
     }
     if let failure = error as? MessagingMediaTransportFailure {
@@ -97,6 +98,7 @@ private func mediaFailureLabel(_ error: any Error) -> String {
         case .invalidResponse: return "TRANSPORT-RESPONSE"
         case .integrityMismatch: return "TRANSPORT-INTEGRITY"
         case .tooLarge: return "TRANSPORT-TOO-LARGE"
+        case .moduleNotEntitled: return "TRANSPORT-MODULE"
         }
     }
     if error is MessagingDecryptionFailure { return "DECRYPTION" }

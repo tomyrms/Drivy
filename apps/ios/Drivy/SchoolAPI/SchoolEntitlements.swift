@@ -84,3 +84,17 @@ enum SchoolEntitlementsPolicy {
 protocol SchoolEntitlementsReading: AnyObject {
     func entitlements(schoolID: UUID) async throws -> SchoolEntitlements
 }
+
+extension Notification.Name {
+    /// Un usage nouveau vient d’être refusé (`403 MODULE_NOT_ENTITLED`) : l’offre de l’école a changé depuis la dernière lecture.
+    static let drivySchoolModuleRefused = Notification.Name("drivy.schoolModuleRefused")
+}
+
+/// Signal d’un refus commercial reçu par un client de l’école (#455). L’écran qui tient l’école relit alors ses droits sans
+/// attendre l’intervalle ordinaire : un changement d’offre en cours de session ne laisse pas d’entrée périmée ouverte.
+/// Il ne porte ni identifiant ni texte du serveur ; seule l’école courante est relue.
+enum SchoolEntitlementsSignal {
+    nonisolated static func moduleRefused() {
+        Task { @MainActor in NotificationCenter.default.post(name: .drivySchoolModuleRefused, object: nil) }
+    }
+}

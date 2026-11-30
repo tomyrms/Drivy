@@ -101,6 +101,10 @@ struct MessagingMediaIntentionPresentation: Equatable, Sendable {
                       retryTitle: "Vérifier et renvoyer aux participants", tone: .warning)
         case .contextChanged, .accessChanged:
             self.init(text: text, accessibilityLabel: "accès modifié", showsProgress: false, retryTitle: nil, tone: .danger)
+        case .moduleNotEntitled:
+            // La pièce reste conservée : elle part si l'offre de l'école inclut de nouveau la messagerie (#455).
+            self.init(text: text, accessibilityLabel: "messagerie non incluse dans l’offre de l’école", showsProgress: false,
+                      retryTitle: "Réessayer", tone: .danger)
         default:
             self.init(text: text, accessibilityLabel: "échec de l’envoi", showsProgress: false,
                       retryTitle: "Réessayer", tone: .danger)

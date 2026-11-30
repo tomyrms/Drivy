@@ -329,6 +329,7 @@ import Observation
         case .membersChanged: return "Les participants ont changé. Vérifier avant de renvoyer."
         case .alreadyInFlight: return "Envoi déjà en cours. Vérifier avant de renvoyer."
         case .resultUnknown: return "Envoi non confirmé. Vérifier et renvoyer."
+        case .moduleNotEntitled: return "La messagerie n’est pas incluse dans l’offre de l’école."
         default: return "Pièce indisponible. Réessayer."
         }
     }

@@ -178,7 +178,7 @@ import Testing
 
     /// Offre de l’école sans cours collectifs (#455) : un refus nommé, pas un accès retiré ; un autre 403 garde son sens.
     @Test func aCommercialRefusalIsNamedAndOtherForbiddenAnswersKeepTheirMeaning() {
-        #expect(SchoolCourseClient.failure(403, "MODULE_NOT_ENTITLED") == .rejected("Les cours collectifs ne sont pas inclus dans l’offre de cette école."))
+        #expect(SchoolCourseClient.failure(403, "MODULE_NOT_ENTITLED") == .notEntitled("Les cours collectifs ne sont pas inclus dans l’offre de cette école."))
         #expect(SchoolCourseClient.failure(403, "COURSE_ACCESS_REQUIRED") == .rejected("Tu n’as pas le droit de gérer les cours de cette école."))
         #expect(SchoolCourseClient.failure(403, "OTHER_FORBIDDEN") == SchoolPlanningClient.failure(403, "OTHER_FORBIDDEN"))
     }
@@ -741,6 +741,128 @@ import Testing
         #expect(blocked.errorMessage == "Le délai d’annulation est passé.")
         #expect(blocked.me?.state == .enrolled && blocked.confirmation == nil && blocked.pending == nil)
     }
+
+    // MARK: Offre de l’école (#455)
+
+    @Test func onlyTheServerNewUseCommandsNeedTheModule() {
+        #expect(SchoolCourseLearnerAction.enroll.isNewUse)
+        #expect(SchoolCourseLearnerAction.joinWaitlist.isNewUse)
+        #expect(SchoolCourseLearnerAction.accept(offerID: offerID).isNewUse)
+        // Se retirer reste toujours possible : refuser une place, quitter la liste, annuler une inscription.
+        #expect(!SchoolCourseLearnerAction.decline(offerID: offerID).isNewUse)
+        #expect(!SchoolCourseLearnerAction.leaveWaitlist.isNewUse)
+        #expect(!SchoolCourseLearnerAction.cancel(enrollmentID: enrollmentID, version: 2).isNewUse)
+    }
+
+    @Test func aCommercialRefusalNamesItsCauseAndIsNeverALostAccess() {
+        let title = "Les cours collectifs ne font pas partie de l’offre de cette école."
+        let named = SchoolCourseClient.failure(403, "MODULE_NOT_ENTITLED", title: title)
+        #expect(named == .notEntitled(title) && named.errorDescription == title && named.definitiveRejection)
+        #expect(SchoolCourseClient.failure(403, "MODULE_NOT_ENTITLED", title: "  ") == .notEntitled(SchoolCourseClient.notEntitledMessage))
+        #expect(SchoolCourseClient.failure(403, "MODULE_NOT_ENTITLED", title: String(repeating: "x", count: 301))
+            == .notEntitled(SchoolCourseClient.notEntitledMessage))
+        #expect(![SchoolPlanningFailure.unauthorized, .forbidden, .notFound].contains(named))
+    }
+
+    @Test func aRefusedEnrollmentKeepsTheCourseVisibleSaysWhyAndAsksForTheRightsAgain() async throws {
+        let refusals = ModuleRefusalCount()
+        let observer = NotificationCenter.default.addObserver(forName: .drivySchoolModuleRefused, object: nil, queue: nil) { _ in refusals.add() }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        let transport = CourseModuleTransport(reply: replyJSON(state: "AVAILABLE"))
+        let client = SchoolCourseClient(baseURL: URL(string: "https://school.example.test")!, tokenSource: HubToken(), transport: transport)
+        let model = SchoolCourseLearnerWorkspace(schoolID: schoolID, seriesID: seriesID, timeZone: "Europe/Zurich", client: client)
+        await model.load()
+        #expect(model.me?.state == .available)
+        // Le client force l’inscription : l’école refuse, la fiche reste, la cause est dite, aucune confirmation.
+        model.submit(.enroll)
+        try await HubFixture.wait { model.pending == nil && model.errorMessage != nil }
+        #expect(await transport.newUseRequests == 1)
+        #expect(model.errorMessage == CourseModuleTransport.title)
+        #expect(model.me?.state == .available && model.confirmation == nil)
+        // Les droits de l’école sont relus aussitôt : le refus est annoncé à l’espace école.
+        try await HubFixture.wait { refusals.value > 0 }
+        #expect(refusals.value > 0)
+    }
+
+    @Test func withoutTheModuleNoNewEngagementLeavesTheDeviceButACancellationDoes() async throws {
+        let enrolled = replyJSON(state: "ENROLLED", enrollment: enrollmentJSON())
+        let transport = CourseModuleTransport(reply: enrolled, afterCancel: replyJSON(state: "AVAILABLE"))
+        let client = SchoolCourseClient(baseURL: URL(string: "https://school.example.test")!, tokenSource: HubToken(), transport: transport)
+        let model = SchoolCourseLearnerWorkspace(schoolID: schoolID, seriesID: seriesID, timeZone: "Europe/Zurich", client: client)
+        await model.load()
+        model.newUseAllowed = false
+        for action in [SchoolCourseLearnerAction.enroll, .joinWaitlist, .accept(offerID: offerID)] {
+            model.submit(action)
+            #expect(model.pending == nil && model.errorMessage == SchoolCourseClient.notEntitledMessage)
+        }
+        #expect(await transport.newUseRequests == 0)
+        // Annuler n’est pas un usage nouveau : la demande part et l’école la confirme.
+        model.submit(.cancel(enrollmentID: enrollmentID, version: 2))
+        try await HubFixture.wait { model.pending == nil }
+        #expect(model.me?.state == .available && model.confirmation == "Inscription annulée" && model.errorMessage == nil)
+        #expect(await transport.newUseRequests == 0)
+    }
+
+    @Test func theRightFollowsEveryOpenCourseSheet() {
+        let list = SchoolLearnerCoursesWorkspace(schoolID: schoolID, timeZone: "Europe/Zurich", client: readOnlyCourseClient())
+        let opened = list.detail(for: seriesID)
+        #expect(opened.newUseAllowed)
+        // L’offre change pendant que la fiche est ouverte : la fiche suit, sans attendre d’être rouverte.
+        list.newUseAllowed = false
+        #expect(!opened.newUseAllowed)
+        #expect(!list.detail(for: UUID()).newUseAllowed)
+        list.newUseAllowed = true
+        #expect(opened.newUseAllowed)
+    }
+
+    @Test func staffCannotEnrollAnyoneWithoutTheModule() async throws {
+        let transport = CourseModuleTransport(reply: replyJSON(state: "AVAILABLE"))
+        let client = SchoolCourseClient(baseURL: URL(string: "https://school.example.test")!, tokenSource: HubToken(), transport: transport)
+        let learner = directoryLearner(1)
+        let roster = SchoolCourseRosterWorkspace(schoolID: schoolID, seriesID: seriesID, client: client, learners: [learner], learnerPages: nil)
+        roster.newUseAllowed = false
+        #expect(await roster.enroll(learner) == false)
+        #expect(roster.errorMessage == SchoolCourseClient.notEntitledMessage)
+        #expect(await transport.newUseRequests == 0)
+    }
+}
+
+/// Offre de l’école sans cours collectifs (#455) : toute commande est refusée par un 403 nommé ; la fiche se lit normalement.
+private actor CourseModuleTransport: SchoolHTTPTransport {
+    static let title = "Les cours collectifs ne font pas partie de l’offre de cette école."
+    let reply: Data
+    /// Réponse à une annulation, qui reste permise sans le module.
+    let afterCancel: Data?
+    private(set) var newUseRequests = 0
+
+    init(reply: Data, afterCancel: Data? = nil) { self.reply = reply; self.afterCancel = afterCancel }
+
+    func send(_ request: URLRequest) async throws -> SchoolHTTPResponse {
+        let url = request.url!
+        if url.lastPathComponent == "cancel", let afterCancel { return try Self.envelope(afterCancel, url: url) }
+        if request.httpMethod == "POST" {
+            newUseRequests += 1
+            let problem = ["type": "about:blank", "status": 403, "code": "MODULE_NOT_ENTITLED", "title": Self.title] as [String: Any]
+            return SchoolHTTPResponse(data: try JSONSerialization.data(withJSONObject: problem), status: 403, url: url,
+                contentType: "application/problem+json")
+        }
+        guard url.lastPathComponent == "me", url.path.contains("course-series") else { throw URLError(.notConnectedToInternet) }
+        return try Self.envelope(reply, url: url)
+    }
+
+    private static func envelope(_ data: Data, url: URL) throws -> SchoolHTTPResponse {
+        let body: [String: Any] = ["data": try JSONSerialization.jsonObject(with: data), "requestId": "course-module",
+                                   "serverTime": "2030-03-01T08:00:00Z"]
+        return SchoolHTTPResponse(data: try JSONSerialization.data(withJSONObject: body), status: 200, url: url, contentType: "application/json")
+    }
+}
+
+/// Refus commerciaux annoncés pendant un test.
+private final class ModuleRefusalCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
 }
 
 /// Lecture de l'annuaire des élèves par pages : un numéro de requête peut échouer, un curseur peut ne jamais finir.

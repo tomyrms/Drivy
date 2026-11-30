@@ -92,6 +92,7 @@ struct SchoolHomeView: View {
                 .environment(captureController)
             }
         }
+        .rereadsEntitlementsOnModuleRefusal(workspace)
         .onReceive(NotificationCenter.default.publisher(for: .drivyLessonsDidChange)) { notification in
             SchoolTodayMemory.forget(); SchoolAgendaMemory.forget()
             // Leçon terminée (ou absence) confirmée par l’école, depuis n’importe quel écran : le point d’Aujourd’hui
@@ -482,7 +483,7 @@ struct SchoolHomeView: View {
             .schoolLearnerCourses(client: section == .lessons && workspace.school?.status == "ACTIVE" ? agendaClient?.courseClient : nil,
                 schoolID: section == .lessons ? workspace.membership?.schoolId : nil,
                 timeZone: workspace.school?.timeZone ?? "Europe/Zurich",
-                persistence: coursePersistence)
+                persistence: coursePersistence, newUseAllowed: workspace.isEntitled(.collectiveCourses))
             // Examens (#54) : le prochain examen prévu, dans Leçons seulement.
             .schoolLearnerExams(client: section == .lessons && workspace.school?.status == "ACTIVE" ? agendaClient?.examClient : nil,
                 schoolID: section == .lessons ? workspace.membership?.schoolId : nil)
@@ -748,5 +749,15 @@ private struct CaptureReturnAccessory<Accessory: View>: ViewModifier {
 private enum CaptureReturnSupport {
     static var usesTabAccessory: Bool {
         if #available(iOS 26.1, *) { true } else { false }
+    }
+}
+
+private extension View {
+    /// Refus commercial reçu par un client de l’école (#455) : l’offre a changé, ses droits sont relus sans attendre.
+    /// Un modificateur nommé garde le corps de `SchoolHomeView` dans le budget d’inférence du compilateur.
+    func rereadsEntitlementsOnModuleRefusal(_ workspace: SchoolWorkspace) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .drivySchoolModuleRefused)) { (_: Notification) in
+            Task { await workspace.refreshEntitlements(minimumInterval: 0) }
+        }
     }
 }

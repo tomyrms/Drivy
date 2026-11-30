@@ -27,6 +27,7 @@ import { verifyAccountRecovery,type RecoveryAccount } from './check-school-accou
 import { verifySchoolCodeEntry } from './check-school-code-entry.js';
 import { verifyPlatformTeam } from './check-platform-team.js';
 import { verifyPlatformClients } from './check-platform-clients.js';
+import { verifyPlatformOffers } from './check-platform-offers.js';
 
 const keycloakOrigin='http://127.0.0.1:8081',realmName='drivy-opening-e2e',issuer=`${keycloakOrigin}/realms/${realmName}`;
 const origin='http://127.0.0.1:3002',apiOrigin='http://127.0.0.1:3001';
@@ -538,6 +539,7 @@ async function main() {
       return Array.isArray(metadata)&&metadata.length<=50&&metadata.every(item=>parseMetadata(item)!==null);
     }),'Le navigateur conserve seulement les métadonnées autorisées de reçu, sans jeton ni contenu personnel');
     const operatorDenied=await consumerContext.request.get(`${origin}/app/bff/operator/school-opening-links`);assert(operatorDenied.status()===403,'Un ADMIN scolaire ne devient pas opérateur Drivy');
+    await verifyPlatformOffers({origin,administration,operatorPage,schoolPage:page,school:{id:school.id,name:'Auto-école Recette · synthétique'},assert,setStage:value=>{stage=value;}});
     stage='invitation de l’équipe depuis le portail';await page.setViewportSize({width:1440,height:1100});
     await page.goto(`${origin}/app/gestion/${school.id}/invitations?audience=team`);
     await page.getByRole('button',{name:'Inviter par e-mail',exact:true}).click();

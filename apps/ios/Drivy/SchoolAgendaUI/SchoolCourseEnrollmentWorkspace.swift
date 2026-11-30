@@ -164,6 +164,9 @@ struct SchoolCourseLearnerPending: Equatable {
     var errorMessage: String?
     /// Dernière commande confirmée par l’école, annoncée une fois.
     private(set) var confirmation: String?
+    /// Droit de l’école aux cours collectifs, tel que relu (#455). Faux : aucun engagement nouveau n’est proposé ni envoyé ;
+    /// quitter, refuser ou annuler restent possibles. Vrai sans lecture aboutie : le serveur décide.
+    var newUseAllowed = true
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     /// Coffre des demandes de cet appareil (#126) ; sans lui (tests, aperçus), la demande reste en mémoire.
     private let persistence: SchoolCourseIntentPersistence?
@@ -245,6 +248,10 @@ struct SchoolCourseLearnerPending: Equatable {
     /// Retour immédiat : la demande part, l’écran reste libre. Double appui : une seule demande.
     func submit(_ action: SchoolCourseLearnerAction) {
         guard pending == nil else { return }
+        guard newUseAllowed || !action.isNewUse else {
+            errorMessage = SchoolCourseClient.notEntitledMessage
+            return
+        }
         switch action {
         case .accept(let offerID), .decline(let offerID):
             guard offerAvailable, me?.offer?.id == offerID else {
@@ -399,12 +406,18 @@ struct SchoolCourseLearnerPending: Equatable {
         try? await client.serverClock.wait(until: expiry)
     }
 
+    /// Droit de l’école aux cours collectifs (#455), transmis aux fiches ouvertes et à venir.
+    var newUseAllowed = true {
+        didSet { for course in details.values { course.newUseAllowed = newUseAllowed } }
+    }
+
     /// Fiches ouvertes dans ce contexte : rouvrir un cours retrouve sa demande en cours (#126).
     @ObservationIgnored private var details: [UUID: SchoolCourseLearnerWorkspace] = [:]
     func detail(for seriesID: UUID) -> SchoolCourseLearnerWorkspace {
         if let existing = details[seriesID] { return existing }
         let course = SchoolCourseLearnerWorkspace(schoolID: schoolID, seriesID: seriesID, timeZone: timeZone, client: client,
             persistence: persistence)
+        course.newUseAllowed = newUseAllowed
         details[seriesID] = course
         return course
     }
@@ -513,6 +526,8 @@ typealias SchoolCourseLearnerPageReader = @MainActor (_ cursor: String?) async t
     private(set) var confirmation: String?
     /// Un refus explicite d’accès (401/403/404) a purgé les inscrits (#426) ; seule une lecture autorisée le lève.
     private(set) var accessRevoked = false
+    /// Droit de l’école aux cours collectifs (#455). Faux : plus d’inscription nouvelle ; annuler une inscription reste permis.
+    var newUseAllowed = true
     /// Change à chaque refus : une lecture ou une réponse partie avant lui ne remet rien à l’écran.
     @ObservationIgnored private var accessEpoch = 0
     @ObservationIgnored private var memory = SchoolCourseOperationMemory()
@@ -617,6 +632,7 @@ typealias SchoolCourseLearnerPageReader = @MainActor (_ cursor: String?) async t
 
     @discardableResult func enroll(_ learner: SchoolLearner) async -> Bool {
         guard !isBusy, !accessRevoked else { return false }
+        guard newUseAllowed else { errorMessage = SchoolCourseClient.notEntitledMessage; return false }
         isBusy = true; errorMessage = nil; confirmation = nil; defer { isBusy = false }
         let epoch = accessEpoch
         let operation = memory.operation(for: "staff-enroll|\(learner.id)")

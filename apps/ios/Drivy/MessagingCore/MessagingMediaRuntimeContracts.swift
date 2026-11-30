@@ -25,6 +25,8 @@ enum MessagingMediaRuntimeFailure: Error, Sendable, Equatable {
     case unavailable, contextChanged, accessChanged, protectionUnavailable
     case invalidContent, invalidSize, invalidFormat, unreadable, lockedPDF
     case integrity, removed, membersChanged, alreadyInFlight, resultUnknown
+    /// L'offre de l'école n'inclut pas la messagerie (#455) : la pièce n'est pas envoyée, la conversation reste lisible.
+    case moduleNotEntitled
 }
 
 /// Résultat d'une tentative d'envoi média.
