@@ -467,6 +467,26 @@ final class MessagingMediaMessageTransportTests: XCTestCase {
         }
     }
 
+    /// Offre de l'école sans messagerie (#455) : un message média refusé dit la cause commerciale,
+    /// jamais un accès retiré, et n'est pas renvoyé tout seul.
+    func testMediaMessageRefusedByTheSchoolOfferIsNamedAndNeverAnAccessChange() async throws {
+        let scope = makeScope(account: UUID(), school: UUID())
+        let wire = RecordingMediaMessageHTTP { request in
+            MediaMessageFixture.errorResponse(403, code: "MODULE_NOT_ENTITLED", url: request.url!)
+        }
+        let transport = MessagingHTTPTransport(baseURL: baseURL,
+            transport: wire, token: { "synthetic-token" }, invalidate: { _ in false }, currentScope: { scope })
+        let media = try MessagingMediaMessageIntent(mediaID: UUID(), byteSize: 10)
+        do {
+            _ = try await transport.send(scope: scope, conversationID: UUID(), body: mediaSend(intent: UUID(), media: media))
+            XCTFail("Un refus commercial n'est pas un succès")
+        } catch let failure as MessagingFailure {
+            XCTAssertEqual(failure, .moduleNotEntitled)
+        }
+        let requests = await wire.requests()
+        XCTAssertEqual(requests.count, 1)
+    }
+
     /// Un statut 2xx ne déclenche aucun mapping média : le corps doit être un reçu valide.
     func testErrorCodeOnASuccessStatusIsNotAReceiptAndIsNotMapped() async throws {
         let account = UUID(), school = UUID(), conversation = UUID()

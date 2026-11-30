@@ -135,6 +135,10 @@ final class MessagingMediaStatesTests: XCTestCase {
         XCTAssertNil(MessagingMediaIntentionPresentation(.failed(.contextChanged)).retryTitle)
         XCTAssertNil(MessagingMediaIntentionPresentation(.failed(.accessChanged)).retryTitle)
         XCTAssertNotNil(MessagingMediaIntentionPresentation(.failed(.membersChanged)).retryTitle)
+        // Offre de l’école sans messagerie (#455) : la pièce reste, elle se renvoie si l’offre l’inclut de nouveau.
+        let module = MessagingMediaIntentionPresentation(.failed(.moduleNotEntitled))
+        XCTAssertNotNil(module.retryTitle)
+        XCTAssertEqual(module.tone, .danger)
     }
 
     // MARK: Projection

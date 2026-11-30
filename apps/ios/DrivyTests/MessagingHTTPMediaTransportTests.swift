@@ -220,6 +220,8 @@ final class MessagingHTTPMediaTransportTests: XCTestCase {
             (415, "UNSUPPORTED_MEDIA_TYPE", .invalidIntent),
             (403, "ACCESS_DENIED", .accessChanged),
             (403, "MESSAGING_DEVICE_REQUIRED", .deviceRequired),
+            // Offre de l'école sans messagerie (#455) : un dépôt nouveau refusé, pas un accès perdu.
+            (403, "MODULE_NOT_ENTITLED", .moduleNotEntitled),
             (404, "MEDIA_NOT_FOUND", .notFound),
             (409, "MEDIA_PURGED", .purged),
             (409, "MEDIA_INTENT_CONFLICT", .intentConflict),

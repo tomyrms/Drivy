@@ -156,10 +156,18 @@ struct SchoolCourseLearnerView: View {
         Section {
             switch me.state {
             case .available:
-                primary("S’inscrire", id: "course-enroll") { review = SchoolCourseEnrollmentReview(action: .enroll) }
+                if model.newUseAllowed {
+                    primary("S’inscrire", id: "course-enroll") { review = SchoolCourseEnrollmentReview(action: .enroll) }
+                } else {
+                    closedNote
+                }
             case .full:
                 if me.waitlistEnabled {
-                    primary("Rejoindre la liste d’attente", id: "course-join-waitlist") { model.submit(.joinWaitlist) }
+                    if model.newUseAllowed {
+                        primary("Rejoindre la liste d’attente", id: "course-join-waitlist") { model.submit(.joinWaitlist) }
+                    } else {
+                        closedNote
+                    }
                 }
             case .waiting:
                 secondary("Quitter la liste d’attente", id: "course-leave-waitlist") { release = .leaveWaitlist(rank: me.waitlistPosition) }
@@ -169,8 +177,12 @@ struct SchoolCourseLearnerView: View {
                     if !model.offerAvailable {
                         DrivyActionNote(text: "Le délai pour répondre est passé.")
                     } else {
-                        if model.cancellationClosed() { DrivyActionNote(text: "Le délai d’annulation est passé.") }
-                        primary("Accepter la place", id: "course-accept-offer") { review = SchoolCourseEnrollmentReview(action: .accept(offerID: offer.id)) }
+                        if !model.newUseAllowed {
+                            closedNote
+                        } else {
+                            if model.cancellationClosed() { DrivyActionNote(text: "Le délai d’annulation est passé.") }
+                            primary("Accepter la place", id: "course-accept-offer") { review = SchoolCourseEnrollmentReview(action: .accept(offerID: offer.id)) }
+                        }
                         secondary("Refuser la place", id: "course-decline-offer") { release = .decline(offerID: offer.id) }
                     }
                 }
@@ -228,6 +240,12 @@ struct SchoolCourseLearnerView: View {
         }
         .drivyFormRows()
     }
+
+    /// Offre de l’école sans cours collectifs (#455) : aucun engagement nouveau n’est proposé ; refuser, quitter ou annuler restent.
+    private var closedNote: some View {
+        DrivyActionNote(text: SchoolCourseLearnerView.closedText).accessibilityIdentifier("course-new-use-closed")
+    }
+    static let closedText = "Inscriptions fermées pour le moment."
 
     private func primary(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -451,9 +469,16 @@ struct SchoolCourseRosterSection: View {
                             .accessibilityLabel("Actions pour \(row.learnerDisplayName)")
                     }
                 }
-                Button { presented = .enroll } label: { Label("Inscrire un élève", systemImage: "person.badge.plus") }
-                    .disabled(model.isBusy)
-                    .accessibilityIdentifier("course-staff-enroll")
+                Group {
+                    // Offre de l’école sans cours collectifs (#455) : plus d’inscription nouvelle ; annuler reste possible.
+                    if model.newUseAllowed {
+                        Button { presented = .enroll } label: { Label("Inscrire un élève", systemImage: "person.badge.plus") }
+                            .disabled(model.isBusy)
+                            .accessibilityIdentifier("course-staff-enroll")
+                    } else {
+                        DrivyActionNote(text: SchoolCourseLearnerView.closedText).accessibilityIdentifier("course-new-use-closed")
+                    }
+                }
                     // Une Section est aplatie par Form : présenter depuis une ligne réellement rendue.
                     .sheet(item: $presented) { destination in
                         switch destination {
@@ -487,6 +512,8 @@ struct SchoolLearnerCourseEntry: ViewModifier {
     let timeZone: String
     /// Coffre des demandes de cet appareil (#126) ; absent tant que le compte n'est pas connu.
     var persistence: SchoolCourseIntentPersistence?
+    /// Droit de l’école aux cours collectifs, relu par l’espace école (#455).
+    var newUseAllowed = true
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SchoolLearnerCoursesWorkspace?
@@ -509,6 +536,7 @@ struct SchoolLearnerCourseEntry: ViewModifier {
             }
             .task(id: schoolID) { await prepare(); openPendingSeries() }
             .task(id: model?.offers.first?.expiry) { await model?.waitForNextOfferExpiry() }
+            .onChange(of: newUseAllowed) { _, allowed in model?.newUseAllowed = allowed }
             // Toucher une notification de cours : sa fiche s’ouvre, relue auprès de l’école (aucun droit déduit de la charge utile).
             .onChange(of: SchoolPushCenter.shared.pendingSeriesID) { _, _ in openPendingSeries() }
             .onChange(of: scenePhase) { _, phase in
@@ -572,12 +600,15 @@ struct SchoolLearnerCourseEntry: ViewModifier {
             presented = nil; offered = nil
             model = SchoolLearnerCoursesWorkspace(schoolID: schoolID, timeZone: timeZone, client: client, persistence: persistence)
         }
+        model?.newUseAllowed = newUseAllowed
         await model?.load()
     }
 }
 
 extension View {
-    func schoolLearnerCourses(client: SchoolCourseClient?, schoolID: UUID?, timeZone: String, persistence: SchoolCourseIntentPersistence? = nil) -> some View {
-        modifier(SchoolLearnerCourseEntry(client: client, schoolID: schoolID, timeZone: timeZone, persistence: persistence))
+    func schoolLearnerCourses(client: SchoolCourseClient?, schoolID: UUID?, timeZone: String, persistence: SchoolCourseIntentPersistence? = nil,
+                              newUseAllowed: Bool = true) -> some View {
+        modifier(SchoolLearnerCourseEntry(client: client, schoolID: schoolID, timeZone: timeZone, persistence: persistence,
+            newUseAllowed: newUseAllowed))
     }
 }

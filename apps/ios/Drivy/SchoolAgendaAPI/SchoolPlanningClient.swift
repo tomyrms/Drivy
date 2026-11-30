@@ -135,6 +135,9 @@ struct SchoolPlanningNextSlot: Decodable, Equatable {
 
 enum SchoolPlanningFailure: Error, LocalizedError, Equatable {
     case unauthorized, forbidden, unavailable, invalidResponse, notFound, conflict, rejected(String)
+    /// Refus commercial (`403 MODULE_NOT_ENTITLED`, #455) : un usage nouveau hors des droits de l’école. Ce n’est pas un accès
+    /// perdu : rien n’est retiré de l’écran, la demande s’arrête et les droits de l’école sont relus.
+    case notEntitled(String)
     var errorDescription: String? {
         switch self {
         case .unauthorized: "Reconnecte-toi pour retrouver ton planning."
@@ -143,11 +146,16 @@ enum SchoolPlanningFailure: Error, LocalizedError, Equatable {
         case .invalidResponse: "La réponse de l’école n’a pas pu être vérifiée."
         case .notFound: "Cette information n’est pas disponible avec tes accès actuels."
         case .conflict: "Ces informations ont changé. Recharge-les avant de confirmer."
-        case .rejected(let message): message
+        case .rejected(let message), .notEntitled(let message): message
         }
     }
     var definitiveRejection: Bool {
-        switch self { case .conflict, .rejected: true; default: false }
+        switch self { case .conflict, .rejected, .notEntitled: true; default: false }
+    }
+    /// Annonce un refus commercial avant de le lever, pour que les droits de l’école soient relus aussitôt (#455).
+    @MainActor func announced() -> SchoolPlanningFailure {
+        if case .notEntitled = self { SchoolEntitlementsSignal.moduleRefused() }
+        return self
     }
 }
 
@@ -374,7 +382,7 @@ enum SchoolPlanningFailure: Error, LocalizedError, Equatable {
         let expectedStatus = command.map { $0.resourceVersion == 0 ? 201 : 200 } ?? 200
         guard (statuses ?? [expectedStatus]).contains(response.status) else {
             let problem = contentType == "application/problem+json" ? (try? JSONDecoder().decode(Problem.self, from: response.data)) : nil
-            throw Self.failure(response.status, problem?.code, title: problem?.title)
+            throw Self.failure(response.status, problem?.code, title: problem?.title).announced()
         }
         guard contentType == "application/json" else { throw SchoolPlanningFailure.invalidResponse }
         do {
@@ -392,7 +400,7 @@ enum SchoolPlanningFailure: Error, LocalizedError, Equatable {
         // dit la marche à suivre ; le refus est définitif, la demande n’est pas renvoyée.
         if status == 403 && code == "MODULE_NOT_ENTITLED" {
             let text = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return .rejected(text.isEmpty || text.count > 300 ? commercialClosureMessage : text)
+            return .notEntitled(text.isEmpty || text.count > 300 ? commercialClosureMessage : text)
         }
         if status == 403 { return .forbidden }
         if status == 404 { return .notFound }; if status == 412 && code == "VERSION_CONFLICT" { return .conflict }

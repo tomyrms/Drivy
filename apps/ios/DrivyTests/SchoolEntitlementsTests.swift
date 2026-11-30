@@ -143,9 +143,11 @@ struct SchoolEntitlementsTests {
     @Test func aCommercialClosureIsShownAsTheSchoolWordsItAndNeverRetried() {
         let title = "L’abonnement de cette école est suspendu. L’historique reste consultable. Contactez Drivy pour le rétablir."
         let failure = SchoolPlanningClient.failure(403, "MODULE_NOT_ENTITLED", title: title)
-        #expect(failure == .rejected(title))
+        #expect(failure == .notEntitled(title) && failure.errorDescription == title)
         #expect(failure.definitiveRejection)
-        #expect(SchoolPlanningClient.failure(403, "MODULE_NOT_ENTITLED") == .rejected(SchoolPlanningClient.commercialClosureMessage))
+        #expect(SchoolPlanningClient.failure(403, "MODULE_NOT_ENTITLED") == .notEntitled(SchoolPlanningClient.commercialClosureMessage))
+        #expect(SchoolPlanningClient.failure(403, "MODULE_NOT_ENTITLED", title: String(repeating: "x", count: 301))
+            == .notEntitled(SchoolPlanningClient.commercialClosureMessage))
         #expect(SchoolPlanningClient.failure(403, "SETUP_ACCESS_REQUIRED") == .forbidden)
     }
 

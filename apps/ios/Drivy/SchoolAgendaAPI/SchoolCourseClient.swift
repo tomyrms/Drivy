@@ -205,6 +205,15 @@ enum SchoolCourseLearnerAction: Equatable, Sendable {
         case .cancel(let id, let version): "cancel|\(id)|\(version)"
         }
     }
+
+    /// Engagement nouveau, refusé sans le module Cours collectifs (`newUseCommands` de course-enrollments.ts, #455). Quitter la
+    /// liste, refuser une place ou annuler restent permis : ils terminent un engagement déjà pris.
+    var isNewUse: Bool {
+        switch self {
+        case .enroll, .joinWaitlist, .accept: true
+        case .leaveWaitlist, .decline, .cancel: false
+        }
+    }
 }
 
 /// Abonnements « prochaines sessions » (#40) : contrat de apps/api/src/notification-preferences.ts.
@@ -513,6 +522,8 @@ struct SchoolCourseValidateBody: Encodable, Sendable, Equatable {
         }
     }
 
+    static let notEntitledMessage = "Les cours collectifs ne sont pas inclus dans l’offre de cette école."
+
     /// Refus propres aux cours ; le reste suit la planification des leçons.
     static func failure(_ status: Int, _ code: String?, title: String? = nil) -> SchoolPlanningFailure {
         let messages = [
@@ -547,10 +558,14 @@ struct SchoolCourseValidateBody: Encodable, Sendable, Equatable {
             "COURSE_PAYMENT_VOIDED": "Ce règlement est déjà annulé.",
             "COURSE_NO_REQUIRED_OCCURRENCE": "Ce cours n’a aucune séance obligatoire.",
             "COURSE_REQUIREMENTS_MISSING": "Des séances obligatoires manquent.",
-            "COURSE_COMPLETION_REVOKED": "Cette validation est déjà retirée.",
-            // Offre de l’école sans cours collectifs (#455) : un usage nouveau est refusé ; les cours existants restent lisibles.
-            "MODULE_NOT_ENTITLED": "Les cours collectifs ne sont pas inclus dans l’offre de cette école."
+            "COURSE_COMPLETION_REVOKED": "Cette validation est déjà retirée."
         ]
+        // Offre de l’école sans cours collectifs (#455) : un usage nouveau est refusé ; les cours existants restent lisibles. Le titre
+        // de l’école dit la cause (essai terminé, contrat résilié, suspension) ; à défaut, l’offre sans ce module.
+        if status == 403 && code == "MODULE_NOT_ENTITLED" {
+            let text = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .notEntitled(text.isEmpty || text.count > 300 ? notEntitledMessage : text)
+        }
         if (400...499).contains(status), let code, let message = messages[code] { return .rejected(message) }
         return SchoolPlanningClient.failure(status, code, title: title)
     }
@@ -616,14 +631,18 @@ struct SchoolCourseValidateBody: Encodable, Sendable, Equatable {
         guard response.url == target, response.data.count <= SchoolURLSessionTransport.maximumResponseBytes else { throw SchoolPlanningFailure.invalidResponse }
         // Un refus reçu reste connu même si l'appelant a annulé sa lecture : il
         // doit pouvoir retirer les données dont l'accès vient d'être refusé.
+        let contentType = response.contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased()
+        let problem = contentType == "application/problem+json" ? (try? JSONDecoder().decode(Problem.self, from: response.data)) : nil
         if [401, 403, 404].contains(response.status) {
+            // Seul un refus commercial nommé garde l’écran (#455) : tout autre 401/403/404 reste un accès perdu.
+            if response.status == 403, problem?.code == "MODULE_NOT_ENTITLED" {
+                throw Self.failure(403, problem?.code, title: problem?.title).announced()
+            }
             throw SchoolPlanningClient.failure(response.status, nil)
         }
         try Task.checkCancellation()
-        let contentType = response.contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased()
         guard response.status == expected else {
-            let problem = contentType == "application/problem+json" ? (try? JSONDecoder().decode(Problem.self, from: response.data)) : nil
-            throw Self.failure(response.status, problem?.code, title: problem?.title)
+            throw Self.failure(response.status, problem?.code, title: problem?.title).announced()
         }
         guard contentType == "application/json" else { throw SchoolPlanningFailure.invalidResponse }
         do {

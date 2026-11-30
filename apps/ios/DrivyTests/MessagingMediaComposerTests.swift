@@ -4,6 +4,14 @@ import XCTest
 
 @MainActor
 final class MessagingMediaComposerTests: XCTestCase {
+    /// Offre de l'école sans messagerie (#455) : la cause commerciale est dite, jamais « accès changé ».
+    func testCommercialRefusalSaysItsCause() {
+        XCTAssertEqual(MessagingMediaComposerModel.label(MessagingMediaRuntimeFailure.moduleNotEntitled),
+                       "La messagerie n’est pas incluse dans l’offre de l’école.")
+        XCTAssertNotEqual(MessagingMediaComposerModel.label(MessagingMediaRuntimeFailure.moduleNotEntitled),
+                          MessagingMediaComposerModel.label(MessagingMediaRuntimeFailure.accessChanged))
+    }
+
     func testCancelledImportLeavesNoSelectionOrError() async {
         let model = MessagingMediaComposerModel(runtime: MediaRuntimeDouble(), conversationID: UUID())
         await model.select { throw CancellationError() }

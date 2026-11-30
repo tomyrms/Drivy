@@ -519,7 +519,15 @@ actor MessagingHTTPMediaTransport: MessagingMediaTransport {
         let code = (try? JSONDecoder().decode(Problem.self, from: response.body))?.code
         switch response.status {
         case 401: return .accessChanged
-        case 403: return code == "MESSAGING_DEVICE_REQUIRED" ? .deviceRequired : .accessChanged
+        case 403:
+            switch code {
+            case "MESSAGING_DEVICE_REQUIRED": return .deviceRequired
+            // Offre de l'école sans messagerie (#455) : un refus de l'usage nouveau, pas une perte d'accès.
+            case "MODULE_NOT_ENTITLED":
+                SchoolEntitlementsSignal.moduleRefused()
+                return .moduleNotEntitled
+            default: return .accessChanged
+            }
         case 404: return .notFound
         case 409:
             switch code {
@@ -560,7 +568,7 @@ actor MessagingHTTPMediaTransport: MessagingMediaTransport {
         case .integrityMismatch: return "M-INTEGRITY"
         case .tooLarge: return "M-SIZE"
         case .invalidResponse, .invalidIntent, .stateConflict, .alreadyAttached: return "M-STATE"
-        case .contextChanged, .accessChanged, .notFound, .intentConflict, .sizeConflict, .unavailable: return nil
+        case .contextChanged, .accessChanged, .notFound, .intentConflict, .sizeConflict, .unavailable, .moduleNotEntitled: return nil
         }
     }
 

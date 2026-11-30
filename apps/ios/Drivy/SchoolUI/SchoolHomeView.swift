@@ -92,6 +92,10 @@ struct SchoolHomeView: View {
                 .environment(captureController)
             }
         }
+        // Refus commercial reçu par un client de l’école (#455) : l’offre a changé, ses droits sont relus sans attendre.
+        .onReceive(NotificationCenter.default.publisher(for: .drivySchoolModuleRefused)) { _ in
+            Task { await workspace.refreshEntitlements(minimumInterval: 0) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .drivyLessonsDidChange)) { notification in
             SchoolTodayMemory.forget(); SchoolAgendaMemory.forget()
             // Leçon terminée (ou absence) confirmée par l’école, depuis n’importe quel écran : le point d’Aujourd’hui
@@ -482,7 +486,7 @@ struct SchoolHomeView: View {
             .schoolLearnerCourses(client: section == .lessons && workspace.school?.status == "ACTIVE" ? agendaClient?.courseClient : nil,
                 schoolID: section == .lessons ? workspace.membership?.schoolId : nil,
                 timeZone: workspace.school?.timeZone ?? "Europe/Zurich",
-                persistence: coursePersistence)
+                persistence: coursePersistence, newUseAllowed: workspace.isEntitled(.collectiveCourses))
             // Examens (#54) : le prochain examen prévu, dans Leçons seulement.
             .schoolLearnerExams(client: section == .lessons && workspace.school?.status == "ACTIVE" ? agendaClient?.examClient : nil,
                 schoolID: section == .lessons ? workspace.membership?.schoolId : nil)

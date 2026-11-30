@@ -175,6 +175,8 @@ struct SchoolAgendaView: View {
         .sheet(item: $courseEditor, onDismiss: { Task { await loadCourses() } }) { model in
             SchoolCourseEditorView(model: model)
         }
+        // Droits relus pendant que la feuille est ouverte (#455) : l’inscription nouvelle suit l’offre en vigueur.
+        .onChange(of: workspace.isEntitled(.collectiveCourses)) { _, allowed in courseDetail?.roster?.newUseAllowed = allowed }
         .sheet(item: $courseDetail, onDismiss: { Task { await loadCourses() } }) { model in
             SchoolCourseDetailView(model: model, timeZone: schoolTimeZone)
         }
@@ -576,6 +578,7 @@ struct SchoolAgendaView: View {
             courseDetail = SchoolCourseDetailWorkspace(schoolID: membership.schoolId, client: client.courseClient, series: series,
                 learners: workspace.learners, learnerPages: learnerPages(schoolID: membership.schoolId),
                 selectedOccurrenceID: occurrenceID, persistence: coursePersistence)
+            courseDetail?.roster?.newUseAllowed = workspace.isEntitled(.collectiveCourses)
         }
     }
     /// L’annuaire entier se lit à l’ouverture du sélecteur d’élèves : la liste de l’onglet Élèves n’en est qu’une page.

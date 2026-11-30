@@ -45,6 +45,9 @@ enum MessagingMediaTransportFailure: Error, Equatable, Sendable {
     case accessChanged
     /// 403 `MESSAGING_DEVICE_REQUIRED` : appareil absent ou révoqué.
     case deviceRequired
+    /// 403 `MODULE_NOT_ENTITLED` (#455) : l'offre de l'école n'inclut pas la messagerie. Un nouveau dépôt est refusé, l'accès
+    /// à la conversation n'est pas perdu.
+    case moduleNotEntitled
     /// 404 uniforme : inconnu, autre école/conversation, hors plage, masqué, supprimé ou purgé.
     case notFound
     /// 409 `MEDIA_PURGED` : identifiant déjà purgé, jamais ressuscité.

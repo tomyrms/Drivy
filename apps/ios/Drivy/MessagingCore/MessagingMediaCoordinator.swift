@@ -980,6 +980,7 @@ actor MessagingMediaCoordinator: MessagingMediaRuntime, MessagingMediaRevocation
         case .accessChanged: return .accessChanged
         case .protectionUnavailable: return .protectionUnavailable
         case .conversationUnavailable: return .removed
+        case .moduleNotEntitled: return .moduleNotEntitled
         case .unavailable, .invalidResponse, .stateConflict: return .resultUnknown
         default: return .unavailable
         }
@@ -996,6 +997,7 @@ actor MessagingMediaCoordinator: MessagingMediaRuntime, MessagingMediaRevocation
         case .unavailable: return .unavailable
         case .conversationUnavailable: return .removed
         case .deviceLimitReached: return .protectionUnavailable
+        case .moduleNotEntitled: return .moduleNotEntitled
         default: return .unavailable
         }
     }
@@ -1007,6 +1009,7 @@ actor MessagingMediaCoordinator: MessagingMediaRuntime, MessagingMediaRevocation
         case .tooLarge, .sizeConflict: return .invalidSize
         case .contextChanged: return .contextChanged
         case .accessChanged, .deviceRequired: return .accessChanged
+        case .moduleNotEntitled: return .moduleNotEntitled
         case .notFound, .purged: return .removed
         case .intentConflict, .integrityMismatch: return .integrity
         case .alreadyAttached: return .resultUnknown
