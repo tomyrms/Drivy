@@ -55,14 +55,18 @@ import UIKit
         XCTAssertEqual(smart(app).value as? String, "1")
         XCTAssertTrue(app.switches.matching(identifier: themeID("vehicle")).allElementsBoundByIndex.isEmpty)
         assertOrder(["observation", "vehicle", "right-priority"], in: app)
+        let managedVehicle = element(themeID("vehicle"), in: app)
+        XCTAssertEqual(managedVehicle.label, "Maîtrise du véhicule")
+        XCTAssertEqual(managedVehicle.value as? String, "Position 2 sur 18")
         assertPreview(["Signalisation", "Priorité à droite", "Maîtrise du véhicule"], in: app)
-        XCTAssertFalse(scrollTo(app.buttons["observation-themes-reset-all"], in: preferences(app)))
         let learning = app.buttons["observation-learning-reset"]
-        XCTAssertTrue(learning.isHittable && learning.isEnabled)
+        XCTAssertTrue(scrollTo(learning, in: preferences(app)))
+        XCTAssertTrue(learning.isEnabled)
+        XCTAssertFalse(app.buttons["observation-themes-reset-all"].exists)
         learning.tap()
         let confirmation = app.alerts["Recommencer l’apprentissage ?"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
-        confirmation.buttons["observation-learning-confirm-reset"].tap()
+        confirmation.buttons.matching(identifier: "observation-learning-confirm-reset").firstMatch.tap()
         assertPreview(["Maîtrise du véhicule", "Priorité à droite", "Signalisation"], in: app)
         capture(app, "r08-ecole-imposee")
 
@@ -150,7 +154,7 @@ import UIKit
         let confirmation = reconnected.alerts["Rétablir l’ordre et la visibilité ?"]
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         XCTAssertTrue(confirmation.staticTexts["Ton ordre et ton affichage reviennent à ceux de l’école. Cela ne change que ton compte."].exists)
-        confirmation.buttons["observation-themes-confirm-reset"].tap()
+        confirmation.buttons.matching(identifier: "observation-themes-confirm-reset").firstMatch.tap()
         assertPreview(["Maîtrise du véhicule", "Observation et contrôles", "Priorité à droite", "Signalisation"], in: reconnected)
     }
 
@@ -241,7 +245,7 @@ import UIKit
             XCTAssertTrue(alert.waitForExistence(timeout: 5))
             capture(app, "r08-confirmation-\(size)")
             XCTAssertTrue(alert.buttons["Annuler"].isHittable)
-            let confirm = alert.buttons["observation-learning-confirm-reset"]
+            let confirm = alert.buttons.matching(identifier: "observation-learning-confirm-reset").firstMatch
             XCTAssertTrue(confirm.isHittable, alert.debugDescription)
             XCTAssertEqual(confirm.label, "Recommencer")
             alert.buttons["Annuler"].tap()
