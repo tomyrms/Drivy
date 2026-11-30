@@ -11,7 +11,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def validate_vitest(report):
+def validate_vitest(report, expected_files=None):
     total = report.get('numTotalTests', 0)
     require(isinstance(total, int) and total > 0, 'Aucun test Vitest exécuté')
     require(report.get('success') is True and report.get('numPassedTests') == total,
@@ -27,6 +27,13 @@ def validate_vitest(report):
         require(all(item.get('status') == 'passed' for item in assertions), 'Assertion Vitest ignorée ou en échec')
         count += len(assertions)
     require(count == total, 'Nombre de tests Vitest incohérent')
+    if expected_files is not None:
+        # Rapport fusionné de morceaux : chaque fichier de test trouvé par Vitest doit y figurer une fois, aucun en plus.
+        expected = [item.get('file') for item in expected_files]
+        names = [suite.get('name') for suite in suites]
+        require(bool(expected) and len(set(expected)) == len(expected), 'Liste des fichiers de test Vitest vide ou ambiguë')
+        require(len(set(names)) == len(names), 'Fichier de test Vitest présent dans plusieurs morceaux')
+        require(set(names) == set(expected), 'Fichiers de test Vitest absents du rapport fusionné')
 
 
 def validate_native(summary, tree, family=None):
@@ -91,6 +98,7 @@ def main():
     parser.add_argument('paths', nargs='*')
     parser.add_argument('--output', help='Résumé Vitest sans messages, valeurs attendues ni journaux')
     parser.add_argument('--device-family', choices=['iPhone', 'iPad'])
+    parser.add_argument('--expected-files', help='Sortie de « vitest list --filesOnly --json » : tous les fichiers doivent avoir tourné')
     args = parser.parse_args()
     if args.kind == 'jobs':
         validate_jobs(json.loads(os.environ['QUALIFICATION_NEEDS']))
@@ -109,10 +117,15 @@ def main():
                 dict(status=item.get('status')) for item in suite.get('assertionResults', [])])
                 for suite in report.get('testResults', [])]
             Path(args.output).write_text(json.dumps(safe, indent=2) + '\n', encoding='utf-8')
+        if args.expected_files:
+            require(args.kind == 'vitest', 'Liste de fichiers réservée à Vitest')
         if args.kind == 'native':
             validate_native(*reports, family=args.device_family)
+        elif args.kind == 'vitest':
+            expected = json.loads(Path(args.expected_files).read_text(encoding='utf-8')) if args.expected_files else None
+            validate_vitest(*reports, expected_files=expected)
         else:
-            {'vitest': validate_vitest, 'browser': validate_browser}[args.kind](*reports)
+            validate_browser(*reports)
     print('Preuves automatisées présentes et réussies. Qualification physique distincte.')
 
 

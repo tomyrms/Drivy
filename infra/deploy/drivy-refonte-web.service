@@ -1,10 +1,12 @@
 [Unit]
 Description=Drivy refonte - web et session BFF
-After=network-online.target drivy-refonte-ingress.service
+# Keycloak tourne sur le même CT : le web démarre après lui. Type=simple ne garantit pas qu'il réponde déjà ;
+# main.ts attend donc la découverte OIDC en boucle. Wants (pas Requires) : un arrêt de l'identité n'arrête pas le web.
+After=network-online.target drivy-refonte-ingress.service drivy-refonte-identity.service
 Requires=drivy-refonte-ingress.service
-Wants=network-online.target
-StartLimitIntervalSec=120
-StartLimitBurst=3
+Wants=network-online.target drivy-refonte-identity.service
+# Jamais abandonné : le 26/11/2026, trois échecs en 48 s après une coupure ont laissé /app en 502 quatre jours.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -15,7 +17,7 @@ EnvironmentFile=/etc/drivy-refonte/web.env
 Environment=NODE_OPTIONS=--max-old-space-size=128
 ExecStart=/opt/drivy-refonte/runtime/node/bin/node dist/server/main.js
 Restart=on-failure
-RestartSec=5
+RestartSec=15
 TimeoutStopSec=30
 MemoryHigh=192M
 MemoryMax=256M
