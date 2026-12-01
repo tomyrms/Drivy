@@ -231,6 +231,9 @@ actor SchoolURLSessionTransport: SchoolHTTPTransport {
 
     func send(_ request: URLRequest) async throws -> SchoolHTTPResponse {
         #if DEBUG && targetEnvironment(simulator)
+        if let fixture = await SchoolObservationRootFixture.current {
+            return try await fixture.send(request)
+        }
         if let fixture = await SchoolRootEntryFixture.current {
             return try await fixture.send(request)
         }

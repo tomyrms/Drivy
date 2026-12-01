@@ -189,6 +189,8 @@ class TestSelection(unittest.TestCase):
             {'DRIVY_IOS_UI_TEST_SUITE': ' '.join(['VisualOrientationTests'] * 9)},
             {'DRIVY_IOS_UI_IPHONE_ONLY': '1'},
             {'DRIVY_IOS_UI_IPHONE_ONLY': 'yes', 'DRIVY_IOS_UI_TEST_SUITE': 'VisualOrientationTests'},
+            {'DRIVY_IOS_UI_COMPACT_IPHONE': '1', 'DRIVY_IOS_UNIT_ONLY': '1'},
+            {'DRIVY_IOS_UI_COMPACT_IPHONE': 'yes', 'DRIVY_IOS_UI_TEST_SUITE': 'VisualOrientationTests'},
             {},
             {'DRIVY_IOS_FULL_CAMPAIGN': '2'},
             {'DRIVY_IOS_FULL_CAMPAIGN': '1', 'DRIVY_IOS_UNIT_ONLY': '1'},
@@ -219,11 +221,31 @@ class SimulatorArguments(unittest.TestCase):
         harness = r'''
 set -euo pipefail
 xcodebuild() { printf 'xcodebuild'; printf ' <%s>' "$@"; printf '\n'; return "${MOCK_TEST_STATUS:-0}"; }
-xcrun() { printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'; }
-python3() { if [[ "$*" == *'startswith("iPhone")'* ]]; then echo PHONE; else echo IPAD; fi; }
+xcrun() {
+    if [[ "$*" == 'simctl create '* ]]; then
+        { printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'; } >&2
+        echo COMPACT
+    elif [[ "$*" == 'simctl get_app_container '* ]]; then
+        if [[ "${MOCK_MISSING_PHONE_CONTAINER:-0}" == 1 && "$3" == COMPACT ]]; then return 1; fi
+        printf '%s\n' "$PWD/container-$3"
+    else
+        printf 'xcrun'; printf ' <%s>' "$@"; printf '\n'
+    fi
+}
+python3() {
+    if [[ "$*" == *'startswith("iPhone")'* ]]; then echo PHONE
+    elif [[ "$*" == *'["runtimes"]'* ]]; then echo iOS-RUNTIME
+    else echo IPAD
+    fi
+}
 sleep() { :; }
 export -f xcodebuild xcrun python3 sleep
 '''
+        handoff = overrides.pop('MOCK_OBSERVATION_HANDOFF', False)
+        if handoff:
+            (root / 'container-COMPACT/Library/Application Support').mkdir(parents=True)
+            (root / 'container-COMPACT/Library/Application Support/r08-server-preferences.json').write_text(
+                '{"version":4}', encoding='utf-8')
         if build:
             workflow = (ROOT / '.github/workflows/refonte-ios.yml').read_text(encoding='utf-8')
             block = workflow.split('- name: Compiler l\'application et les cibles nécessaires', 1)[1]
@@ -231,6 +253,8 @@ export -f xcodebuild xcrun python3 sleep
             harness += '\n'.join(line[10:] for line in block.splitlines())
         else:
             harness += 'bash scripts/ios/test-simulator.sh\n'
+            if handoff:
+                harness += '''test "$(cat "container-IPAD/Library/Application Support/r08-server-preferences.json")" = '{"version":4}'\n'''
         env = environment(VISUAL_ONLY='false', VISUAL_ORIENTATIONS='', VISUAL_SCREENS='home-tabs')
         env.update(overrides)
         return subprocess.run([BASH, '-c', harness], cwd=root, env=env, text=True, capture_output=True, timeout=15)
@@ -310,6 +334,24 @@ export -f xcodebuild xcrun python3 sleep
                 self.assertEqual(re.findall(r'<(-only-testing:[^>]+)>', calls[0]), expected)
                 self.assertNotIn('<IPAD>', result.stdout)
                 self.assertNotIn('<screenshot>', result.stdout)
+
+    def test_targeted_ui_can_run_on_a_real_compact_simulator_and_iPad(self):
+        result = self.run_script(DRIVY_IOS_UI_TEST_SUITE='SchoolObservationPreferencesUITests',
+                                 DRIVY_IOS_UI_COMPACT_IPHONE='1', DRIVY_IOS_UI_IPAD='1', MOCK_OBSERVATION_HANDOFF=True)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn('<com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation> <iOS-RUNTIME>', result.stderr)
+        self.assertIn('<platform=iOS Simulator,id=COMPACT>', result.stdout)
+        self.assertIn('<platform=iOS Simulator,id=IPAD>', result.stdout)
+        self.assertIn('<install> <IPAD>', result.stdout)
+        self.assertIn('<delete> <COMPACT>', result.stdout)
+
+    def test_iPad_tests_still_run_when_the_iPhone_could_not_install_the_app(self):
+        result = self.run_script(DRIVY_IOS_UI_TEST_SUITE='SchoolObservationPreferencesUITests',
+                                 DRIVY_IOS_UI_COMPACT_IPHONE='1', DRIVY_IOS_UI_IPAD='1',
+                                 MOCK_MISSING_PHONE_CONTAINER='1', MOCK_TEST_STATUS='65')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('<platform=iOS Simulator,id=IPAD>', result.stdout)
+        self.assertNotIn('<install> <IPAD>', result.stdout)
 
     def test_visual_build_action_is_unchanged(self):
         for orientations, action in [('', 'build'), ('portrait', 'build-for-testing')]:

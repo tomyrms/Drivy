@@ -14,13 +14,30 @@ if [[ "$relay_required" == 1 ]]; then
   relay_plan=$(python3 scripts/ios/configure-relay-tests.py artifacts/ios/DerivedData/Build/Products "$relay_url")
   test_plan_options=(-xctestrun "$relay_plan")
 fi
-device_id=$(xcrun simctl list devices available -j | python3 -c '
+if [[ "$ui_compact_iphone" == 1 ]]; then
+  runtime=$(xcrun simctl list runtimes -j | python3 -c '
 import json,sys
+runtimes=[r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and ".iOS-" in r["identifier"]]
+if not runtimes: raise SystemExit("Aucun runtime iOS disponible pour l’iPhone SE")
+print(max(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))))["identifier"])
+')
+  device_type=com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+  device_id=$(xcrun simctl create 'iPhone SE (3rd generation)' "$device_type" "$runtime")
+  trap 'xcrun simctl delete "$device_id"' EXIT
+else
+  device_id=$(xcrun simctl list devices available -j | python3 -c '
+import json,pathlib,sys
 devices=json.load(sys.stdin)["devices"]
 candidates=[d for runtime,items in devices.items() if "iOS" in runtime for d in items if d.get("isAvailable") and d["name"].startswith("iPhone")]
 if not candidates: raise SystemExit("Aucun simulateur iPhone disponible")
-print(candidates[0]["udid"])
+selected=candidates[0]
+pathlib.Path("artifacts/ios/test-device-iPhone.json").write_text(json.dumps(dict(deviceFamily="iPhone", simulatorName=selected["name"])) + "\n", encoding="utf-8")
+print(selected["udid"])
 ')
+fi
+if [[ "$ui_compact_iphone" == 1 ]]; then
+  printf '%s\n' '{"deviceFamily":"iPhone","simulatorName":"iPhone SE (3rd generation)"}' > artifacts/ios/test-device-iPhone.json
+fi
 boot_started=$SECONDS
 xcrun simctl boot "$device_id" || true
 xcrun simctl bootstatus "$device_id" -b
@@ -46,6 +63,19 @@ if [[ "$relay_required" == 1 ]]; then
 fi
 # Métier seul, ou suite UI ciblée sans demande d'iPad : l'iPhone suffit, sans captures de contrôle ni second simulateur.
 if [[ "$run_ipad" != 1 ]]; then exit "$phone_status"; fi
+observation_server_state=
+case " $ui_test_suite " in
+  *' SchoolObservationPreferencesUITests '*|*' SchoolObservationPreferencesUITests/testAccountPreferencesReadOnAnotherDevice '*) observation_handoff=1 ;;
+  *) observation_handoff=$full_campaign ;;
+esac
+if [[ "$observation_handoff" == 1 ]]; then
+  if phone_container=$(xcrun simctl get_app_container "$device_id" ch.drivy.qualification data); then
+    observation_server_state="$phone_container/Library/Application Support/r08-server-preferences.json"
+  else
+    echo 'Conteneur iPhone introuvable pour le transfert du serveur synthétique.' >&2
+    if (( phone_status == 0 )); then phone_status=1; fi
+  fi
+fi
 xcrun simctl launch "$device_id" ch.drivy.qualification || true
 sleep 2
 xcrun simctl io "$device_id" screenshot artifacts/ios/iphone-light.png || true
@@ -68,6 +98,14 @@ xcrun simctl shutdown "$device_id"
 boot_started=$SECONDS
 xcrun simctl boot "$ipad_id" || true
 xcrun simctl bootstatus "$ipad_id" -b
+if [[ -f "$observation_server_state" ]]; then
+  # Une seule pièce du serveur synthétique passe d’un simulateur à l’autre. Aucun cache ni état d’identité.
+  xcrun simctl install "$ipad_id" artifacts/ios/DerivedData/Build/Products/Debug-iphonesimulator/Drivy.app
+  ipad_container=$(xcrun simctl get_app_container "$ipad_id" ch.drivy.qualification data)
+  fixture_directory="$ipad_container/Library/Application Support"
+  mkdir -p "$fixture_directory"
+  cp "$observation_server_state" "$fixture_directory/"
+fi
 if [[ "$relay_required" == 1 ]]; then
   relay_mark ipad_boot_seconds "$((SECONDS - boot_started))"
   relay_reset_fixture
