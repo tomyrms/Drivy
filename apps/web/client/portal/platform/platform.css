@@ -37,6 +37,8 @@
 .platform-search > input { min-width: 0; flex: 1; }
 .platform-search > button { flex-shrink: 0; }
 .platform-filter { flex-wrap: wrap; }
+.platform-invoice-range { align-items: flex-end; gap: 8px 12px; }
+.platform-invoice-range > * { width: auto; min-width: 10rem; }
 .platform-count { color: var(--muted-foreground); font-size: .875rem; }
 .platform-list > li:has(> .platform-client) { padding-block: 0; }
 .platform-client { display: flex; align-items: center; gap: 12px; width: 100%; padding-block: 16px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
@@ -77,6 +79,7 @@
   .platform-list > li > button:not(.platform-client) { margin-left: -10px; }
   .platform-toolbar, .platform-search { max-width: none; width: 100%; }
   .platform-search { flex-wrap: nowrap; }
+  .platform-invoice-range > * { flex: 1 1 100%; }
   .platform-fiche-head > .platform-actions { width: 100%; }
   .platform-section > .platform-form > button { width: 100%; }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 import {
   chf, deliveryStatusLabel, documentStateLabel, ibanLabel, ibanValid, invoiceKindLabel, invoiceStatusLabel, paymentMethodLabel, rateOf, sendStatusLabel, settlementLabel, settlementStates, taxRateLabel,
@@ -141,9 +141,20 @@ const kindOptions = [{ value: 'ALL', label: 'Toutes les natures' }, { value: 'IN
 const sendOptions = [{ value: 'ALL', label: 'Tous les envois' }, { value: 'NOT_SENT', label: 'Non envoyées' }, { value: 'SENT', label: 'Envoyées' }];
 const settlementOptions = [{ value: 'ALL', label: 'Tous les règlements' }, ...settlementStates.map(value => ({ value, label: settlementLabel(value) }))];
 
+/** Un jour de filtre : la liste n'est relue qu'une fois la date complète, ou effacée. */
+function DayFilter({ id, label, value, disabled, onDay }: { id: string; label: string; value: string; disabled: boolean; onDay: (day: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return <TextField id={id} label={label} type="date" value={draft} disabled={disabled} onChange={next => {
+    setDraft(next);
+    if (next !== value && (next === '' || dayPattern.test(next))) onDay(next);
+  }} />;
+}
+
 export function InvoicesSection({ state }: { state: PlatformConsoleState }) {
-  const { billing } = state, { filter, invoices, issuer } = billing;
+  const { billing } = state, { filter, invoices, issuer, schools } = billing;
   const choose = (next: Partial<InvoiceFilter>) => void billing.chooseFilter({ ...filter, ...next });
+  const schoolOptions = [{ value: 'ALL', label: 'Toutes les écoles' }, ...schools.map(school => ({ value: school.id, label: school.name }))];
   const current = issuer?.current ?? null;
   return <section className="platform-section" aria-labelledby="platform-invoices-title">
     <h2 id="platform-invoices-title">Factures</h2>
@@ -170,6 +181,14 @@ export function InvoicesSection({ state }: { state: PlatformConsoleState }) {
           onValueChange={value => choose({ settlement: (value ?? 'ALL') as InvoiceFilter['settlement'] })} />
       </div>
       <Button variant={filter.overdue ? 'secondary' : 'ghost'} aria-pressed={filter.overdue} disabled={state.busy} onClick={() => choose({ overdue: !filter.overdue })}>En retard</Button>
+    </div>
+    <div className="platform-filter platform-invoice-range" role="group" aria-label="École, période et échéance">
+      <PortalSelect id="invoice-client" label="École" searchable options={schoolOptions} value={filter.clientId} disabled={state.busy}
+        onValueChange={value => choose({ clientId: value ?? 'ALL' })} />
+      <DayFilter id="invoice-period-from" label="Période dès le" value={filter.periodFrom} disabled={state.busy} onDay={periodFrom => choose({ periodFrom })} />
+      <DayFilter id="invoice-period-to" label="Période jusqu’au" value={filter.periodTo} disabled={state.busy} onDay={periodTo => choose({ periodTo })} />
+      <DayFilter id="invoice-due-from" label="Échéance dès le" value={filter.dueFrom} disabled={state.busy} onDay={dueFrom => choose({ dueFrom })} />
+      <DayFilter id="invoice-due-to" label="Échéance jusqu’au" value={filter.dueTo} disabled={state.busy} onDay={dueTo => choose({ dueTo })} />
     </div>
     <p className="platform-count" role="status">{invoices.total === 1 ? '1 document' : `${invoices.total} documents`}</p>
     {invoices.items.length === 0

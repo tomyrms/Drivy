@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { request, RequestFailure, type Session } from '../../protocol';
 import {
-  platformBillingResult, platformBillingRunResult, platformDeliveryPreviewResult, platformInvoicePageResult, platformIssuerResult,
+  platformBillingResult, platformBillingRunResult, platformClientsResult, platformDeliveryPreviewResult, platformInvoicePageResult, platformIssuerResult,
   type PlatformBilling, type PlatformBillingRun, type PlatformDeliveryPreview, type PlatformInvoice, type PlatformInvoiceKind, type PlatformInvoiceStatus, type PlatformIssuerSettings,
   type PlatformPaymentMethod, type PlatformRegularizationKind, type PlatformSendStatus, type PlatformSettlementState,
 } from '../../platform-model';
 import type { ClientBilling } from './use-platform-clients';
 import { useOperationIds } from './use-platform-offers';
+import { invoicesPath, type InvoiceQuery } from './invoice-query';
 
 type Kernel = {
   session: Session | null; perform: (action: () => Promise<void>) => Promise<void>; reload: () => Promise<void>; clearError: () => void;
@@ -45,24 +46,33 @@ export type IssuerInput = {
   legalName: string; street: string; buildingNumber: string | null; postalCode: string; city: string; country: string; email: string | null; iban: string | null; accountHolder: string | null;
   taxMode: 'NONE' | 'VAT'; vatNumber: string | null; taxRateBp: number | null; pricesIncludeTax: boolean | null; taxNote: string | null;
 };
-export type InvoiceFilter = {
+/** Filtres de l'onglet Factures : les états restent typés ; école, période et échéance suivent `InvoiceQuery`. */
+export type InvoiceFilter = InvoiceQuery & {
   status: PlatformInvoiceStatus | 'ALL'; kind: PlatformInvoiceKind | 'ALL'; sendStatus: PlatformSendStatus | 'ALL'; settlement: PlatformSettlementState | 'ALL'; overdue: boolean;
 };
 export type InvoiceList = { items: PlatformInvoice[]; total: number; today: string | null };
-export type BillingSnapshot = { invoices: InvoiceList; issuer: PlatformIssuerSettings | null };
+/** Une école de l'annuaire, pour le filtre « École » de l'onglet Factures. */
+export type SchoolChoice = { id: string; name: string };
+export type BillingSnapshot = { invoices: InvoiceList; issuer: PlatformIssuerSettings | null; schools: SchoolChoice[] };
 
-const PAGE_SIZE = 25;
-const allInvoices: InvoiceFilter = { status: 'ALL', kind: 'ALL', sendStatus: 'ALL', settlement: 'ALL', overdue: false };
+/** L'annuaire est lu par pages de 100 ; dix pages couvrent mille écoles sans boucle sans fin. */
+const SCHOOL_PAGES = 10;
+const allInvoices: InvoiceFilter = { status: 'ALL', kind: 'ALL', sendStatus: 'ALL', settlement: 'ALL', overdue: false,
+  clientId: 'ALL', periodFrom: '', periodTo: '', dueFrom: '', dueTo: '' };
 const emptyList: InvoiceList = { items: [], total: 0, today: null };
-export function invoicesPath(filter: InvoiceFilter, offset = 0) {
-  const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
-  if (offset > 0) query.set('offset', String(offset));
-  if (filter.status !== 'ALL') query.set('status', filter.status);
-  if (filter.kind !== 'ALL') query.set('kind', filter.kind);
-  if (filter.sendStatus !== 'ALL') query.set('sendStatus', filter.sendStatus);
-  if (filter.settlement !== 'ALL') query.set('settlement', filter.settlement);
-  if (filter.overdue) query.set('overdue', 'true');
-  return `platform/invoices?${query}`;
+/** Les écoles de l'annuaire, triées par nom, pour choisir celle dont on lit les factures. */
+export async function schoolChoices(): Promise<SchoolChoice[]> {
+  const choices: SchoolChoice[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < SCHOOL_PAGES; page += 1) {
+    const query = new URLSearchParams({ limit: '100' });
+    if (cursor) query.set('cursor', cursor);
+    const result = await request(`platform/clients?${query}`, platformClientsResult);
+    choices.push(...result.data.items.map(item => ({ id: item.id, name: item.displayName ?? item.school?.name ?? 'École sans nom' })));
+    cursor = result.data.nextCursor;
+    if (!cursor) break;
+  }
+  return choices.sort((left, right) => left.name.localeCompare(right.name, 'fr'));
 }
 
 /**
@@ -74,6 +84,7 @@ export function usePlatformBilling({ session, perform, reload, clearError, clien
   const [dialog, setDialog] = useState<BillingDialog | null>(null);
   const [invoices, setInvoices] = useState<InvoiceList>(emptyList), [filter, setFilter] = useState<InvoiceFilter>(allInvoices);
   const [issuer, setIssuer] = useState<PlatformIssuerSettings | null>(null), [run, setRun] = useState<PlatformBillingRun | null>(null);
+  const [schools, setSchools] = useState<SchoolChoice[]>([]);
   // Doublon probable signalé par la base : rien n'est écrit tant que l'opérateur ne l'a pas confirmé.
   const [duplicate, setDuplicate] = useState(false);
   const [preview, setPreview] = useState<PlatformDeliveryPreview | null>(null);
@@ -85,14 +96,15 @@ export function usePlatformBilling({ session, perform, reload, clearError, clien
   // Ouvrir une boîte efface le refus de la précédente ; `stop` le garde, car un conflit le dit après avoir fermé.
   const start = (next: BillingDialog) => { clearError(); setRun(null); setDuplicate(false); setPreview(null); setDialog(next); };
   function reset() {
-    stop(); operations.clear(); setInvoices(emptyList); setFilter(allInvoices); setIssuer(null); filterRef.current = allInvoices;
+    stop(); operations.clear(); setInvoices(emptyList); setFilter(allInvoices); setIssuer(null); setSchools([]); filterRef.current = allInvoices;
   }
 
   async function snapshot(): Promise<BillingSnapshot> {
-    const [list, settings] = await Promise.all([request(invoicesPath(filterRef.current), platformInvoicePageResult), request('platform/billing/issuer', platformIssuerResult)]);
-    return { invoices: { items: list.data.items, total: list.data.total, today: list.data.today }, issuer: settings.data };
+    const [list, settings, directory] = await Promise.all([request(invoicesPath(filterRef.current), platformInvoicePageResult),
+      request('platform/billing/issuer', platformIssuerResult), schoolChoices()]);
+    return { invoices: { items: list.data.items, total: list.data.total, today: list.data.today }, issuer: settings.data, schools: directory };
   }
-  function apply(next: BillingSnapshot) { setInvoices(next.invoices); setIssuer(next.issuer); }
+  function apply(next: BillingSnapshot) { setInvoices(next.invoices); setIssuer(next.issuer); setSchools(next.schools); }
 
   async function write(action: string, path: string, body: object, next: BillingDialog | null = null) {
     if (!session || !clientId || !current) return;
@@ -211,7 +223,7 @@ export function usePlatformBilling({ session, perform, reload, clearError, clien
     setRun(result);
   });
 
-  return { billing: current, dialog, start, stop, reset, snapshot, apply, invoices, filter, issuer, run,
+  return { billing: current, dialog, start, stop, reset, snapshot, apply, invoices, filter, schools, issuer, run,
     activate, stopBilling, prepare, issue, cancel, credit, markSent, chooseFilter, moreInvoices, saveIssuer, runBilling,
     preview, generateDocument, downloadDocument, openDelivery, sendInvoice,
     duplicate, clearDuplicate, recordPayment, allocatePayment, releaseAllocation, voidPayment, correctPayment, regularizePayment, cancelRegularization };

@@ -8,6 +8,7 @@ import { deliverOneInvoice, type BillingMailConfig, type BillingTransport } from
 import { ApiError } from '../src/errors.js';
 import { addDays, periodIndexOf, periodStart, zurichDay } from '../src/platform-commercial-model.js';
 import { billingEnvelope, billingRunEnvelope, invoiceEnvelope, invoicePageEnvelope, issuerSettingsEnvelope } from '../src/platform-billing-contract.js';
+import { invoiceTax } from '../src/platform-billing-model.js';
 import { billingCountry, qrText } from '../src/platform-invoice-qr.js';
 import { fixtureIds as id, seedFixtures } from '../scripts/fixtures.js';
 import { freshDatabase, issuer, prepareSchool, seedPlatformOperator } from './support/harness.js';
@@ -529,6 +530,190 @@ describe('concurrence', () => {
     expect(replay.json().data.invoices.map((item: { id: string }) => item.id)).toEqual(first.json().data.invoices.map((item: { id: string }) => item.id));
     expectProblem(await call(A, 'POST', `/v1/platform/clients/${clientId}/invoices`, { body: { ...body, kind: 'PERIOD', periodStart: today() }, version }), 409, 'IDEMPOTENCY_MISMATCH');
     expect(await count('platform_invoice')).toBe(1);
+  });
+});
+
+// --- Qualification #457 : preuves dédiées de chaque critère d'acceptation, exécutées sur PostgreSQL réelle. -------------------------
+const counterOf = async (series: string) =>
+  (await pool.query<{ last: number }>('SELECT last FROM drivy.platform_invoice_counter WHERE series=$1', [series])).rows[0]?.last ?? 0;
+const living = (clientId: string, kind: string, start: string | null = null) =>
+  count('platform_invoice', `client_id='${clientId}' AND kind='${kind}' AND status<>'CANCELLED'${start ? ` AND period_start='${start}'` : ''}`);
+/** Offre en vigueur et conditions complètes, sans début payant : ce qu'une école à l'essai peut avoir. */
+async function trialClient(schoolId: string = id.schoolA) {
+  const clientId = await schoolClient(true, schoolId);
+  const offer = await call(A, 'POST', '/v1/platform/offers', { body: { operationId: randomUUID(), name: `Essai ${randomUUID().slice(0, 8)}`, modules: ['MESSAGING'] } });
+  expect(offer.statusCode, offer.body).toBe(201);
+  const rights = (await call(A, 'GET', `/v1/platform/clients/${clientId}/entitlements`)).json().data;
+  const assigned = await call(A, 'POST', `/v1/platform/clients/${clientId}/assignments`, { body: { operationId: randomUUID(), offerId: offer.json().data.id }, version: rights.version });
+  expect(assigned.statusCode, assigned.body).toBe(201);
+  await commercial(clientId, '/terms', complete);
+  await commercial(clientId, '/trial/start', { startsAt: new Date().toISOString(), endsAt: new Date(Date.now() + 14 * 86_400_000).toISOString() });
+  return clientId;
+}
+const invoiceIds = async (query: string) => {
+  const response = await call(A, 'GET', `/v1/platform/invoices?${query}`);
+  expect(response.statusCode, response.body).toBe(200);
+  expect(invoicePageEnvelope.safeParse(response.json()).success, response.body).toBe(true);
+  return (response.json().data.items as { id: string }[]).map(item => item.id).sort();
+};
+
+describe('qualification #457', () => {
+  it('tarif modifié pendant l’émission : la facture porte une seule version des conditions, et le refus est tracé', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    const draft = await prepared(clientId, { kind: 'PERIOD', periodStart: periodStart(today(), 1) });
+    const version = (await billing(clientId)).version;
+    const commercialVersion = (await call(B, 'GET', `/v1/platform/clients/${clientId}/commercial`)).json().data.version as number;
+    const issueId = randomUUID();
+    const [issue, terms] = await Promise.all([
+      call(A, 'POST', `/v1/platform/clients/${clientId}/invoices/${draft.id}/issue`, { body: { operationId: issueId, confirm: true }, version }),
+      call(B, 'POST', `/v1/platform/clients/${clientId}/commercial/terms`, { body: { operationId: randomUUID(), ...complete, monthlyAmount: 12_000 }, version: commercialVersion }),
+    ]);
+    expect(terms.statusCode, terms.body).toBe(201);
+    const row = (await pool.query(`SELECT i.status, i.number, i.net_total, i.terms_sequence, t.sequence, t.monthly_amount
+      FROM drivy.platform_invoice i JOIN drivy.platform_commercial_terms t ON t.id=i.terms_id WHERE i.id=$1`, [draft.id])).rows[0];
+    // Quel que soit l'ordre, le document porte une version entière : montant et séquence de la même ligne de conditions.
+    expect(row.terms_sequence).toBe(row.sequence);
+    expect(row.net_total).toBe(row.monthly_amount);
+    if (issue.statusCode === 200) {
+      expect(row).toMatchObject({ status: 'ISSUED', number: `F-${year()}-00001`, net_total: 9_900 });
+    } else {
+      expectProblem(issue, 409, 'INVOICE_TERMS_CHANGED');
+      expect(row).toMatchObject({ status: 'DRAFT', number: null });
+      expect(await counterOf('F')).toBe(0);
+      const refused = (await pool.query(`SELECT action, reason_code FROM drivy.platform_audit_event WHERE operation_id=$1 AND result='REFUSED'`, [issueId])).rows;
+      expect(refused).toEqual([expect.objectContaining({ reason_code: 'INVOICE_TERMS_CHANGED' })]);
+    }
+    // Ordre imposé : l'émission après la nouvelle version est toujours refusée, journalisée, et ne prend aucun numéro.
+    const other = await billableClient({ schoolId: id.schoolB });
+    const stale = await prepared(other, { kind: 'PERIOD', periodStart: periodStart(today(), 1) });
+    await commercial(other, '/terms', { ...complete, monthlyAmount: 12_000 });
+    const before = await counterOf('F'), refusedId = randomUUID();
+    const refusal = await call(A, 'POST', `/v1/platform/clients/${other}/invoices/${stale.id}/issue`, { body: { operationId: refusedId, confirm: true }, version: (await billing(other)).version });
+    expectProblem(refusal, 409, 'INVOICE_TERMS_CHANGED');
+    expect(await counterOf('F')).toBe(before);
+    expect((await pool.query(`SELECT reason_code FROM drivy.platform_audit_event WHERE operation_id=$1 AND result='REFUSED'`, [refusedId])).rows)
+      .toEqual([{ reason_code: 'INVOICE_TERMS_CHANGED' }]);
+    // Le brouillon périmé s'annule et se prépare à nouveau sous la nouvelle version.
+    expect((await bill(other, `/invoices/${stale.id}/cancel`, { reason: 'Conditions modifiées' })).statusCode).toBe(200);
+    expect(await prepared(other, { kind: 'PERIOD', periodStart: periodStart(today(), 1) })).toMatchObject({ netTotal: 12_000, generation: 1 });
+  });
+
+  it('réponse perdue : la même opération rend la facture confirmée ; une nouvelle opération ne consomme aucun second numéro', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    const draft = await prepared(clientId, { kind: 'INITIAL' });
+    const version = (await billing(clientId)).version;
+    const url = `/v1/platform/clients/${clientId}/invoices/${draft.id}/issue`, body = { operationId: randomUUID(), confirm: true };
+    const lost = await call(A, 'POST', url, { body, version });
+    expect(lost.statusCode, lost.body).toBe(200);
+    const replay = await call(A, 'POST', url, { body, version });
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(invoiceIn(replay, invoice => invoice.id === draft.id)).toMatchObject({ status: 'ISSUED', number: `F-${year()}-00001` });
+    expectProblem(await call(A, 'POST', url, { body: { operationId: randomUUID(), confirm: true }, version }), 412, 'VERSION_CONFLICT');
+    expectProblem(await bill(clientId, `/invoices/${draft.id}/issue`, { confirm: true }), 409, 'INVOICE_NOT_DRAFT');
+    expect(await counterOf('F')).toBe(1);
+    expect(await journal('ISSUE_INVOICE')).toHaveLength(1);
+  });
+
+  it('un passage interrompu avant validation ne laisse ni document ni numéro ; le suivant reprend sans trou, puis ne refait rien', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    await bill(clientId, '/billing/activation', { startsOn: today(), confirm: true });
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      expect((await db.query('SELECT drivy.platform_billing_run_at($1::date) AS result', [today()])).rows[0].result).toMatchObject({ issued: 2 });
+      await db.query('ROLLBACK');
+    } finally { db.release(); }
+    expect(await count('platform_invoice')).toBe(0);
+    expect(await count('platform_invoice_counter')).toBe(0);
+    expect(await runAt()).toMatchObject({ prepared: 2, issued: 2, failed: 0 });
+    expect((await invoices(clientId)).map(row => row.number)).toEqual([`F-${year()}-00001`, `F-${year()}-00002`]);
+    // Validé mais réponse perdue : le relancer retrouve les documents émis.
+    expect(await runAt()).toMatchObject({ prepared: 0, issued: 0, failed: 0 });
+    expect(await counterOf('F')).toBe(2);
+  });
+
+  it('passage planifié et opérateur sur la même période, en même temps : un seul document vivant, numéros sans trou', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    await bill(clientId, '/billing/activation', { startsOn: today(), confirm: true });
+    const version = (await billing(clientId)).version;
+    const [, manual] = await Promise.all([runAt(),
+      call(B, 'POST', `/v1/platform/clients/${clientId}/invoices`, { body: { operationId: randomUUID(), kind: 'PERIOD', periodStart: today() }, version })]);
+    expect([201, 409, 412], manual.body).toContain(manual.statusCode);
+    await runAt();
+    expect(await living(clientId, 'PERIOD', today())).toBe(1);
+    expect(await living(clientId, 'INITIAL')).toBe(1);
+    const issuedRows = (await invoices(clientId)).filter(row => row.status === 'ISSUED');
+    expect(issuedRows.map(row => row.number)).toEqual(issuedRows.map((_, index) => `F-${year()}-${String(index + 1).padStart(5, '0')}`));
+    expect(await counterOf('F')).toBe(issuedRows.length);
+  });
+
+  it('un essai seul, en cours ou terminé sans conversion, ne s’active pas et n’est jamais facturé', async () => {
+    await setIssuer();
+    const clientId = await trialClient();
+    expect(await billing(clientId)).toMatchObject({ billable: false, paidStartsOn: null });
+    expectProblem(await bill(clientId, '/billing/activation', { startsOn: today(), confirm: true }), 409, 'BILLING_NOT_READY');
+    const manual = await bill(clientId, '/invoices', { kind: 'INITIAL' });
+    expect(manual.statusCode, manual.body).toBe(409);
+    for (const day of [today(), addDays(today(), 20), addDays(today(), 45)]) expect(await runAt(day)).toMatchObject({ prepared: 0, issued: 0 });
+    await commercial(clientId, '/trial/end', { reason: 'Essai non converti' });
+    expect(await runAt(addDays(today(), 45))).toMatchObject({ clients: 0, prepared: 0 });
+    expect(await count('platform_invoice')).toBe(0);
+    expect(await count('platform_billing_activation')).toBe(0);
+  });
+
+  it('taxe : la base et le modèle TypeScript donnent le même centime sur un balayage de montants et de taux', async () => {
+    const nets = [...Array.from({ length: 2_001 }, (_, index) => index), 9_900, 40_000, 99_999, 123_457, 1_000_001, 99_999_999, 2_000_000_000];
+    const rates = [1, 25, 250, 260, 370, 380, 770, 777, 810, 1_999, 2_550, 5_000];
+    const rows = (await pool.query<{ net: number; rate: number; included: boolean; tax: number }>(`SELECT net, rate, included, drivy.platform_invoice_tax(net,'VAT',rate,included) AS tax
+      FROM unnest($1::int[]) AS net CROSS JOIN unnest($2::int[]) AS rate CROSS JOIN unnest(ARRAY[true,false]) AS included`, [nets, rates])).rows;
+    expect(rows).toHaveLength(nets.length * rates.length * 2);
+    const drift = rows.filter(row => row.tax !== invoiceTax(row.net, 'VAT', row.rate, row.included));
+    expect(drift).toEqual([]);
+    // Taxe comprise : jamais plus que le montant ; hors taxe : arrondi au centime le plus proche du taux exact.
+    for (const row of rows) {
+      if (row.included) expect(row.tax).toBeLessThanOrEqual(row.net);
+      else expect(Math.abs(row.tax - (row.net * row.rate) / 10_000)).toBeLessThanOrEqual(0.5);
+    }
+    const none = (await pool.query<{ tax: number }>(`SELECT drivy.platform_invoice_tax(9900,'NONE',NULL,NULL) AS tax`)).rows[0]!.tax;
+    expect(none).toBe(0);
+  });
+
+  it('TVA comprise : total égal au net, taxe extraite au centime ; remise et arrondi restent entiers', async () => {
+    await setIssuer({ ...issuerFields, taxMode: 'VAT', vatNumber: 'CHE-123.456.789 TVA', taxRateBp: 810, pricesIncludeTax: true, taxNote: null });
+    const clientId = await billableClient({ terms: { ...complete, initialAmount: 33_333, initialDiscount: 3_333, monthlyAmount: 9_999 } });
+    const initial = await issued(clientId, (await prepared(clientId, { kind: 'INITIAL' })).id);
+    expect(initial).toMatchObject({ netTotal: 30_000, total: 30_000, tax: { mode: 'VAT', pricesIncludeTax: true, amount: invoiceTax(30_000, 'VAT', 810, true) } });
+    const period = await issued(clientId, (await prepared(clientId, { kind: 'PERIOD', periodStart: today() })).id);
+    expect(period).toMatchObject({ netTotal: 9_999, total: 9_999, tax: { amount: invoiceTax(9_999, 'VAT', 810, true) } });
+    expect(Number.isInteger(period.tax.amount)).toBe(true);
+    expect((await billing(clientId)).outstanding).toBe(39_999);
+  });
+
+  it('liste : filtre par école, par période facturée et par échéance, bornes incluses', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    const initial = await issued(clientId, (await prepared(clientId, { kind: 'INITIAL' })).id);
+    const period = await issued(clientId, (await prepared(clientId, { kind: 'PERIOD', periodStart: today() })).id);
+    const nextStart = periodStart(today(), 1);
+    const next = await prepared(clientId, { kind: 'PERIOD', periodStart: nextStart });
+    const other = await billableClient({ schoolId: id.schoolB });
+    const foreign = await prepared(other, { kind: 'INITIAL' });
+    const due = addDays(today(), 30);
+    expect(initial.dueOn).toBe(due);
+    expect(await invoiceIds(`clientId=${clientId}`)).toEqual([initial.id, period.id, next.id].sort());
+    expect(await invoiceIds(`clientId=${other}`)).toEqual([foreign.id]);
+    expect(await invoiceIds(`dueFrom=${due}&dueTo=${due}`)).toEqual([initial.id, period.id].sort());
+    expect(await invoiceIds(`dueFrom=${addDays(due, 1)}`)).toEqual([]);
+    expect(await invoiceIds(`dueTo=${addDays(due, -1)}`)).toEqual([]);
+    expect(await invoiceIds(`dueBefore=${addDays(due, 1)}`)).toEqual([initial.id, period.id].sort());
+    expect(await invoiceIds(`clientId=${clientId}&from=${nextStart}&to=${nextStart}`)).toEqual([next.id]);
+    expect(await invoiceIds(`kind=PERIOD&from=${today()}&to=${today()}`)).toEqual([period.id]);
+    for (const bad of ['dueFrom=demain', 'dueTo=2026-02-30', 'from=2026-13-01', 'clientId=pas-un-uuid'])
+      expect((await call(A, 'GET', `/v1/platform/invoices?${bad}`)).statusCode, bad).toBe(400);
   });
 });
 
