@@ -42,7 +42,7 @@ Le paiement automatique, le site vitrine et les extensions d’offres non retenu
 
 ## État au 1er décembre 2026
 
-Le code des onze lots est sur `master`. Les quatre premiers sont terminés et leurs issues fermées : équipe d’opérateurs, écoles clientes et codes d’ouverture, offres et droits aux modules, conditions commerciales et essais. La console des opérateurs est en service sur le homelab depuis le 22 novembre 2026. Factures, règlements, PDF avec QR suisse, espace de l’école, relances et suspension, tableau de bord et recette finale restent à qualifier.
+Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur [master `45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). La [recette transversale #463](https://github.com/tomyrms/Drivy/issues/463) couvre l’ouverture par code, le cycle commercial et le tableau de bord. Ses preuves, l’état exact des huit parcours et la recette du porteur sont dans la [fiche de mise en service](../../implementation/mise-en-service-r01-20261123.md).
 
 Aucun traitement facturant n’est activé pour une vraie école et le homelab n’a pas de SMTP. La mise en service se fait étape par étape avec l’accord du porteur, selon la [procédure R01](../../implementation/mise-en-service-r01-20261123.md).
 

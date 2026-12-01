@@ -22,6 +22,13 @@
 - Vérifié : `tsc` (client, serveur, contrôle) propre ; suite web entière verte (106 fichiers, 1183 tests) ; aperçu dans Edge (Playwright) à 375, 768, 1024 et 1280 px en clair et en sombre : 0 carte coupée (7 sur 9 avant à 768 et 1024 px), colonnes de l'en-tête et de la grille alignées au pixel à 1280 px (13 px d'écart avant), aucun défilement horizontal ni erreur de console ; aller-retour 1280 → 1024 → 1280 et retour d'une leçon conservent la semaine. Captures : `proofs/agenda-semaine-20261202/`.
 - **À qualifier** : Firefox et Safari (gouttière `scrollbar-gutter` sur un en-tête `overflow: hidden`), barres de défilement superposées de macOS, noms d'élèves réels plus longs que ceux de l'aperçu.
 
+## 1er décembre 2026 UTC — R01-T11, recette commerciale de bout en bout (#463)
+
+- Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur le socle [`45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Le candidat reprend aussi [`1e46fc42`](https://github.com/tomyrms/Drivy/commit/1e46fc427d9d28792edd1933edc7f7712468e40c), après la fusion de #513. La [recette R01](mise-en-service-r01-20261123.md) consigne les huit parcours, leurs supports et leurs preuves, les réglages privés à fournir et la recette courte pour le porteur.
+- Le navigateur suit une même école, de l’ouverture par code à la résiliation, avec deux factures, un SMTP Mailpit et la réconciliation des règlements. PostgreSQL valide l’isolation, les commandes concurrentes et les jobs à dates contrôlées. La répétition sur une sauvegarde vérifiée du homelab passe de 84 à 86 migrations sans facture ni restriction ajoutée.
+- La ligne de mensualité ne répète plus une période déjà inscrite dans son libellé. Le changement concerne le rendu des nouveaux PDF. Le test rouvre le document et vérifie également les dates d’une ligne qui en a besoin.
+- **Reste à qualifier sur ce candidat** : passage natif sur simulateurs Apple, puis déploiement du SHA issu de la fusion. La balise de l’aperçu homelab sert actuellement `14c7999b`. Le homelab est réservé à l’essai sur données fictives, avec les services commerciaux automatiques et le SMTP désactivés.
+
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
 - Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (45e28c67, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.
