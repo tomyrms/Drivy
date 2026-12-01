@@ -69,6 +69,20 @@ describe('espace abonnement : relevé et factures', () => {
     expect(page).toContain(compact(`2026-0007 ${chfAmount(40_000)}`));
   });
 
+  it('une remise temporaire laisse lisibles le tarif remisé et le tarif au-delà des premières périodes', () => {
+    const page = compact(text(render({ ...base, today: '2027-02-01', terms: { ...terms, recurringDiscountMonths: 2 } })));
+    expect(page).toContain(compact(`Mensualité ${chfAmount(9_900)} ${chfAmount(9_000)} sur les 2 premières périodes`));
+  });
+
+  it('une offre et des conditions programmées montrent leur date et les nouveaux montants', () => {
+    const page = compact(text(render({ ...base,
+      scheduledOffer: { name: 'Intégrale', effectiveAt: '2026-12-01T00:00:00.000Z' },
+      scheduledTerms: { ...terms, effectiveFrom: '2026-12-01', monthlyAmount: 12_000, recurringDiscount: 0, paymentTermDays: 15 },
+    })));
+    expect(page).toContain(compact(`Intégrale dès le ${civilLabel('2026-12-01')}`));
+    expect(page).toContain(compact(`Nouvelles conditions dès le ${civilLabel('2026-12-01')} Mensualité ${chfAmount(12_000)} Délai de paiement 15 jours`));
+  });
+
   it('une facture au document conservé se télécharge ; sans document, le bouton est désactivé et le dit', () => {
     const html = render({ ...base, invoices: [invoice(), invoice({ id: uuid(3), number: '2026-0008', kind: 'PERIOD', periodStart: '2026-12-01', periodEnd: '2026-12-31', hasDocument: false })] });
     expect(html).toContain(`aria-label="Télécharger ${invoiceFileName(invoice())}"`);

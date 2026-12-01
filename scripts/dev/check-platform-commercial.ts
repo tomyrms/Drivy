@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Pool } from 'pg';
 import type { Page } from '../../infra/dev/browser.js';
-import { chfAmount, civilLabel, invoiceFileName } from '../../apps/web/client/subscription-model.js';
+import { chfAmount, civilLabel, instantDayLabel, invoiceFileName } from '../../apps/web/client/subscription-model.js';
 
 export async function verifyPlatformCommercial(options: {
   origin: string; administration: Pool; operatorPage: Page; schoolPage: Page; schoolId: string; artifactDirectory: string;
@@ -37,6 +37,7 @@ export async function verifyPlatformCommercial(options: {
     await panel.waitFor();
   };
   const operatorState = (expected: string) => panel.locator(':scope > .platform-summary > strong').filter({ hasText: expected }).waitFor();
+  const fact = (label: string) => schoolPage.locator('.subscription-statement > div').filter({ has: schoolPage.getByText(label, { exact: true }) }).locator('dd');
   let invoiced = false;
   const schoolState = async (expected: string) => {
     await schoolPage.goto(`${origin}/app/gestion/${schoolId}/abonnement`);
@@ -92,9 +93,10 @@ export async function verifyPlatformCommercial(options: {
   await submit('Accorder l’essai');
   await operatorState('Essai');
   await schoolState('Essai');
-  const trial = (await administration.query(`SELECT t.starts_at, s.completed_at AS activated_at FROM drivy.platform_trial_change t
+  const trial = (await administration.query(`SELECT t.starts_at, t.ends_at, s.completed_at AS activated_at FROM drivy.platform_trial_change t
     JOIN drivy.platform_client c ON c.id=t.client_id JOIN drivy.school_setup s ON s.school_id=c.school_id WHERE t.client_id=$1 AND t.kind='START'`, [clientId])).rows[0];
   assert(trial.starts_at.getTime() === trial.activated_at.getTime(), 'L’essai reprend exactement l’activation proposée');
+  assert(compact(await fact('Fin de l’essai').textContent()) === compact(instantDayLabel(trial.ends_at.toISOString())), 'L’école lit la date de fin d’essai du contrat');
   await panel.getByRole('button', { name: 'Terminer l’essai', exact: true }).click();
   await dialog.getByLabel('Motif', { exact: true }).fill('Fin convenue pour la recette');
   await submit('Terminer l’essai');
@@ -122,7 +124,8 @@ export async function verifyPlatformCommercial(options: {
   await dialog.getByLabel('Durée de la remise (mois)', { exact: true }).fill('');
   await submit('Enregistrer la version');
   await panel.getByRole('group', { name: 'Conditions prévues', exact: true }).waitFor();
-  assert((await administration.query('SELECT recurring_discount_months FROM drivy.platform_commercial_terms WHERE client_id=$1 ORDER BY sequence DESC LIMIT 1', [clientId])).rows[0].recurring_discount_months === null,
+  const scheduled = (await administration.query('SELECT effective_from::text, recurring_discount_months FROM drivy.platform_commercial_terms WHERE client_id=$1 ORDER BY sequence DESC LIMIT 1', [clientId])).rows[0];
+  assert(scheduled.recurring_discount_months === null,
     'Une remise permanente est configurable depuis la console');
 
   step('facture émise par l’opérateur, retrouvée et téléchargée par l’école');
@@ -146,13 +149,18 @@ export async function verifyPlatformCommercial(options: {
   await schoolState('Abonnement actif');
   const invoiceRow = schoolPage.locator('.subscription-invoices > li').filter({ hasText: issued.number });
   await invoiceRow.waitFor();
-  const fact = (label: string) => schoolPage.locator('.subscription-statement > div').filter({ has: schoolPage.getByText(label, { exact: true }) }).locator('dd');
   assert(compact(await invoiceRow.locator('.subscription-invoice-amount strong').textContent()) === compact(chfAmount(issued.total))
     && compact(await fact('Solde dû').textContent()) === compact(chfAmount(issued.total))
     && compact(await fact('Prochaine échéance').textContent()) === compact(civilLabel(issued.due_on))
-    && compact(await fact('Montant initial').textContent()).startsWith(compact(chfAmount(40_000)))
-    && compact(await fact('Mensualité').textContent()).startsWith(compact(chfAmount(9_000))),
-  'L’école lit la facture, le solde dû et l’échéance tels qu’émis, l’initial et la mensualité séparés');
+    && compact(await fact('Montant initial').textContent()).startsWith(compact(chfAmount(40_000))),
+  'L’école lit la facture, le solde dû et l’échéance tels qu’émis');
+  assert(compact(await fact('Mensualité').textContent()) === compact(`${chfAmount(9_900)} ${chfAmount(9_000)} sur les 2 premières périodes`),
+    'La mensualité contractuelle et le tarif des deux premières périodes sont lisibles séparément');
+  await schoolPage.getByText(`Nouvelles conditions dès le ${civilLabel(scheduled.effective_from)}`, { exact: true }).waitFor();
+  const futureMonthly = schoolPage.locator('.subscription-side .subscription-details > div')
+    .filter({ has: schoolPage.getByText('Mensualité', { exact: true }) }).locator('dd');
+  assert(compact(await futureMonthly.textContent()).startsWith(compact(chfAmount(9_000))),
+    'L’école lit le tarif programmé et sa date d’effet');
   // Un échec du relais ne produit aucun fichier : le message reste sur la ligne, et le même bouton réessaie.
   const download = schoolPage.getByRole('button', { name: `Télécharger ${invoiceFileName(issued)}`, exact: true });
   await schoolPage.route('**/subscription/invoices/*/document', route => route.fulfill({ status: 503, contentType: 'application/problem+json',

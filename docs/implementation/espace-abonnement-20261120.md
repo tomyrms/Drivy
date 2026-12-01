@@ -66,8 +66,8 @@ Exécuté avec Node 24 et PostgreSQL 17 (conteneur local jetable). Données synt
 
 | Critère de #460 | Preuve |
 | --- | --- |
-| Offre, fin d'essai, factures et échéances sur mobile et ordinateur | e2e navigateur `scripts/dev/check-platform-commercial.ts` : état de l'essai, de sa fin et du payant côté école ; facture émise par l'opérateur retrouvée avec son numéro, son montant et l'échéance ; captures bureau (20, 22) et mobile 390 px sans défilement horizontal (21). Rendus `apps/web/test/subscription-page.test.tsx`. |
-| Montants et soldes = facture et écritures confirmées | API « un brouillon reste invisible ; montants et soldes… » ; e2e : montant de la ligne, solde dû et échéance égaux à la facture émise, initial et mensualité nets de remise ; rendu « les montants affichés sont ceux de la vue ». |
+| Offre, fin d'essai, factures et échéances sur mobile et ordinateur | E2e navigateur `scripts/dev/check-platform-commercial.ts` : fin d'essai comparée à la date du contrat, facture émise retrouvée avec son numéro, son montant et l'échéance, date et mensualité des conditions programmées. Captures bureau (20, 22) et mobile 390 px sans défilement horizontal (21). Rendus dans `apps/web/test/subscription-page.test.tsx`. |
+| Montants et soldes = facture et écritures confirmées | API « un brouillon reste invisible ; montants et soldes… ». E2e : montant de la ligne, solde dû et échéance égaux à la facture émise, montant initial, mensualité contractuelle et tarif des premières périodes. Les rendus couvrent aussi le tarif après la remise temporaire et les conditions futures. |
 | Un changement d'offre ne touche pas les modules avant décision | API « une demande de changement ne touche ni l'offre ni les modules… » et « une demande de modules seuls reste une demande » ; e2e : demande de l'école reçue une fois, aucune attribution d'offre ni ajustement de modules, puis refus lu par l'école, droits inchangés. |
 | Résiliation « en attente » jusqu'à confirmation, date d'effet visible | API « reste en attente jusqu'à la confirmation… » ; e2e : « En attente de confirmation » côté école, puis « Confirmée » et la date d'effet acceptée après la décision ; rendus des deux états. |
 | Pas de demandes contradictoires (concurrence, reprise) | API « deux envois simultanés ne créent qu'une seule demande », rejeu et conflit de clé, et « réponse perdue » : le reçu `operations/:id` désigne la demande créée, le rejeu ne crée rien ; e2e : réponse coupée par le navigateur, « Vérifier le résultat » confirme une seule demande en base. |
@@ -77,9 +77,9 @@ Exécuté avec Node 24 et PostgreSQL 17 (conteneur local jetable). Données synt
 | Accès iOS/iPadOS sans copie Swift, réservé à l'administration | `SchoolEntryDestinationTests.subscriptionOpensTheWebSectionForTheAdministrationOnly` : lien vers la rubrique web, sans paramètre, administration seule ; le serveur refuse élève, moniteur et personne extérieure (API « accès »). |
 | Notifications sans doublon | API « avis » : une entrée par événement, aucun doublon à la relecture, une seule notification push générique au responsable. |
 
-Correctif : un refus d'accès (403) au téléchargement dit « Ce document n'est pas disponible avec vos accès. » au lieu d'inviter à réessayer.
+Le refus d'accès (403) au téléchargement indique « Ce document n’est pas disponible avec vos accès. ».
 
-Suites lancées : `school-subscription` (22 cas), `platform-commercial`, `platform-billing`, `platform-dunning` et les tests de modèle, de QR et de contrat de la plateforme (218 cas), typage de l'API ; typage, suite complète et build du web ; typage du script e2e.
+Suites lancées avec Node 24 et PostgreSQL 17. `school-subscription` (22 cas), `platform-commercial`, `platform-billing`, `platform-dunning` et les tests de modèle, de QR et de contrat de la plateforme (210 cas au total). Typage et build de l'API et du web, suite complète du web. CI navigateur et Swift dans la PR #512.
 
 ## Limites restantes
 
