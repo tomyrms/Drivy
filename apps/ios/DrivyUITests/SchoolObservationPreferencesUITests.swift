@@ -87,11 +87,7 @@ import Vision
         password.tap()
         password.typeText(UUID().uuidString)
         app.buttons["school-sign-in"].tap()
-        // Le système peut proposer d’enregistrer le mot de passe synthétique : feuille sur iPhone, alerte sur iPad.
-        let notNow = NSPredicate(format: "label IN %@", ["Not Now", "Plus tard", "Pas maintenant"])
-        let prompts = [app.sheets.buttons.matching(notNow).firstMatch, app.alerts.buttons.matching(notNow).firstMatch]
-        let prompted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in prompts.contains { $0.exists } }, object: nil)
-        if XCTWaiter.wait(for: [prompted], timeout: 8) == .completed { prompts.first { $0.exists }?.tap() }
+        dismissPasswordPrompt(app, timeout: 8)
         XCTAssertTrue(email.waitForNonExistence(timeout: 15), app.debugDescription)
 
         openPreferences(app)
@@ -297,13 +293,28 @@ import Vision
         let profile = tab("Profil", in: app)
         XCTAssertTrue(profile.waitForExistence(timeout: 25), app.debugDescription)
         let gear = app.buttons[gearID]
-        if !gear.exists {
+        // Sur un iPad saturé, l’alerte du mot de passe est arrivée plus de 8 s après la connexion et masquait les
+        // onglets, et un tap synthétisé après une lecture de l’arbre de 60 s n’a pas changé d’onglet : réessayer.
+        for _ in 0..<3 where !gear.exists {
+            dismissPasswordPrompt(app, timeout: 0)
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in profile.isHittable }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, app.debugDescription)
+            guard XCTWaiter.wait(for: [ready], timeout: 15) == .completed else { continue }
             profile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if gear.waitForExistence(timeout: 10) { break }
         }
         XCTAssertTrue(gear.waitForExistence(timeout: 10), app.debugDescription)
         gear.tap()
+    }
+
+    /// Le système peut proposer d’enregistrer le mot de passe synthétique : feuille sur iPhone, alerte sur iPad.
+    private func dismissPasswordPrompt(_ app: XCUIApplication, timeout: TimeInterval) {
+        let notNow = NSPredicate(format: "label IN %@", ["Not Now", "Plus tard", "Pas maintenant"])
+        let prompts = [app.sheets.buttons.matching(notNow).firstMatch, app.alerts.buttons.matching(notNow).firstMatch]
+        if timeout > 0 {
+            let prompted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in prompts.contains { $0.exists } }, object: nil)
+            _ = XCTWaiter.wait(for: [prompted], timeout: timeout)
+        }
+        prompts.first { $0.exists }?.tap()
     }
 
     private func openPreferences(_ app: XCUIApplication) {
