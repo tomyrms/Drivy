@@ -1,7 +1,7 @@
 # R01-T08 — Espace abonnement, factures et demandes de l'école (#460)
 
-Branche `tomyrms/r01-t08-espace-ecole`, issue de la tête de `tomyrms/r01-t07-factures-pdf`. Rien n'a été poussé, fusionné ni déployé.
-Règle du porteur du 13 novembre : aucun test n'est exécuté avant la fin de l'épic R01. La migration, les routes et l'écran n'ont donc jamais tourné.
+Écrit le 22 novembre sur `tomyrms/r01-t08-espace-ecole`, sans exécution (règle du porteur du 13 novembre), puis fusionné dans `master` avec #455 à #459.
+Qualifié le 1er décembre 2026 sur PostgreSQL 17, dans le navigateur de l'e2e et sur la CI : voir [Qualification du 1er décembre 2026](#qualification-du-1er-décembre-2026). Rien n'est déployé.
 
 ## Périmètre
 
@@ -60,14 +60,29 @@ Contrats `school-subscription.json` et `platform-commercial.json` générés. L'
 - Sur une décision déjà close, la route opérateur peut répondre 404 si le verrou masque la ligne. Comportement antérieur, l'`If-Match` répond normalement 412 avant.
 - L'aperçu de la rubrique est en lecture seule, avec des données synthétiques.
 
-## Tests écrits, jamais exécutés
+## Qualification du 1er décembre 2026
 
-- `apps/api/test/school-subscription.integration.test.ts` : accès, demandes, concurrence, retrait, résiliation, révision, factures, document, école archivée, avis, garde-fous.
-- `apps/web/client/subscription-model.test.ts` : libellés, étapes, actions possibles, alerte prioritaire, corps des demandes.
+Exécuté avec Node 24 et PostgreSQL 17 (conteneur local jetable). Données synthétiques, aucun montant ni identité réels. Aucune facturation réelle, aucun courriel, aucun déploiement.
 
-## Reste à qualifier
+| Critère de #460 | Preuve |
+| --- | --- |
+| Offre, fin d'essai, factures et échéances sur mobile et ordinateur | e2e navigateur `scripts/dev/check-platform-commercial.ts` : état de l'essai, de sa fin et du payant côté école ; facture émise par l'opérateur retrouvée avec son numéro, son montant et l'échéance ; captures bureau (20, 22) et mobile 390 px sans défilement horizontal (21). Rendus `apps/web/test/subscription-page.test.tsx`. |
+| Montants et soldes = facture et écritures confirmées | API « un brouillon reste invisible ; montants et soldes… » ; e2e : montant de la ligne, solde dû et échéance égaux à la facture émise, initial et mensualité nets de remise ; rendu « les montants affichés sont ceux de la vue ». |
+| Un changement d'offre ne touche pas les modules avant décision | API « une demande de changement ne touche ni l'offre ni les modules… » et « une demande de modules seuls reste une demande » ; e2e : demande de l'école reçue une fois, aucune attribution d'offre ni ajustement de modules, puis refus lu par l'école, droits inchangés. |
+| Résiliation « en attente » jusqu'à confirmation, date d'effet visible | API « reste en attente jusqu'à la confirmation… » ; e2e : « En attente de confirmation » côté école, puis « Confirmée » et la date d'effet acceptée après la décision ; rendus des deux états. |
+| Pas de demandes contradictoires (concurrence, reprise) | API « deux envois simultanés ne créent qu'une seule demande », rejeu et conflit de clé, et « réponse perdue » : le reçu `operations/:id` désigne la demande créée, le rejeu ne crée rien ; e2e : réponse coupée par le navigateur, « Vérifier le résultat » confirme une seule demande en base. |
+| École suspendue : documents et contact, sans réactivation | API « droits conservés » : suspension active, factures lues et PDF téléchargé, contact, régularisation, retrait et lecture des avis, suspension toujours active ; essai terminé et école archivée de même. Rendus : suspendu, essai terminé, résilié. |
+| Aucune facture d'un autre établissement | API « deux écoles facturées : chacune ne lit et ne télécharge que ses propres factures », « un rôle cumulé ouvre seulement l'école où il est responsable », reçu d'une autre personne en 404. |
+| Vide, téléchargement en échec, réponse perdue, demande refusée | Rendus : état vide, document indisponible, messages d'échec (réseau, 503, 401, 403, 404, document non prêt) ; e2e : échec 503 du relais puis téléchargement du PDF par le même bouton, réponse perdue reprise, demande refusée avec la réponse de Drivy. |
+| Accès iOS/iPadOS sans copie Swift, réservé à l'administration | `SchoolEntryDestinationTests.subscriptionOpensTheWebSectionForTheAdministrationOnly` : lien vers la rubrique web, sans paramètre, administration seule ; le serveur refuse élève, moniteur et personne extérieure (API « accès »). |
+| Notifications sans doublon | API « avis » : une entrée par événement, aucun doublon à la relecture, une seule notification push générique au responsable. |
 
-- Migration et scénarios sur PostgreSQL.
-- Rubrique dans un navigateur, sur mobile et ordinateur, avec clavier et lecteur d'écran.
-- Accès depuis l'app iPhone et iPad : le code Swift n'a pas été compilé.
-- Notification push réelle au responsable.
+Correctif : un refus d'accès (403) au téléchargement dit « Ce document n'est pas disponible avec vos accès. » au lieu d'inviter à réessayer.
+
+Suites lancées : `school-subscription` (22 cas), `platform-commercial`, `platform-billing`, `platform-dunning` et les tests de modèle, de QR et de contrat de la plateforme (218 cas), typage de l'API ; typage, suite complète et build du web ; typage du script e2e.
+
+## Limites restantes
+
+- Notification push : enregistrement et contenu vérifiés en base, aucune réception sur un appareil réel.
+- Lecteur d'écran : rôles et libellés vérifiés dans les rendus et l'e2e, pas de passe VoiceOver ni NVDA.
+- Ouverture depuis l'app : URL et réservation à l'administration testées, aucun essai sur un iPhone ou un iPad physique.

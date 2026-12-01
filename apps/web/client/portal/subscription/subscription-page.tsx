@@ -46,7 +46,7 @@ export function SubscriptionPage() {
 
 type RequestTarget = { kind: SubscriptionRequestKind };
 
-function SubscriptionBody({ data, reload }: { data: SchoolSubscription; reload: () => void }) {
+export function SubscriptionBody({ data, reload }: { data: SchoolSubscription; reload: () => void }) {
   const { schoolId } = useConsole();
   const runner = useCommandRunner(reload);
   const [target, setTarget] = useState<RequestTarget | null>(null);
@@ -180,10 +180,11 @@ async function downloadInvoice(schoolId: string, invoice: SubscriptionInvoice) {
   document.body.append(link); link.click(); link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-const downloadProblem = (reason: unknown) => {
+/** Un refus d'accès (403) ou une facture introuvable pour cette école (404) n'invite pas à réessayer : réessayer ne changerait rien. */
+export const downloadProblem = (reason: unknown) => {
   if (!(reason instanceof RequestFailure)) return 'Le document n’a pas pu être téléchargé. Réessayez.';
   if (reason.code === 'DOCUMENT_UNAVAILABLE') return 'Ce document n’est pas encore disponible.';
-  if (reason.status === 404) return 'Ce document n’est pas disponible avec vos accès.';
+  if (reason.status === 403 || reason.status === 404) return 'Ce document n’est pas disponible avec vos accès.';
   if (reason.status === 401) return 'Votre connexion a expiré. Reconnectez-vous puis réessayez.';
   return 'Le document n’a pas pu être téléchargé. Réessayez.';
 };

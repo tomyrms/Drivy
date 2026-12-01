@@ -1,3 +1,10 @@
+## 1er décembre 2026 — R01-T08 : espace abonnement, factures et demandes de l'école (#460)
+
+- Rubrique, routes et migration de #460 déjà sur `master` ; ce lot les qualifie et ferme deux écarts : le téléchargement refusé (403) n'invite plus à réessayer, et le lien iOS « Abonnement » passe par une règle testée (`SchoolEntryDestination.showsSubscription`). [Preuves par critère](espace-abonnement-20261120.md#qualification-du-1er-décembre-2026).
+- Ajouté : droits conservés d'une école suspendue ou à l'essai terminé, réponse perdue reprise par le reçu (API) ; rendus des états vide, suspendu, en attente, confirmé, refusé et résilié (web) ; e2e navigateur de l'école avec facture émise, échec puis réussite du téléchargement, changement d'offre refusé sans effet sur les modules, réponse perdue, retrait, résiliation en attente puis confirmée.
+- Exécuté avec Node 24 et PostgreSQL 17 : `school-subscription` (22 cas) et suites commerciales et de facturation (218 cas), typage de l'API, typage, suite complète (1 158 réussites et un échec attendu) et build du web, typage du script e2e. E2e navigateur et tests Swift sur la CI de la PR.
+- Reste : réception push sur appareil, passe lecteur d'écran, ouverture depuis un iPhone et un iPad physiques. Aucun déploiement, aucune facturation réelle, aucun courriel.
+
 ## 1er décembre 2026 — R01-T07 : factures PDF avec QR suisse et envoi (#459)
 
 - Factures de #457 et règlements de #458 réutilisés. Le générateur conserve l’adresse complète du destinataire, avec ou sans nom de contact, et embarque Liberation Sans pour le latin étendu des directives SIX. Les PDF conservés gardent leurs octets et leur empreinte. Le QR est décodé depuis deux PDF A4 à 150 et 300 ppp selon les exemples SIX. [Preuves par critère](factures-pdf-20261119.md#qualification-du-1er-décembre-2026).
