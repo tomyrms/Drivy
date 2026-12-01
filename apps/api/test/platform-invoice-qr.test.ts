@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createCanvas } from '@napi-rs/canvas';
+import { createRequire } from 'node:module';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { SwissQRBill } from 'swissqrbill/pdf';
 import { isQRReferenceValid, isSCORReferenceValid } from 'swissqrbill/utils';
 import { invoiceFileName, invoiceMailContent, pdfAmount, renderInvoicePdf, type InvoicePdfModel } from '../src/platform-invoice-pdf.js';
@@ -6,8 +9,10 @@ import {
   billingCountry, documentMode, invoiceReference, paymentPlan, pdfText, qrAccountOk, qrFieldOk, qrText, type PaymentSnapshot, type QrProblemCode,
 } from '../src/platform-invoice-qr.js';
 
+const decodeQr = createRequire(import.meta.url)('jsqr') as typeof import('jsqr').default;
+
 /**
- * R01-T07 (#459) : section de paiement et document, sans base. Écrit sans être exécuté (règle du porteur : aucun test avant la fin de l'epic).
+ * R01-T07 (#459) : rendu et décodage de la section de paiement, sans base.
  * Identités synthétiques ; comptes et références : exemples publiés. Le décodage du QR imprimé reste à qualifier sur un vrai lecteur.
  */
 const iban = 'CH9300762011623852957';
@@ -25,6 +30,28 @@ function planOf(input: PaymentSnapshot) {
   const result = paymentPlan(input);
   if (!result.ok) throw new Error(result.problems.map(item => item.code).join(','));
   return result.plan;
+}
+
+async function inspectPdf<T>(pdf: Buffer, inspect: (document: Awaited<ReturnType<typeof getDocument>['promise']>) => Promise<T>) {
+  const task = getDocument({ data: new Uint8Array(pdf), useSystemFonts: true });
+  try { return await inspect(await task.promise); }
+  finally { await task.destroy(); }
+}
+
+const mmToPt = 72 / 25.4;
+async function scanPrintedQr(document: Awaited<ReturnType<typeof getDocument>['promise']>, dpi: number) {
+  const page = await document.getPage(document.numPages);
+  const scale = dpi / 72;
+  const viewport = page.getViewport({ scale });
+  expect(viewport.width / scale / mmToPt).toBeCloseTo(210, 1);
+  expect(viewport.height / scale / mmToPt).toBeCloseTo(297, 1);
+  // SIX §3.5.2 : bord libre de 5 mm autour du QR de 46 mm, à 67 mm depuis la gauche.
+  const px = (mm: number) => Math.round(mm * mmToPt * scale);
+  const canvas = createCanvas(px(56), px(56));
+  const context = canvas.getContext('2d');
+  await page.render({ canvas: null, canvasContext: context as unknown as CanvasRenderingContext2D, viewport,
+    transform: [1, 0, 0, 1, -px(62), -px(297 - 105 + 17 - 5)] }).promise;
+  return decodeQr(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
 }
 
 describe('texte et pays', () => {
@@ -183,6 +210,57 @@ describe('document et courriel', () => {
     expect(plain.subarray(0, 5).toString()).toBe('%PDF-');
     expect(withQr.subarray(0, 5).toString()).toBe('%PDF-');
     expect(withQr.byteLength).toBeGreaterThan(plain.byteLength);
+  });
+
+  it('imprime la rue du destinataire même en l’absence de personne de contact', async () => {
+    const pdf = await renderInvoicePdf(model());
+    await inspectPdf(pdf, async document => {
+      const { items } = await (await document.getPage(1)).getTextContent();
+      expect(items.flatMap(item => 'str' in item ? [item.str] : [])).toContain('Rue des Lilas 2');
+      expect(await scanPrintedQr(document, 150)).toBeNull();
+    });
+  });
+
+  it('conserve le latin étendu et les caractères supplémentaires du jeu SIX dans la facture et le QR', async () => {
+    const extendedRecipient = { ...recipient, name: 'Auto-école Ła\u0328ka Șerban €', street: 'Rue du Crêt Ź 2' };
+    const payment = planOf(snapshot({ recipient: extendedRecipient })).data;
+    const pdf = await renderInvoicePdf(model({ recipient: extendedRecipient, payment }));
+    await inspectPdf(pdf, async document => {
+      const { items } = await (await document.getPage(1)).getTextContent();
+      const printed = items.flatMap(item => 'str' in item ? [item.str] : []);
+      expect(printed).toContain('Auto-école Łąka Șerban €');
+      expect(printed).toContain('Rue du Crêt Ź 2');
+      const qr = await scanPrintedQr(document, 150);
+      expect(qr?.data).toContain('S\nAuto-école Łąka Șerban €\nRue du Crêt Ź 2\n');
+    });
+  });
+
+  it.each([
+    [150, 'CH5800791123000889012', 'SCOR', 'RF36F202600001'],
+    [300, 'CH4431999123000889012', 'QRR', '000000000000000002026000014'],
+  ] as const)('décode le PDF A4 à %i ppp et vérifie les valeurs et la largeur de 46 mm', async (dpi, account, referenceType, reference) => {
+    // Comptes des exemples 4 et 2 de l’annexe A de SIX 2.4, avec le montant et le numéro de la facture de recette.
+    const payment = planOf(snapshot({ issuer: { ...issuer, iban: account } })).data;
+    const pdf = await renderInvoicePdf(model({ payment }));
+    await inspectPdf(pdf, async document => {
+      expect(document.numPages).toBe(1);
+      const qr = await scanPrintedQr(document, dpi);
+      expect(qr).not.toBeNull();
+      const { items } = await (await document.getPage(1)).getTextContent();
+      const printed = items.flatMap(item => 'str' in item ? [item.str] : []).filter(line => line.trim());
+      expect(printed[printed.indexOf('Total CHF') + 1]).toBe('400.00');
+      expect(qr!.data.split(/\r?\n/)).toEqual([
+        'SPC', '0200', '1', account,
+        'S', 'Drivy Exemple Sàrl', "Rue de l'Exemple", '1', '1000', 'Lausanne', 'CH',
+        '', '', '', '', '', '', '', '400.00', 'CHF',
+        'S', 'Auto-école des Lilas', 'Rue des Lilas 2', '', '1200', 'Genève', 'CH',
+        referenceType, reference, 'Facture F-2026-00001', 'EPD',
+      ]);
+      const { topLeftCorner, topRightCorner, bottomLeftCorner } = qr!.location;
+      const distanceMm = (a: typeof topLeftCorner, b: typeof topLeftCorner) => Math.hypot(a.x - b.x, a.y - b.y) * 25.4 / dpi;
+      expect(Math.abs(distanceMm(topLeftCorner, topRightCorner) - 46)).toBeLessThan(0.5);
+      expect(Math.abs(distanceMm(topLeftCorner, bottomLeftCorner) - 46)).toBeLessThan(0.5);
+    });
   });
 
   it('une longue facture passe à la page suivante au lieu de chevaucher la section', async () => {

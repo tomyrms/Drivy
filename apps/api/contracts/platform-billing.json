@@ -1565,6 +1565,9 @@
         "resend": {
           "type": "boolean"
         },
+        "uncertain": {
+          "type": "boolean"
+        },
         "ready": {
           "type": "boolean"
         },
@@ -1587,6 +1590,17 @@
             ],
             "additionalProperties": false
           }
+        },
+        "previewToken": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1597,8 +1611,10 @@
         "paymentMode",
         "amount",
         "resend",
+        "uncertain",
         "ready",
-        "problems"
+        "problems",
+        "previewToken"
       ],
       "additionalProperties": false
     },
@@ -1638,6 +1654,9 @@
             "resend": {
               "type": "boolean"
             },
+            "uncertain": {
+              "type": "boolean"
+            },
             "ready": {
               "type": "boolean"
             },
@@ -1660,6 +1679,17 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "previewToken": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1670,8 +1700,10 @@
             "paymentMode",
             "amount",
             "resend",
+            "uncertain",
             "ready",
-            "problems"
+            "problems",
+            "previewToken"
           ],
           "additionalProperties": false
         },
@@ -4360,12 +4392,17 @@
         },
         "resend": {
           "type": "boolean"
+        },
+        "previewToken": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [
         "operationId",
         "confirm",
-        "resend"
+        "resend",
+        "previewToken"
       ],
       "additionalProperties": false
     },
@@ -9033,6 +9070,7 @@
             "INVOICE_CREDITED",
             "INVOICE_DELIVERY_ACTIVE",
             "INVOICE_DELIVERY_CREDITED",
+            "INVOICE_DELIVERY_PREVIEW_CHANGED",
             "INVOICE_DELIVERY_RESEND_REQUIRED",
             "INVOICE_DELIVERY_SETTLED",
             "INVOICE_DOCUMENT_STALE",

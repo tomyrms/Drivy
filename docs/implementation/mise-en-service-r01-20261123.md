@@ -16,9 +16,9 @@ Aucune de ces valeurs ne va dans le dépôt, la CI ou les journaux.
 | Relances | Politique | Paliers (défaut 3, 15, 30 jours), délai de suspension (défaut 2 mois), avertissement (défaut 14 jours) |
 | Pendant une suspension | Conditions | Facturation poursuivie ou en pause |
 | Service de facturation | Hôte | Rôle de connexion membre de `drivy_billing_worker`, `BILLING_WORKER_DATABASE_URL` |
-| Envoi des factures | Hôte | Rôle membre de `drivy_billing_mailer`, `BILLING_MAIL_DATABASE_URL`, `BILLING_OUTBOX_KEY` (64 caractères hexadécimaux), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, identifiants SMTP, `BILLING_MAIL_FROM` |
+| Envoi des factures | Hôte | Rôle membre de `drivy_billing_mailer`, `BILLING_MAIL_DATABASE_URL`, `BILLING_OUTBOX_KEY` (64 caractères hexadécimaux), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, identifiants SMTP, `BILLING_MAIL_FROM`. `BILLING_MAIL_ENABLED=true` dans l'API et le service uniquement à l'étape 9. |
 
-Le homelab n'a pas de SMTP. Sans lui, les factures restent téléchargeables et l'envoi est refusé (`BILLING_MAIL_NOT_CONFIGURED`). Les rôles de groupe `drivy_billing_worker` et `drivy_billing_mailer`, que créent les migrations `20261117` et `20261119`, sont préparés avant les migrations par `infra/deploy/prepare-technical-roles.sql` (#499, étape 1 ci-dessous). Les rôles de connexion de ces deux services, membres de ces groupes, restent à créer à leur mise en service (étapes 6 et 9) : aucun script ne les prépare encore, contrairement à `prepare-invitation-mailer.sql`.
+L'envoi commercial est désactivé par défaut, y compris si le transport d'invitation existe. Dans ce cas, les factures restent téléchargeables et l'envoi est refusé (`BILLING_MAIL_NOT_CONFIGURED`). Le homelab n'a pas de SMTP. Les rôles de groupe `drivy_billing_worker` et `drivy_billing_mailer`, que créent les migrations `20261117` et `20261119`, sont préparés avant les migrations par `infra/deploy/prepare-technical-roles.sql` (#499, étape 1 ci-dessous). Les rôles de connexion de ces deux services, membres de ces groupes, restent à créer à leur mise en service (étapes 6 et 9) : aucun script ne les prépare encore, contrairement à `prepare-invitation-mailer.sql`.
 
 ## Mise en service progressive
 
@@ -32,7 +32,7 @@ Chaque étape attend l'accord du porteur et se contrôle avant la suivante.
 6. Lancer `billing:worker`. Politique toujours désactivée, il ne traite que les fiches dont la facturation planifiée est activée. Activer une seule fiche et contrôler un passage.
 7. Activer les rappels, sans suspension automatique. Observer au moins un cycle.
 8. Activer la suspension automatique en dernier, après relecture des écoles annoncées dans le tableau de bord.
-9. Lancer `billing:mail` seulement quand un SMTP de test a validé l'envoi, la reprise et l'état incertain.
+9. Après la recette de l'envoi, de la reprise et de l'état incertain sur un SMTP de test, activer `BILLING_MAIL_ENABLED=true` dans l'API et le service `billing:mail`, puis démarrer le service avec son rôle dédié.
 
 ## Surveillance et arrêt
 

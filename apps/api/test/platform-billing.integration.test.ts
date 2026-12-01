@@ -985,7 +985,7 @@ describe('règlements : journal et garde-fous', () => {
   });
 });
 
-// --- Documents PDF et envoi (R01-T07, #459). Écrit sans être exécuté. Aucun SMTP : transport injecté. Adresses et comptes synthétiques. -----
+// --- Documents PDF et envoi (R01-T07, #459). Transport injecté, adresses et comptes synthétiques. -----
 const invoicePath = (clientId: string, invoiceId: string) => `/v1/platform/clients/${clientId}/invoices/${invoiceId}`;
 const download = (clientId: string, invoiceId: string, revision?: number, subject: string | null = A) => app.inject({
   method: 'GET', url: `${invoicePath(clientId, invoiceId)}/document${revision ? `?revision=${revision}` : ''}`,
@@ -997,7 +997,9 @@ async function generated(clientId: string, invoiceId: string, status = 201) {
   return invoiceIn(response, invoice => invoice.id === invoiceId);
 }
 const preview = (clientId: string, invoiceId: string) => call(A, 'GET', `${invoicePath(clientId, invoiceId)}/delivery/preview`);
-const send = (clientId: string, invoiceId: string, resend = false) => bill(clientId, `/invoices/${invoiceId}/delivery`, { confirm: true, resend });
+const previewToken = async (clientId: string, invoiceId: string) => (await preview(clientId, invoiceId)).json().data?.previewToken ?? '0'.repeat(64);
+const send = async (clientId: string, invoiceId: string, resend = false) =>
+  bill(clientId, `/invoices/${invoiceId}/delivery`, { confirm: true, resend, previewToken: await previewToken(clientId, invoiceId) });
 async function queued(clientId: string, invoiceId: string, resend = false) {
   const response = await send(clientId, invoiceId, resend);
   expect(response.statusCode, response.body).toBe(201);
@@ -1103,6 +1105,15 @@ describe('documents PDF', () => {
     expect(await issued(clientId, draft.id)).toMatchObject({ number: `F-${year()}-00001` });
   });
 
+  it('émet et génère le PDF pour les adresses du jeu latin étendu SIX', async () => {
+    expect((await setIssuer({ ...issuerFields, legalName: 'Drivy Łąka Șerban Sàrl' })).statusCode).toBe(201);
+    const clientId = await billableClient();
+    await pool.query('UPDATE drivy.platform_client SET billing_city=$2 WHERE id=$1', [clientId, 'Ło\u0301dź']);
+    const draft = await prepared(clientId, { kind: 'INITIAL' });
+    await issued(clientId, draft.id);
+    expect((await generated(clientId, draft.id)).documents[0]).toMatchObject({ paymentMode: 'QR' });
+  });
+
   it('un avoir ne porte aucun ordre de paiement ; le document d’origine reste téléchargeable', async () => {
     await setIssuer();
     const { clientId, initial } = await invoicedClient();
@@ -1138,6 +1149,61 @@ describe('documents PDF', () => {
 });
 
 describe('envoi des factures', () => {
+  it('exige un nouvel aperçu si l’adresse de facturation change avant confirmation', async () => {
+    await setIssuer();
+    const { clientId, initial } = await invoicedClient();
+    const seen = (await preview(clientId, initial.id)).json().data;
+    expect(seen.to).toBe('marie@example.invalid');
+    await pool.query('UPDATE drivy.platform_client SET contact_email=$2 WHERE id=$1', [clientId, 'autre@example.invalid']);
+    const refused = await bill(clientId, `/invoices/${initial.id}/delivery`, { confirm: true, resend: false, previewToken: seen.previewToken });
+    expectProblem(refused, 409, 'INVOICE_DELIVERY_PREVIEW_CHANGED');
+    expect(await count('platform_invoice_delivery')).toBe(0);
+    const next = await queued(clientId, initial.id);
+    expect(next.recipientMasked).toBe('au***@example.invalid');
+  });
+
+  it('annule un courriel en attente quand son destinataire n’est plus le contact de facturation', async () => {
+    await setIssuer();
+    const { clientId, initial } = await invoicedClient();
+    const delivery = await queued(clientId, initial.id);
+    await pool.query('UPDATE drivy.platform_client SET contact_email=NULL WHERE id=$1', [clientId]);
+    const transport = smtp();
+    expect(await deliverOneInvoice(pool, billingMail, transport.factory)).toBe(false);
+    expect(transport.messages).toHaveLength(0);
+    expect(await deliveryRow(delivery.id)).toMatchObject({ status: 'CANCELLED', failure_code: 'CONTACT_CHANGED', payload: null });
+    expect(invoiceOf(await billing(clientId), initial.id)).toMatchObject({ sendStatus: 'NOT_SENT', balance: 40_000 });
+  });
+
+  it('bloque la reprise automatique si le contact change pendant une tentative', async () => {
+    await setIssuer();
+    const { clientId, initial } = await invoicedClient();
+    const delivery = await queued(clientId, initial.id);
+    const transport = smtpError({ responseCode: 451 });
+    expect(await deliverOneInvoice(pool, billingMail, () => ({
+      ...transport.factory(),
+      verify: async () => pool.query('UPDATE drivy.platform_client SET contact_email=NULL WHERE id=$1', [clientId]),
+    }))).toBe(true);
+    const revoked = await deliveryRow(delivery.id);
+    expect({ status: revoked.status, failureCode: revoked.failure_code, hasPayload: revoked.payload !== null })
+      .toEqual({ status: 'UNCERTAIN', failureCode: 'CONTACT_CHANGED', hasPayload: false });
+    expect(await deliverOneInvoice(pool, billingMail, transport.factory)).toBe(false);
+    expect(transport.messages).toHaveLength(0);
+  });
+
+  it('annule le QR devenu caduc si un règlement partiel est saisi pendant la vérification du transport', async () => {
+    await setIssuer();
+    const { clientId, initial } = await invoicedClient();
+    const delivery = await queued(clientId, initial.id);
+    const transport = smtp();
+    expect(await deliverOneInvoice(pool, billingMail, () => ({
+      ...transport.factory(),
+      verify: () => paid(clientId, { amount: 15_000, allocations: [{ invoiceId: initial.id, amount: 15_000 }] }),
+    }))).toBe(true);
+    expect(transport.messages).toHaveLength(0);
+    expect(await deliveryRow(delivery.id)).toMatchObject({ status: 'CANCELLED', failure_code: 'SETTLEMENT_CHANGED', payload: null });
+    expect(invoiceOf(await billing(clientId), initial.id)).toMatchObject({ sendStatus: 'NOT_SENT', balance: 25_000, dueOn: initial.dueOn });
+  });
+
   it('aperçu, file, acceptation, renvoi explicite : une acceptation ne règle rien', async () => {
     await setIssuer();
     const { clientId, initial } = await invoicedClient();
@@ -1188,7 +1254,7 @@ describe('envoi des factures', () => {
     await setIssuer();
     const { clientId, initial, period } = await invoicedClient();
     const version = (await billing(clientId)).version;
-    const body = { operationId: randomUUID(), confirm: true, resend: false };
+    const body = { operationId: randomUUID(), confirm: true, resend: false, previewToken: await previewToken(clientId, initial.id) };
     const url = `${invoicePath(clientId, initial.id)}/delivery`;
     const first = await call(A, 'POST', url, { body, version });
     const replay = await call(A, 'POST', url, { body, version });
@@ -1196,8 +1262,9 @@ describe('envoi des factures', () => {
     expect(await count('platform_invoice_delivery', `invoice_id='${initial.id}'`)).toBe(1);
 
     const current = (await billing(clientId)).version;
+    const periodToken = await previewToken(clientId, period.id);
     const raced = await Promise.all([A, B].map(as => call(as, 'POST', `${invoicePath(clientId, period.id)}/delivery`, {
-      body: { operationId: randomUUID(), confirm: true, resend: false }, version: current,
+      body: { operationId: randomUUID(), confirm: true, resend: false, previewToken: periodToken }, version: current,
     })));
     expect(raced.map(item => item.statusCode).sort()).toEqual([201, 409]);
     expect(await count('platform_invoice_delivery', `invoice_id='${period.id}'`)).toBe(1);
@@ -1270,6 +1337,10 @@ describe('envoi des factures', () => {
     expect((await preview(clientId, initial.id)).json().data.resend).toBe(true);
     expectProblem(await send(clientId, initial.id), 409, 'INVOICE_DELIVERY_RESEND_REQUIRED');
     expect((await queued(clientId, initial.id, true)).resendOf).toBe(delivery.id);
+    const refused = smtpError({ responseCode: 550 });
+    expect(await deliverOneInvoice(pool, billingMail, refused.factory)).toBe(true);
+    expect((await preview(clientId, initial.id)).json().data).toMatchObject({ resend: true, uncertain: true });
+    expectProblem(await send(clientId, initial.id), 409, 'INVOICE_DELIVERY_RESEND_REQUIRED');
   });
 
   it('un bail expiré donne une issue inconnue ; l’écriture tardive de l’ancien service est ignorée', async () => {
@@ -1313,7 +1384,7 @@ describe('envoi des factures', () => {
       const refused = await plain.inject({
         method: 'POST', url: `${invoicePath(clientId, initial.id)}/delivery`,
         headers: { authorization, 'idempotency-key': operationId, 'if-match': `"${(await billing(clientId)).version}"` },
-        payload: { operationId, confirm: true, resend: false },
+        payload: { operationId, confirm: true, resend: false, previewToken: '0'.repeat(64) },
       });
       expect(refused.statusCode, refused.body).toBe(409);
       expect(refused.json().code).toBe('BILLING_MAIL_NOT_CONFIGURED');
@@ -1349,6 +1420,7 @@ describe('documents et envois : garde-fous', () => {
     expect((await roleError('drivy_app', 'SELECT payload FROM drivy.platform_invoice_delivery'))?.code).toBe('42501');
     expect((await roleError('drivy_app', 'SELECT lease_id FROM drivy.platform_invoice_delivery'))?.code).toBe('42501');
     expect((await roleError('drivy_app', 'SELECT * FROM drivy.platform_invoice_delivery_claim()'))?.code).toBe('42501');
+    expect((await roleError('drivy_app', 'SELECT drivy.platform_invoice_delivery_can_send(NULL, NULL)'))?.code).toBe('42501');
     expect((await roleError('drivy_billing_mailer', 'SELECT id FROM drivy.platform_invoice_delivery'))?.code).toBe('42501');
     expect((await roleError('drivy_billing_mailer', 'SELECT id FROM drivy.platform_invoice_document'))?.code).toBe('42501');
   });

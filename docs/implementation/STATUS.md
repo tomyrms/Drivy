@@ -1,3 +1,10 @@
+## 1er décembre 2026 — R01-T07 : factures PDF avec QR suisse et envoi (#459)
+
+- Factures de #457 et règlements de #458 réutilisés. Le générateur conserve l’adresse complète du destinataire, avec ou sans nom de contact, et embarque Liberation Sans pour le latin étendu des directives SIX. Les PDF conservés gardent leurs octets et leur empreinte. Le QR est décodé depuis deux PDF A4 à 150 et 300 ppp selon les exemples SIX. [Preuves par critère](factures-pdf-20261119.md#qualification-du-1er-décembre-2026).
+- L’envoi demande la confirmation de l’aperçu présenté. Le changement de contact révoque les demandes en attente et le service relit le bail et le règlement avant de transmettre. Une tentative incertaine impose un renvoi explicite. L’activation nécessite `BILLING_MAIL_ENABLED=true`.
+- Exécuté avec Node 24 et PostgreSQL 17 : typage et builds de l’API et du web, suite web complète (1 147 réussites et un échec attendu), suites PDF, envoi, facturation et isolation. Les essais d’envoi du lot utilisent uniquement un transport injecté.
+- Restent à la mise en service : émetteur, compte et fiscalité réels, recette papier et lecture avec une application bancaire, configuration du rôle de connexion et du transport SMTP. Aucun déploiement ni déclenchement de facturation réelle.
+
 ## 1er décembre 2026 — R01-T06 : règlements manuels et soldes par école (#458)
 
 - La saisie, l'affectation, la correction et la régularisation des règlements étaient déjà sur `master`. Ce lot qualifie chaque critère sur PostgreSQL et corrige un écart : un règlement qui solde ferme aussitôt les alertes de retard de la facture, sans attendre le passage planifié (migration `20261201_platform_payment_settlement_alerts.sql`). [Preuves par critère](reglements-20261118.md#qualification-du-1er-décembre-2026-458).

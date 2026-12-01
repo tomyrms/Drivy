@@ -34,8 +34,9 @@ async function harness(platformGateway: PlatformGateway) {
     const state = store.get(cookie.split('=')[1])!.login!.state;
     const response = await app.inject({ url: `/app/bff/callback?code=synthetic&state=${state}`, headers: { cookie } });
     cookie = cookieFrom(response.headers['set-cookie']);
+    csrf = (await app.inject({ url: '/app/bff/session', headers: { cookie } })).json().csrfToken;
   };
-  return { login, get: (path: string) => app.inject({ url: `/app/bff/${path}`, headers: { cookie } }) };
+  return { login, post, get: (path: string) => app.inject({ url: `/app/bff/${path}`, headers: { cookie } }) };
 }
 
 test('le navigateur envoie école, période et échéance, jamais une date incomplète', () => {
@@ -73,4 +74,32 @@ test('le relais reconstruit la requête des factures et refuse une borne invalid
   for (const bad of ['dueFrom=demain', 'dueTo=2026-2-28', 'echeance=2026-02-01', 'clientId=pas-un-uuid']) {
     const before = calls.length; expect((await h.get(`platform/invoices?${bad}`)).statusCode, bad).toBe(400); expect(calls).toHaveLength(before);
   }
+});
+
+test('le relais conserve la confirmation d’aperçu et exige sa présence pour demander l’envoi', async () => {
+  const path = `platform/clients/${randomUUID()}/invoices/${randomUUID()}/delivery`;
+  const calls: PlatformRequest[] = [];
+  const previewToken = 'ab'.repeat(32);
+  const h = await harness(async command => {
+    calls.push(command);
+    if (command.method === 'GET') return { status: 200, body: { data: {
+      to: 'ecole@example.invalid', subject: 'Facture de recette', text: 'Bonjour', fileName: 'facture.pdf',
+      paymentMode: 'QR', amount: 40_000, resend: true, uncertain: true, ready: true, previewToken, problems: [],
+    } } };
+    return { status: 409, body: { code: 'INVOICE_DELIVERY_PREVIEW_CHANGED' } };
+  });
+  await h.login();
+  const seen = await h.get(`${path}/preview`);
+  expect(seen.statusCode).toBe(200);
+  expect(seen.headers['cache-control']).toBe('no-store');
+  expect(seen.json().data.previewToken).toBe(previewToken);
+  expect(seen.json().data.uncertain).toBe(true);
+
+  const body = { operationId: randomUUID(), version: 4, confirm: true, resend: false };
+  expect((await h.post(path, body)).statusCode).toBe(400);
+  expect(calls).toHaveLength(1);
+  const stale = await h.post(path, { ...body, previewToken });
+  expect(stale.statusCode).toBe(409);
+  expect(stale.json().code).toBe('INVOICE_DELIVERY_PREVIEW_CHANGED');
+  expect(calls[1]).toMatchObject({ path: `/v1/${path}`, ifMatch: '"4"', body: { operationId: body.operationId, confirm: true, resend: false, previewToken } });
 });

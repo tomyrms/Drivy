@@ -31,8 +31,8 @@ export function qrText(value: string): string {
   return value.normalize('NFC').replace(/[\u2019\u2018]/g, '\'').replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-')
     .replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
 }
-/** Intersection du jeu des directives et de WinAnsi, seul codage de la police PDF standard. */
-const allowed = /^[\u0020-\u007E\u00A0-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u20AC]*$/;
+/** Jeu UTF-8 autorisé par les directives SIX v2.4 (§4.1.1). */
+const allowed = /^[\u0020-\u007E\u00A0-\u017F\u0218-\u021B\u20AC]*$/;
 export const qrFieldOk = (value: string | null | undefined, max: number): value is string =>
   typeof value === 'string' && value.length >= 1 && value.length <= max && allowed.test(value);
 const textOk = (value: string | null | undefined, max: number) => typeof value === 'string' && qrFieldOk(qrText(value), max);

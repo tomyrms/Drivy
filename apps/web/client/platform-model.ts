@@ -273,7 +273,8 @@ export const platformBillingSchema = z.object({
 export const platformBillingResult = z.object({ data: platformBillingSchema });
 export const platformInvoiceResult = z.object({ data: platformInvoiceSchema });
 export const platformDeliveryPreviewResult = z.object({ data: z.object({ to: optionalLabel(254), subject: label(300), text: label(4000), fileName: label(80), paymentMode: z.enum(['QR', 'NONE']),
-  amount: cents, resend: z.boolean(), ready: z.boolean(), problems: z.array(z.object({ code: z.string().max(64), message: label(300) })).max(10) }) });
+  amount: cents, resend: z.boolean(), uncertain: z.boolean(), ready: z.boolean(), previewToken: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  problems: z.array(z.object({ code: z.string().max(64), message: label(300) })).max(10) }) });
 export type PlatformDeliveryPreview = z.infer<typeof platformDeliveryPreviewResult>['data'];
 export const platformInvoicePageResult = z.object({ data: z.object({ items: z.array(platformInvoiceSchema).max(100), total: z.number().int().min(0),
   limit: z.number().int().min(1), offset: z.number().int().min(0), today: isoDay }) });
@@ -503,6 +504,7 @@ const reasonLabels: Record<string, string> = {
   INVOICE_QR_INVALID: 'QR non valide',
   INVOICE_DOCUMENT_STALE: 'Document modifié',
   INVOICE_DELIVERY_CREDITED: 'Facture créditée',
+  INVOICE_DELIVERY_PREVIEW_CHANGED: 'Aperçu à actualiser',
   INVOICE_DELIVERY_SETTLED: 'Facture déjà réglée',
   INVOICE_DELIVERY_ACTIVE: 'Envoi déjà en cours',
   INVOICE_DELIVERY_RESEND_REQUIRED: 'Renvoi à confirmer',
@@ -820,6 +822,7 @@ const failures: Record<string, string> = {
   INVOICE_QR_INVALID: 'Cette facture ne permet pas un ordre de paiement cohérent.',
   INVOICE_DOCUMENT_STALE: 'Le document a changé. Rechargez la fiche.',
   INVOICE_DELIVERY_CREDITED: 'Cette facture est créditée. Envoyez l’avoir.',
+  INVOICE_DELIVERY_PREVIEW_CHANGED: 'L’envoi a changé. Revenez à la facture et ouvrez un nouvel aperçu.',
   INVOICE_DELIVERY_SETTLED: 'Cette facture est déjà réglée au moins en partie : son QR ne correspond plus au solde.',
   INVOICE_DELIVERY_ACTIVE: 'Un envoi de cette facture est déjà en cours.',
   INVOICE_DELIVERY_RESEND_REQUIRED: 'Cette facture a peut-être déjà été envoyée. Confirmez le renvoi.',

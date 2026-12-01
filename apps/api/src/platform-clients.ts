@@ -129,6 +129,7 @@ export function registerPlatformClients(app: FastifyInstance, options: { pool: P
       kind: 'UPDATE_PLATFORM_CLIENT', operationId, expectedVersion: expected, body: { id, ...content },
       refusal: { action: 'UPDATE_PLATFORM_CLIENT', subject: { type: 'PlatformClient', id } }, context: opening,
     }, async (db, actor) => {
+      await lockClient(db, id);
       const row = (await db.query<{ school_id: string | null; version: number }>('SELECT school_id,version FROM drivy.platform_client WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!row) throw notFound();
       if (row.version !== expected) throw versionConflict();

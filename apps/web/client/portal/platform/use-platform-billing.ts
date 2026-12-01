@@ -131,8 +131,10 @@ export function usePlatformBilling({ session, perform, reload, clearError, clien
   // --- PDF et envoi (R01-T07) : rien ici ne touche au paiement ni à l'échéance ; l'écran reste sur la facture relue. ---
   const generateDocument = (invoice: PlatformInvoice) =>
     perform(() => write(`document:${invoice.id}`, `invoices/${invoice.id}/document`, {}, { kind: 'invoice', invoice }));
-  const sendInvoice = (invoice: PlatformInvoice, resend: boolean) =>
-    perform(() => write(`delivery:${invoice.id}`, `invoices/${invoice.id}/delivery`, { confirm: true, resend }, { kind: 'invoice', invoice }));
+  const sendInvoice = (invoice: PlatformInvoice) => perform(async () => {
+    if (!preview?.ready || !preview.previewToken) return;
+    await write(`delivery:${invoice.id}`, `invoices/${invoice.id}/delivery`, { confirm: true, resend: preview.resend, previewToken: preview.previewToken }, { kind: 'invoice', invoice });
+  });
   const openDelivery = (invoice: PlatformInvoice) => perform(async () => {
     const result = await request(`platform/clients/${invoice.clientId}/invoices/${invoice.id}/delivery/preview`, platformDeliveryPreviewResult);
     start({ kind: 'delivery', invoiceId: invoice.id });
