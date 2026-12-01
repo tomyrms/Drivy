@@ -1,10 +1,67 @@
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
-- Branche `tomyrms/drivy-ui-messages-ios`, rebasée sur `master` (14c7999b). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.
+- Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (673fab5d, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.
 - Corrigé : compteur de non-lus (`onAccent` sur `accentFill`, en sourdine `text` sur `surfaceMuted`) ; tutoiement dans Messages, le sondage, l'entrée de l'école et le workspace (« Toi » remplace « Vous » comme auteur) ; « Fermer » en `.cancellationAction` (Profil du membre, Votes, Rechercher, invitations) ; erreurs de Messages et du bandeau d'annulation via `SchoolErrorNotice` ou `DrivyInlineMessage(tone: .danger)` ; jetons `DrivyLayout.wideBreakpoint` (1024) et `wideMaxWidth` (1248) pour bilan, agenda, formation et récapitulatif ; littéraux de Messages remplacés par les jetons ; libellés d'annulation unifiés (« Continuer la saisie », « Garder … », « Poursuivre la leçon »). DESIGN.md mis à jour.
 - Écarté : le constat 10 (impersonnel pour le personnel) contredit DESIGN.md § Rédaction, qui impose le tutoiement au moniteur. Le `localizedDescription` de `MessagingFailure` est déjà rédigé en français : pas de message brut.
 - Restes notés : états d'échec propres aux bulles, erreur de livraison du composeur, mode lecture seule et boîte des signalements gardent leur forme actuelle ; rayons du composeur (22) et des suggestions (14) inchangés.
 - **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad sur les suites touchées, notée dans la PR) ; contrôle à l'œil en clair et en sombre ; sur appareil et avec VoiceOver. Le seuil 1024 ne change rien sur l'iPad Air 11 portrait de la CI ; seul Stage Manager ou le paysage 11 pouces bascule différemment.
+
+## 1er décembre 2026 — R01-T09 : rappels d'impayé par courriel, qualification des relances (#461)
+
+- Branche `tomyrms/drivy-461-impayes-suspension`. Le socle des relances et de la suspension était dans master. Cette branche ajoute le canal qui manquait et qualifie le tout. La note [relances-suspension-20261121.md](relances-suspension-20261121.md) est à jour.
+- **API.** La migration `20261202_platform_dunning_mail.sql` fait passer rappels et avertissement par le service d'envoi des factures (`billing:mail`, #459) :
+  - politique `mailEnabled`, fausse par défaut et liée aux rappels ;
+  - un courriel au plus par étape, adressé au contact de facturation de la fiche ;
+  - texte rendu à l'envoi, sans pièce jointe ni donnée de paiement ;
+  - autorisation relue juste avant l'envoi : dette soldée, arrêt, suspension, étape plus récente ou adresse changée ;
+  - issue incertaine jamais rejouée, bail perdu qui devient incertain, reprise différée d'un serveur injoignable, file expirée au bout de deux jours.
+- **Échecs et suspension.** Chaque échec ouvre l'alerte de remise de l'étape. Un avertissement dont le courriel a échoué retient la suspension automatique jusqu'à une confirmation motivée. Le contrat `platform-dunning.json` est régénéré ; l'OpenAPI canonique 3.11.0 n'est pas modifié.
+- **Web.** Interrupteur « Envoyer aussi par courriel » dans la politique, état du courriel de chaque étape dans l'historique, et alerte renommée « Relance non remise ». La passerelle relaie les nouveaux champs ; aucune route nouvelle.
+- **Rien n'est activé.** Aucun déploiement, aucun SMTP ni aucun e-mail envoyé. Aucune relance ni suspension réelle n'est en marche.
+- **Exécuté sur le poste**, avec PostgreSQL 17 :
+  - relances : 28 tests sur 28, dont 6 de courriel ;
+  - `billing-mail.test.ts` : 22 sur 22 ;
+  - suite API complète : 1 569 tests réussis et 8 ignorés (130 fichiers). Les 6 échecs viennent de l'environnement, que la CI fournit : `psql` absent pour `example-data-provisioning`, Mailpit absent pour `g1c`, Node 24 requis pour `course-worker-process` ;
+  - `course-upgrade` échouait parce que la nouvelle migration dépend d'une migration que ce test diffère. Elle est désormais différée avec elle, et le test passe ;
+  - typage API et web, build web, génération du contrat ;
+  - suite web : 1 170 réussites et un échec attendu. Les 2 échecs de `pending-recovery-106` viennent de `playwright-core`, absent d'`infra/dev`.
+- **Reste à essayer à la main** :
+  - envoi par un vrai serveur SMTP, avec l'accord du porteur ;
+  - console des relances dans un navigateur, au clavier et au lecteur d'écran ;
+  - notification push réelle ;
+  - refus d'une opération nouvelle sur un appareil, pendant une suspension.
+
+## 1er décembre 2026 — Homelab : release 14c7999b, messagerie rouverte
+
+- **Déployé sur le homelab** : release `14c7999b`, après `f043dff1`, avec les données en place et sans remise à zéro. Trois migrations appliquées (81 → 84) : `20261201_commercial_activation_guards`, `20261201_platform_invoice_delivery_confirmation` et `20261201_platform_payment_settlement_alerts`. `prepare-technical-roles.sql` (#499) est passé sans erreur sur les rôles existants. Sauvegardes préalables, toutes restaurées pour essai à l'identique : `drivy_refonte`, `drivy_identity` et l'export du realm `drivy`. Copies locales dans `.local/backups/`.
+- **Messagerie** : depuis la remise à zéro du 30 novembre, `MESSAGING_QUALIFICATION_SCHOOL_IDS` désignait encore l'ancienne école. Toute route de messagerie de Luc auto école répondait donc 503 `MESSAGING_NOT_ENABLED`. La liste porte maintenant l'école recréée. `api.env` a été copié daté sous `/root` et seul le service API a été redémarré. La procédure de remise à zéro (`donnees-fictives-remise-a-zero.md`) comporte désormais cette étape.
+- **Exécuté** :
+  - `/app` répond 200 avec la nouvelle build, et luc se connecte par le formulaire jusqu'à l'espace école et sa section Abonnement ;
+  - `/app/plateforme` refuse l'accès à luc ;
+  - messagerie : 401 sans session, et 200 en session luc (jeton du client natif) pour les conversations, les signalements et les contacts ;
+  - quatre services actifs, NRestarts 0, journaux sans erreur.
+- **Non vérifié** : l'espace plateforme connecté (onglets Offres, Écoles, Factures) faute de compte opérateur d'essai, à faire par le porteur. Aucun message n'a été envoyé dans la messagerie, et aucune facturation ni aucun e-mail n'est activé.
+
+
+## 1er décembre 2026 — R08-T05 : qualification multi-écoles, migration et réinitialisations (#470)
+
+- Chacun des neuf scénarios de #470 est relié à sa preuve, ou à la limite qui reste, dans la [note de qualification](r08-qualification-470-20261201.md).
+- **Ajouté sur PostgreSQL** (`observation-r08-qualification`) :
+  - **Rôles révoqués ou rétrogradés.** Un administrateur rétrogradé moniteur perd la politique et le reset imposé, mais garde son ordre. Une adhésion révoquée ferme l'école : lecture 403, écritures et rejeu 404. Le compte et les observations ne sont pas effacés, l'autre école lit les mêmes préférences, et les gestes de l'école quittée ne sont plus relus. À la réintégration, tout est retrouvé.
+  - **Deux appareils en même temps**, depuis A et depuis B : une écriture passe, l'autre reçoit 412, sans fusion.
+  - **Reset de présentation et reset d'apprentissage simultanés** : jamais un mélange des deux.
+  - **Leçon en cours pendant des changements à distance** : la leçon, les observations et le bilan sont inchangés, et la file d'observations est reçue en entier.
+- **Ajouté sur la migration** : relancer le migrateur ne rejoue rien.
+- **Corrigé côté web.** L'éditeur des accès proposait encore l'ancien droit « Gérer les signalements », qui n'ouvre plus rien depuis la décision 3 du 11 novembre. Un membre qui ne portait que lui voyait un bloc vide. Le droit n'est plus proposé ni montré comme un accès effectif ; un membre qui le porte le garde tel quel.
+- **Limite documentée, non corrigée** : le rang d'un geste livré après une file hors ligne est celui de la palette actuelle du serveur, pas celui affiché au moment du geste. Seul l'indice de position du classement intelligent est touché ; aucune observation n'est perdue.
+- **Exécuté sur le poste**, avec PostgreSQL 17 :
+  - suite de qualification R08 : 10 tests sur 10 ; migration : 7 sur 7 ;
+  - suite API complète : 1 549 tests réussis et 7 ignorés (130 fichiers), après rebase. Les 6 échecs viennent de l’environnement, que la CI fournit : `psql` absent pour `example-data-provisioning`, Mailpit absent pour `g1c`, Node 24 requis pour `course-worker-process`. Les cinq fichiers R08 passent 59 sur 59, et la qualification est stable sur 3 passes ;
+  - typage API et web ; build web ;
+  - suite web : 1 148 tests réussis et 1 échec attendu, après installation de `infra/dev` (`playwright-core`).
+  - après le rebase sur `14c7999b` (#515) : typage web, suite web (1 155 tests réussis et 1 échec attendu) et build web, rejoués.
+- **iPhone et iPad** : après la fusion de #492 (`8a929945`) et le rebase, la suite `SchoolObservationPreferencesUITests` passe 8 tests sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4), sur `b11cdf98` ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). C'est une preuve sur simulateur, pas sur appareil. Depuis, master n'a changé que le web et la documentation : les arbres `apps/ios` et `apps/api` de la tête rebasée sont identiques à ceux de `b11cdf98` (`git rev-parse <sha>:apps/ios`), la preuve iOS vaut donc pour elle sans nouveau run.
+- **Reste** : les essais du porteur sur appareil sont listés dans la note : VoiceOver, glisser, hors ligne réel, clair et sombre, vraie école libre puis imposée. Rien n'est déployé.
 
 ## 1er décembre 2026 — Web : échelle typographique et titre de page (audit de cohérence, chantier 1)
 
@@ -22,6 +79,13 @@
   - cibles de Pilotage mesurées à 44 × 44 px.
 - Restent : le planning (`agenda/presentation.tsx`) garde sa propre copie, avec un état périmé. Rien n'a été vu avec un vrai lecteur d'écran ni sur le portail déployé.
 
+
+## 1er décembre 2026 — R01-T08 : espace abonnement, factures et demandes de l'école (#460)
+
+- Qualification de la rubrique, des routes et de la migration déjà sur `master`. Le tarif contractuel et la remise limitée à ses premières périodes sont lisibles, ainsi que les montants programmés. Le refus de téléchargement indique le problème d'accès. Le test natif vérifie la destination web et l'accès réservé à l'administration. [Preuves par critère](espace-abonnement-20261120.md#qualification-du-1er-décembre-2026).
+- Ajouté : droits conservés d'une école suspendue ou à l'essai terminé, réponse perdue reprise par le reçu (API) ; rendus des états vide, suspendu, en attente, confirmé, refusé et résilié (web) ; e2e navigateur de l'école avec facture émise, échec puis réussite du téléchargement, changement d'offre refusé sans effet sur les modules, réponse perdue, retrait, résiliation en attente puis confirmée.
+- Exécuté avec Node 24 et PostgreSQL 17 : `school-subscription` (22 cas) et sept suites commerciales, de facturation et de contrat (210 cas au total), typage et build de l'API et du web, suite web complète (1 167 réussites et un échec attendu), typage ciblé du scénario navigateur. E2e navigateur et tests Swift dans la CI de la PR #512.
+- Reste : réception push sur appareil, passe lecteur d'écran, ouverture depuis un iPhone et un iPad physiques. Aucun déploiement, aucune facturation réelle, aucun courriel.
 
 ## 1er décembre 2026 — R01-T07 : factures PDF avec QR suisse et envoi (#459)
 

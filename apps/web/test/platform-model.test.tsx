@@ -7,7 +7,7 @@ import {
   platformAssignmentPreviewResult, platformClientDetailResult, platformClientsResult, platformEntitlementsResult, platformFailure, platformFailureKind,
   platformInvitationsResult, platformIssuedCodeResult, platformIssuedResult, platformJournalResult, platformMeResult, platformModulesResult, platformOffersResult,
   platformOperatorsResult, platformPendingCodeResult, platformPreviewResult, platformRoutes, platformUnattachedResult, preparationLabel, reasonLabel, reasonProblem,
-  rightLabel, sameModules, schoolStatusLabel, setupProgress,
+  rightLabel, sameModules, schoolStatusLabel, setupProgress, dunningMailLabel, platformDunningPolicyResult, platformDunningViewResult, alertKindLabel,
   type PlatformClient, type PlatformClientDetail, type PlatformJournalEntry,
 } from '../client/platform-model';
 import { RequestFailure } from '../client/protocol';
@@ -578,5 +578,33 @@ describe('offres et droits : affichage', () => {
 
   it('tant que les droits ne sont pas lus, la fiche n’invente rien', () => {
     expect(renderToStaticMarkup(<RightsPanel state={rightsState(null)} client={detail} />)).toBe('');
+  });
+});
+
+describe('relances par courriel (#461)', () => {
+  const policy = { remindersEnabled: true, mailEnabled: true, autoSuspend: false, reminderDays: [10, 30], suspensionMonths: 2, warningDays: 14, trialAlertDays: 7,
+    version: 2, updatedAt: '2026-12-01T08:00:00.000Z', updatedByName: null };
+  it('lit la politique avec le courriel, et refuse une politique sans l’interrupteur', () => {
+    expect(platformDunningPolicyResult.safeParse({ data: policy }).success).toBe(true);
+    const { mailEnabled: _mail, ...older } = policy;
+    expect(platformDunningPolicyResult.safeParse({ data: older }).success).toBe(false);
+  });
+  it('dit l’état du courriel d’une étape, sa cause d’échec et l’adresse masquée seulement', () => {
+    expect(dunningMailLabel({ status: 'ACCEPTED', recipientMasked: 'ma***@example.invalid', attempts: 1, failureCode: null, acceptedAt: '2026-12-01T08:00:00.000Z' }))
+      .toBe('courriel accepté par le serveur · ma***@example.invalid');
+    expect(dunningMailLabel({ status: 'FAILED', recipientMasked: null, attempts: 0, failureCode: 'NO_RECIPIENT', acceptedAt: null })).toBe('courriel échec · aucune adresse');
+    expect(dunningMailLabel({ status: 'FAILED', recipientMasked: 'ma***@example.invalid', attempts: 2, failureCode: 'SMTP_REJECTED', acceptedAt: null }))
+      .toBe('courriel échec · refusé par le serveur · ma***@example.invalid');
+    expect(alertKindLabel('DELIVERY_FAILED')).toBe('Relance non remise');
+  });
+  it('refuse un dossier dont le courriel sort du contrat', () => {
+    const state = { overdue: false, hold: false, exceptionId: null, invoiceId: null, invoiceNumber: null, dueOn: null, balance: null, months: null, baseOn: null,
+      cycle: 0, warningStepId: null, warningDelivery: null, warningOn: null, suspensionOn: null, suspensionDue: false, daysLate: 0, nextReminderOn: null };
+    const view = (mail: unknown) => ({ data: { today: '2026-12-01', state, recipients: 1, mailRecipient: 'ma***@example.invalid', exceptions: [], suspensions: [], version: 1,
+      steps: [{ id, kind: 'REMINDER', invoiceNumber: 'F-2026-0001', dueOn: '2026-10-01', offsetDays: 10, plannedOn: '2026-10-11', doneOn: '2026-10-11', status: 'RECORDED',
+        suspensionOn: null, recipientCount: 1, delivery: 'SENT', confirmedAt: null, confirmedByName: null, confirmReason: null, mail }] } });
+    const parsed = platformDunningViewResult.safeParse(view(null));
+    expect(parsed.success ? null : parsed.error.issues).toBeNull();
+    expect(platformDunningViewResult.safeParse(view({ status: 'SENT', recipientMasked: null, attempts: 0, failureCode: null, acceptedAt: null })).success).toBe(false);
   });
 });

@@ -71,4 +71,21 @@ struct SchoolEntryDestinationTests {
         #expect(parts.queryItems == [URLQueryItem(name: "focus", value: "school-gps")])
         #expect(parts.fragment == nil && parts.user == nil && parts.password == nil)
     }
+
+    /// #460 : la rubrique Abonnement s’ouvre sur le portail web, sans copie Swift, pour l’administration seule, y compris école archivée.
+    @Test func subscriptionOpensTheWebSectionForTheAdministrationOnly() throws {
+        let school = UUID(uuidString: "AAAAAAAA-1111-4111-8111-111111111111")!
+        let configuration = AppConfiguration(apiBaseURL: URL(string: "https://drivy.example.test:8443/refonte")!,
+            issuer: URL(string: "https://identity.example.test")!, clientID: "drivy-apple", redirectURL: AppConfiguration.callback)
+        let url = try #require(configuration.subscriptionManagementURL(schoolID: school))
+        #expect(url.absoluteString == "https://drivy.example.test:8443/app/gestion/aaaaaaaa-1111-4111-8111-111111111111/abonnement")
+        let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        #expect(parts.queryItems == nil && parts.fragment == nil && parts.user == nil && parts.password == nil)
+        for roles in [["ADMIN"], ["ADMIN", "INSTRUCTOR"], ["ADMIN", "LEARNER"]] {
+            #expect(SchoolEntryDestination.showsSubscription(roles: roles))
+        }
+        for roles in [["INSTRUCTOR"], ["LEARNER"], ["INSTRUCTOR", "LEARNER"], []] {
+            #expect(!SchoolEntryDestination.showsSubscription(roles: roles))
+        }
+    }
 }

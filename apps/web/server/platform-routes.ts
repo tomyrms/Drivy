@@ -334,7 +334,7 @@ const billingRunResult = z.object({ data: z.union([z.object({ skipped: z.literal
 // --- Relances et suspension (R01-T09) : la passerelle relaie ce que l'API a calculé, sans rien en déduire. ---
 const dunningMonths = z.number().int().min(1).max(24);
 const dunningCount = z.number().int().min(0);
-const dunningPolicySchema = z.object({ remindersEnabled: z.boolean(), autoSuspend: z.boolean(), reminderDays: z.array(z.number().int().min(1).max(365)).min(1).max(6),
+const dunningPolicySchema = z.object({ remindersEnabled: z.boolean(), mailEnabled: z.boolean(), autoSuspend: z.boolean(), reminderDays: z.array(z.number().int().min(1).max(365)).min(1).max(6),
   suspensionMonths: z.number().int().min(1).max(12), warningDays: z.number().int().min(3).max(28), trialAlertDays: z.number().int().min(1).max(30),
   version: z.number().int().min(1), updatedAt: iso, updatedByName: nullableText(200) });
 const dunningStateSchema = z.object({ overdue: z.boolean(), hold: z.boolean(), exceptionId: z.uuid().nullable(), invoiceId: z.uuid().nullable(),
@@ -348,7 +348,8 @@ const suspensionSchema = z.object({ id: z.uuid(), cause: token, origin: token, s
   liftReason: nullableText(500), liftedByName: nullableText(200) });
 const dunningStepSchema = z.object({ id: z.uuid(), kind: token, invoiceNumber: text(64), dueOn: isoDay, offsetDays: dunningCount, plannedOn: isoDay, doneOn: isoDay,
   status: token, suspensionOn: isoDay.nullable(), recipientCount: dunningCount, delivery: token, confirmedAt: iso.nullable(), confirmedByName: nullableText(200),
-  confirmReason: nullableText(500) });
+  confirmReason: nullableText(500), mail: z.object({ status: token, recipientMasked: nullableText(254), attempts: z.number().int().min(0).max(5),
+    failureCode: nullableText(40), acceptedAt: iso.nullable() }).nullable() });
 const dunningPolicyResult = z.object({ data: dunningPolicySchema });
 // Tableau de bord commercial (R01-T10) : relayé tel quel, sans aucun champ hors de cette liste.
 const dashboardCents = z.number().int().min(0), dashboardDay = z.iso.date();
@@ -367,14 +368,14 @@ const dashboardResult = z.object({ data: z.object({ today: dashboardDay, from: d
   preparations: z.object(Object.fromEntries(dashboardPreparationKeys.map(key => [key, dashboardCents]))).strict(),
   truncated: z.boolean(), clients: z.array(dashboardClient).max(500) }).strict(), requestId: z.string().optional(), serverTime: z.iso.datetime() });
 const dashboardParams = z.object({ from: z.iso.date(), to: z.iso.date() }).strict();
-const dunningViewResult = z.object({ data: z.object({ today: isoDay, state: dunningStateSchema, recipients: dunningCount,
+const dunningViewResult = z.object({ data: z.object({ today: isoDay, state: dunningStateSchema, recipients: dunningCount, mailRecipient: nullableText(254),
   exceptions: z.array(dunningExceptionSchema).max(20), suspensions: z.array(suspensionSchema).max(20), steps: z.array(dunningStepSchema).max(40),
   version: z.number().int().min(1) }) });
 const commercialAlertsResult = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid(), clientId: z.uuid(), clientName: text(200), kind: token,
   invoiceNumber: nullableText(64), onDate: isoDay.nullable(), openedAt: iso })).max(100) }) });
 const dunningRunResult = z.object({ data: z.union([z.object({ skipped: z.literal(true) }),
   z.object({ skipped: z.literal(false), today: isoDay, clients: dunningCount, reminders: dunningCount, warnings: dunningCount, suspended: dunningCount,
-    lifted: dunningCount, failed: dunningCount })]) });
+    lifted: dunningCount, failed: dunningCount, mailsExpired: dunningCount })]) });
 
 // --- État de session : un code émis et une acceptation en cours appartiennent au compte qui les a lancés. ---
 export type PlatformInviteState = { operationId: string; email: string; validityDays?: number; code: string; busy?: boolean };
@@ -460,10 +461,11 @@ const revisionCommand = z.object({ operationId: uuid, version: versionField, act
   response: longText }).strict();
 const noticesReadCommand = z.object({ operationId: uuid, ids: z.array(uuid).min(1).max(50) }).strict();
 // Relances (R01-T09) : la politique et le dossier d'une fiche partent sous leur version ; l'API revalide chaque borne et chaque règle.
-const dunningPolicyCommand = z.object({ operationId: uuid, version: versionField, remindersEnabled: z.boolean(), autoSuspend: z.boolean(),
+const dunningPolicyCommand = z.object({ operationId: uuid, version: versionField, remindersEnabled: z.boolean(), mailEnabled: z.boolean(), autoSuspend: z.boolean(),
   reminderDays: z.array(z.number().int().min(1).max(365)).min(1).max(6), suspensionMonths: z.number().int().min(1).max(12),
   warningDays: z.number().int().min(3).max(28), trialAlertDays: z.number().int().min(1).max(30) }).strict()
   .refine(value => !value.autoSuspend || value.remindersEnabled)
+  .refine(value => !value.mailEnabled || value.remindersEnabled)
   .refine(value => value.reminderDays.every((item, index, all) => index === 0 || item > all[index - 1]!));
 const dunningExceptionCommand = z.object({ operationId: uuid, version: versionField, kind: z.enum(['DELAY', 'HOLD']),
   suspensionMonths: z.number().int().min(1).max(24).optional(), endsOn: day, reason: commercialReason }).strict()

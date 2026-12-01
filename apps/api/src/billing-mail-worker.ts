@@ -1,9 +1,12 @@
 import { Pool } from 'pg';
 import { setTimeout } from 'node:timers/promises';
-import { billingMailConfig, deliverOneInvoice } from './billing-mail.js';
+import { billingMailConfig, deliverOneDunningMail, deliverOneInvoice } from './billing-mail.js';
 import { guardPool } from './database.js';
 
-/** Service d'envoi des factures (R01-T07, #459). Rôle sans droit de table ; aucun contenu ni adresse dans ses journaux. */
+/**
+ * Service d'envoi des factures (R01-T07, #459) et des rappels d'impayé (R01-T09, #461). Rôle sans droit de table ; aucun contenu ni adresse
+ * dans ses journaux. Il ne démarre que si `BILLING_MAIL_ENABLED=true`.
+ */
 async function run() {
   const config = billingMailConfig();
   if (!config || !process.env.BILLING_MAIL_DATABASE_URL) throw new Error('Configuration absente.');
@@ -17,7 +20,8 @@ async function run() {
     process.on('SIGINT', () => { stopping = true; });
     while (!stopping) {
       try {
-        const processed = await deliverOneInvoice(pool, config);
+        const invoice = await deliverOneInvoice(pool, config);
+        const processed = await deliverOneDunningMail(pool, config) || invoice;
         if (!processed) await setTimeout(1000);
       } catch {
         process.stderr.write('Worker factures : traitement temporairement indisponible.\n');

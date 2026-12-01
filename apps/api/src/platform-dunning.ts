@@ -62,8 +62,9 @@ export function registerPlatformDunning(app: FastifyInstance, options: { pool: P
     }, async db => {
       // La base relit la version sous verrou (412 si elle a changé) et revalide toutes les bornes.
       const row = (await db.query<{ policy: DunningPolicyRow }>(
-        'SELECT drivy.platform_dunning_policy_update($1::integer,$2::boolean,$3::boolean,$4::integer[],$5::integer,$6::integer,$7::integer) AS policy',
-        [expected, content.remindersEnabled, content.autoSuspend, content.reminderDays, content.suspensionMonths, content.warningDays, content.trialAlertDays])).rows[0]!.policy;
+        'SELECT drivy.platform_dunning_policy_update($1::integer,$2::boolean,$3::boolean,$4::boolean,$5::integer[],$6::integer,$7::integer,$8::integer) AS policy',
+        [expected, content.remindersEnabled, content.mailEnabled, content.autoSuspend, content.reminderDays, content.suspensionMonths, content.warningDays,
+          content.trialAlertDays])).rows[0]!.policy;
       const policy = policyView(row);
       return { data: policy, journal: { action: 'UPDATE_DUNNING_POLICY', subject: null, changes: { ...content, reminderDays: [...content.reminderDays], version: policy.version } } };
     });

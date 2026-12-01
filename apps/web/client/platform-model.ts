@@ -145,7 +145,7 @@ export const commercialAlertKinds = ['TRIAL_ENDING', 'TRIAL_ENDED', 'NEW_OVERDUE
 const dunningMonths = z.number().int().min(1).max(24);
 const dunningCount = z.number().int().min(0);
 const suspensionCause = z.enum(['PAYMENT', 'MANUAL']);
-export const platformDunningPolicySchema = z.object({ remindersEnabled: z.boolean(), autoSuspend: z.boolean(),
+export const platformDunningPolicySchema = z.object({ remindersEnabled: z.boolean(), mailEnabled: z.boolean(), autoSuspend: z.boolean(),
   reminderDays: z.array(z.number().int().min(1).max(365)).min(1).max(6), suspensionMonths: z.number().int().min(1).max(12),
   warningDays: z.number().int().min(3).max(28), trialAlertDays: z.number().int().min(1).max(30), version: z.number().int().min(1), updatedAt: iso,
   updatedByName: z.string().nullable() });
@@ -160,18 +160,22 @@ const platformSuspensionSchema = z.object({ id, cause: suspensionCause, origin: 
   startsOn: isoDay, invoiceNumber: z.string().nullable(), dueOn: isoDay.nullable(), months: dunningMonths.nullable(), reason: z.string().nullable(),
   createdByName: z.string().nullable(), liftedOn: isoDay.nullable(), liftCause: z.enum(['PAYMENT_CONFIRMED', 'OPERATOR']).nullable(),
   liftReason: z.string().nullable(), liftedByName: z.string().nullable() });
+const dunningMailStatuses = ['QUEUED', 'PROCESSING', 'ACCEPTED', 'FAILED', 'UNCERTAIN', 'CANCELLED'] as const;
+const platformDunningMailSchema = z.object({ status: z.enum(dunningMailStatuses), recipientMasked: z.string().nullable(), attempts: z.number().int().min(0).max(5),
+  failureCode: z.string().nullable(), acceptedAt: iso.nullable() });
 const platformDunningStepSchema = z.object({ id, kind: z.enum(['REMINDER', 'WARNING']), invoiceNumber: z.string(), dueOn: isoDay, offsetDays: dunningCount,
   plannedOn: isoDay, doneOn: isoDay, status: z.enum(['RECORDED', 'SKIPPED']), suspensionOn: isoDay.nullable(), recipientCount: dunningCount,
-  delivery: z.enum(dunningDeliveries), confirmedAt: iso.nullable(), confirmedByName: z.string().nullable(), confirmReason: z.string().nullable() });
+  delivery: z.enum(dunningDeliveries), confirmedAt: iso.nullable(), confirmedByName: z.string().nullable(), confirmReason: z.string().nullable(),
+  mail: platformDunningMailSchema.nullable() });
 export const platformDunningPolicyResult = z.object({ data: platformDunningPolicySchema });
-export const platformDunningViewResult = z.object({ data: z.object({ today: isoDay, state: platformDunningStateSchema, recipients: dunningCount,
+export const platformDunningViewResult = z.object({ data: z.object({ today: isoDay, state: platformDunningStateSchema, recipients: dunningCount, mailRecipient: z.string().nullable(),
   exceptions: z.array(platformDunningExceptionSchema).max(20), suspensions: z.array(platformSuspensionSchema).max(20),
   steps: z.array(platformDunningStepSchema).max(40), version: z.number().int().min(1) }) });
 export const platformCommercialAlertsResult = z.object({ data: z.object({ items: z.array(z.object({ id, clientId: id, clientName: z.string(),
   kind: z.enum(commercialAlertKinds), invoiceNumber: z.string().nullable(), onDate: isoDay.nullable(), openedAt: iso })).max(100) }) });
 export const platformDunningRunResult = z.object({ data: z.union([z.object({ skipped: z.literal(true) }),
   z.object({ skipped: z.literal(false), today: isoDay, clients: dunningCount, reminders: dunningCount, warnings: dunningCount, suspended: dunningCount,
-    lifted: dunningCount, failed: dunningCount })]) });
+    lifted: dunningCount, failed: dunningCount, mailsExpired: dunningCount })]) });
 export type PlatformDunningPolicy = z.infer<typeof platformDunningPolicySchema>;
 export type PlatformDunningView = z.infer<typeof platformDunningViewResult>['data'];
 export type PlatformDunningException = PlatformDunningView['exceptions'][number];
@@ -187,10 +191,20 @@ export const dunningDeliveryLabel = (value: PlatformDunningDelivery) => dunningD
 /** Un avertissement non remis bloque la suspension automatique tant qu'un opérateur n'a pas confirmé une remise par un autre canal. */
 export const dunningDeliveryFailed = (value: PlatformDunningDelivery | null) => value === 'FAILED' || value === 'NO_RECIPIENT';
 const alertKindLabels: Record<PlatformCommercialAlert['kind'], string> = {
-  TRIAL_ENDING: 'Fin d’essai proche', TRIAL_ENDED: 'Essai terminé', NEW_OVERDUE: 'Facture en retard', DELIVERY_FAILED: 'Avertissement non remis',
+  TRIAL_ENDING: 'Fin d’essai proche', TRIAL_ENDED: 'Essai terminé', NEW_OVERDUE: 'Facture en retard', DELIVERY_FAILED: 'Relance non remise',
   SUSPENSION_UPCOMING: 'Suspension prévue', SUSPENDED: 'École suspendue',
 };
 export const alertKindLabel = (kind: PlatformCommercialAlert['kind']) => alertKindLabels[kind];
+/** Courriel d'une relance (#461) : l'état du service d'envoi et, en échec, sa cause. */
+const mailFailureLabels: Record<string, string> = {
+  NO_RECIPIENT: 'aucune adresse', NOT_SENT: 'non envoyé à temps', SMTP_REJECTED: 'refusé par le serveur', SMTP_UNREACHABLE: 'serveur injoignable',
+  SMTP_TEMPORARY: 'refus temporaire', SMTP_UNCERTAIN: 'issue incertaine', LEASE_EXPIRED: 'envoi interrompu', RETRY_EXHAUSTED: 'tentatives épuisées',
+  PAYLOAD_INVALID: 'données invalides',
+};
+export function dunningMailLabel(mail: NonNullable<PlatformDunningStep['mail']>) {
+  const failure = mail.failureCode ? mailFailureLabels[mail.failureCode] ?? mail.failureCode : null;
+  return [`courriel ${deliveryStatusLabels[mail.status].toLowerCase()}`, failure, mail.recipientMasked].filter(Boolean).join(' · ');
+}
 export const suspensionCauseLabel = (cause: PlatformSuspension['cause']) => (cause === 'PAYMENT' ? 'Impayé' : 'Autre décision');
 export const suspensionOriginLabel = (origin: PlatformSuspension['origin']) => (origin === 'AUTOMATIC' ? 'automatique' : 'par un opérateur');
 export const liftCauseLabel = (cause: NonNullable<PlatformSuspension['liftCause']>) => (cause === 'PAYMENT_CONFIRMED' ? 'Levée après paiement' : 'Levée par un opérateur');

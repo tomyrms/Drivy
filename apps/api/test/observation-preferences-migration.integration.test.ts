@@ -106,6 +106,18 @@ describe('migration 20261111 sur des données antérieures',()=>{
   expect(await account(id.otherInstructor)).toMatchObject({mode:'MANUAL',version:accountBefore.version+1});
   expect((await pool.query('SELECT count(*)::int AS n FROM drivy.observation_ranking WHERE membership_id=$1 AND mode=$2',[id.otherInstructorMember,'MANUAL'])).rows[0].n).toBe(0);
  });
+ it('relancer le migrateur ne rejoue rien : registre, politiques et comptes inchangés (R08 #470)',async()=>{
+  const snapshot=async()=>({
+   applied:(await pool.query('SELECT name,sha256,applied_at FROM public.drivy_migrations ORDER BY name')).rows,
+   settings:(await pool.query('SELECT school_id,version,theme_order,hidden_themes,personalization_allowed FROM drivy.observation_theme_settings ORDER BY school_id')).rows,
+   accounts:(await pool.query('SELECT person_id,version,theme_order,hidden_themes,mode,ranked_order,ranked_on,learning_generation,learning_since FROM drivy.person_observation_preference ORDER BY person_id')).rows,
+   grants:(await pool.query('SELECT id,grants FROM drivy.membership ORDER BY id')).rows,
+  });
+  const before=await snapshot();
+  expect(before.applied.some((row:{name:string})=>row.name.startsWith('20261111_observation_preferences'))).toBe(true);
+  await migrate(migrator);
+  expect(await snapshot()).toEqual(before);
+ });
  it('l’ancienne table n’est plus modifiable par le service',async()=>{
   const db=await pool.connect();
   try{

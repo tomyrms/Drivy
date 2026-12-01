@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Check, CircleAlert, Download, Mail, Minus } from 'lucide-react';
+import { civilDateIn } from '../../agenda-model';
 import { commandMessage, createCommand } from '../../command-core';
 import { kindsOf } from '../../command-families';
 import { useCommandRevision } from '../../command-store';
@@ -46,7 +47,7 @@ export function SubscriptionPage() {
 
 type RequestTarget = { kind: SubscriptionRequestKind };
 
-function SubscriptionBody({ data, reload }: { data: SchoolSubscription; reload: () => void }) {
+export function SubscriptionBody({ data, reload }: { data: SchoolSubscription; reload: () => void }) {
   const { schoolId } = useConsole();
   const runner = useCommandRunner(reload);
   const [target, setTarget] = useState<RequestTarget | null>(null);
@@ -134,16 +135,33 @@ function Fact({ label, children, tone }: { label: string; children: ReactNode; t
   return <div data-tone={tone}><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
+type Terms = NonNullable<SchoolSubscription['terms']>;
+
+function InitialAmount({ terms }: { terms: Terms | null }) {
+  if (terms?.initialAmount == null) return chfAmount(null);
+  return <>{chfAmount(terms.initialAmount - terms.initialDiscount)}
+    {terms.initialDiscount > 0 && <small>remise {chfAmount(terms.initialDiscount)}</small>}
+  </>;
+}
+
+function MonthlyAmount({ terms }: { terms: Terms | null }) {
+  if (terms?.monthlyAmount == null) return chfAmount(null);
+  const { monthlyAmount, recurringDiscount, recurringDiscountMonths } = terms;
+  if (recurringDiscount === 0) return chfAmount(monthlyAmount);
+  const discounted = chfAmount(monthlyAmount - recurringDiscount);
+  if (recurringDiscountMonths === null) return <>{discounted}<small>remise {chfAmount(recurringDiscount)}</small></>;
+  const period = recurringDiscountMonths === 1 ? 'sur la première période' : `sur les ${recurringDiscountMonths} premières périodes`;
+  return <>{chfAmount(monthlyAmount)}<small>{discounted} {period}</small></>;
+}
+
 /** Relevé : l'initial et la mensualité restent séparés, le solde ne vient que des factures et écritures confirmées. */
 function Statement({ data }: { data: SchoolSubscription }) {
   const terms = data.terms, debt = data.debt;
-  const initial = terms && terms.initialAmount !== null ? terms.initialAmount - terms.initialDiscount : null;
-  const monthly = terms && terms.monthlyAmount !== null ? terms.monthlyAmount - terms.recurringDiscount : null;
   return <dl className="subscription-statement" aria-label="Relevé de l’abonnement">
     <Fact label="Offre">{data.offer?.name ?? '—'}</Fact>
     {data.trial && <Fact label="Fin de l’essai">{instantDayLabel(data.trial.endsAt)}</Fact>}
-    <Fact label="Montant initial">{chfAmount(initial)}{terms && terms.initialDiscount > 0 && <small>remise {chfAmount(terms.initialDiscount)}</small>}</Fact>
-    <Fact label="Mensualité">{chfAmount(monthly)}{terms && terms.recurringDiscount > 0 && <small>remise {chfAmount(terms.recurringDiscount)}{terms.recurringDiscountMonths ? ` · ${terms.recurringDiscountMonths} mois` : ''}</small>}</Fact>
+    <Fact label="Montant initial"><InitialAmount terms={terms} /></Fact>
+    <Fact label="Mensualité"><MonthlyAmount terms={terms} /></Fact>
     <Fact label="Prochaine période">{data.nextPeriodStart ? civilLabel(data.nextPeriodStart) : '—'}</Fact>
     <Fact label="Prochaine échéance">{data.nextDueOn ? civilLabel(data.nextDueOn) : '—'}</Fact>
     <Fact label="Solde dû">{debt ? chfAmount(debt.outstanding) : '—'}</Fact>
@@ -180,10 +198,11 @@ async function downloadInvoice(schoolId: string, invoice: SubscriptionInvoice) {
   document.body.append(link); link.click(); link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-const downloadProblem = (reason: unknown) => {
+/** Un refus d'accès (403) ou une facture introuvable pour cette école (404) n'invite pas à réessayer : réessayer ne changerait rien. */
+export const downloadProblem = (reason: unknown) => {
   if (!(reason instanceof RequestFailure)) return 'Le document n’a pas pu être téléchargé. Réessayez.';
   if (reason.code === 'DOCUMENT_UNAVAILABLE') return 'Ce document n’est pas encore disponible.';
-  if (reason.status === 404) return 'Ce document n’est pas disponible avec vos accès.';
+  if (reason.status === 403 || reason.status === 404) return 'Ce document n’est pas disponible avec vos accès.';
   if (reason.status === 401) return 'Votre connexion a expiré. Reconnectez-vous puis réessayez.';
   return 'Le document n’a pas pu être téléchargé. Réessayez.';
 };
@@ -243,13 +262,23 @@ function Payments({ data }: { data: SchoolSubscription }) {
 }
 
 function OfferBlock({ data }: { data: SchoolSubscription }) {
+  const { scheduledOffer, scheduledTerms: scheduled, terminationOn } = data;
+  const showScheduledOffer = scheduledOffer && (!terminationOn || civilDateIn('Europe/Zurich', Date.parse(scheduledOffer.effectiveAt)) < terminationOn);
+  const showScheduledTerms = scheduled && (!terminationOn || scheduled.effectiveFrom < terminationOn);
   return <Block title="Offre et modules">
     {data.modules.length > 0 && <ul className="subscription-modules">{data.modules.map(item => <li key={item.code} data-on={item.entitled}>
       {item.entitled ? <Check aria-hidden="true" /> : <Minus aria-hidden="true" />}<span>{moduleName(item.code)}</span>
       <span className="sr-only">{item.entitled ? 'inclus' : 'non inclus'}</span>
     </li>)}</ul>}
-    {data.scheduledOffer && <p className="subscription-future">{data.scheduledOffer.name} dès le {instantDayLabel(data.scheduledOffer.effectiveAt)}</p>}
-    {data.scheduledTerms && <p className="subscription-future">Nouvelles conditions dès le {civilLabel(data.scheduledTerms.effectiveFrom)}</p>}
+    {showScheduledOffer && <p className="subscription-future">{scheduledOffer.name} dès le {instantDayLabel(scheduledOffer.effectiveAt)}</p>}
+    {showScheduledTerms && <div>
+      <p className="subscription-future">Nouvelles conditions dès le {civilLabel(scheduled.effectiveFrom)}</p>
+      <dl className="subscription-details">
+        {(!data.paidStartsOn || scheduled.effectiveFrom <= data.paidStartsOn) && <Fact label="Montant initial"><InitialAmount terms={scheduled} /></Fact>}
+        <Fact label="Mensualité"><MonthlyAmount terms={scheduled} /></Fact>
+        {scheduled.paymentTermDays !== null && <Fact label="Délai de paiement">{scheduled.paymentTermDays} {scheduled.paymentTermDays === 1 ? 'jour' : 'jours'}</Fact>}
+      </dl>
+    </div>}
   </Block>;
 }
 

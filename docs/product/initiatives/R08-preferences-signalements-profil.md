@@ -1,7 +1,8 @@
 # R08 — Préférences de signalements liées au profil
 
 **Cadrage validé le 11 novembre 2026.**  
-**Suivi : [epic #465 — Signalements : préférences du compte et visibilité pilotée par l’école](https://github.com/tomyrms/Drivy/issues/465).**
+**Suivi : [epic #465 — Signalements : préférences du compte et visibilité pilotée par l’école](https://github.com/tomyrms/Drivy/issues/465).**  
+**État au 1er décembre 2026 : fusionné et déployé (release `4f22bc33`), en qualification.** La politique et la référence appartiennent à l’école, les préférences au compte. Preuves et limites des neuf scénarios : [note #470](../../implementation/r08-qualification-470-20261201.md).
 
 Les décisions détaillées, les cinq tâches et leurs dépendances sont suivies dans l’epic. Ce document conserve le périmètre produit ; les tickets créés ne constituent pas une livraison.
 

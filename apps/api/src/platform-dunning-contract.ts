@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { restrictionCauses } from './entitlements-model.js';
 import {
-  commercialAlertKinds, dunningDeliveries, dunningExceptionKinds, dunningExceptionStatuses, dunningStepKinds, dunningStepStatuses, suspensionLiftCauses,
+  commercialAlertKinds, dunningDeliveries, dunningExceptionKinds, dunningMailStatuses, dunningExceptionStatuses, dunningStepKinds, dunningStepStatuses, suspensionLiftCauses,
   suspensionOrigins, suspensionStatuses,
 } from './platform-dunning-model.js';
 
@@ -17,7 +17,7 @@ const count = z.number().int().min(0);
 const text = z.string().min(1).max(500);
 
 export const dunningPolicySchema = z.object({
-  remindersEnabled: z.boolean(), autoSuspend: z.boolean(), reminderDays: z.array(z.number().int().min(1).max(365)).min(1).max(6),
+  remindersEnabled: z.boolean(), mailEnabled: z.boolean(), autoSuspend: z.boolean(), reminderDays: z.array(z.number().int().min(1).max(365)).min(1).max(6),
   suspensionMonths: z.number().int().min(1).max(12), warningDays: z.number().int().min(3).max(28), trialAlertDays: z.number().int().min(1).max(30),
   version: z.number().int().min(1), updatedAt: timestamp, updatedByName: z.string().nullable(),
 }).strict();
@@ -42,14 +42,20 @@ export const suspensionSchema = z.object({
   liftedByName: z.string().nullable(),
 }).strict();
 
+/** Courriel d'une étape. Adresse masquée seulement ; le motif d'échec est un code (NO_RECIPIENT, NOT_SENT, SMTP_REJECTED, LEASE_EXPIRED…). */
+export const dunningMailSchema = z.object({
+  status: z.enum(dunningMailStatuses), recipientMasked: z.string().min(3).max(254).nullable(), attempts: z.number().int().min(0).max(5),
+  failureCode: z.string().regex(/^[A-Z_]{3,40}$/).nullable(), acceptedAt: timestamp.nullable(),
+}).strict();
+
 export const dunningStepSchema = z.object({
   id: z.uuid(), kind: z.enum(dunningStepKinds), invoiceNumber: z.string(), dueOn: day, offsetDays: count, plannedOn: day, doneOn: day,
   status: z.enum(dunningStepStatuses), suspensionOn: day.nullable(), recipientCount: count, delivery: z.enum(dunningDeliveries),
-  confirmedAt: timestamp.nullable(), confirmedByName: z.string().nullable(), confirmReason: text.nullable(),
+  confirmedAt: timestamp.nullable(), confirmedByName: z.string().nullable(), confirmReason: text.nullable(), mail: dunningMailSchema.nullable(),
 }).strict();
 
 export const dunningViewSchema = z.object({
-  today: day, state: dunningStateSchema, recipients: count, exceptions: z.array(dunningExceptionSchema).max(20),
+  today: day, state: dunningStateSchema, recipients: count, mailRecipient: z.string().min(3).max(254).nullable(), exceptions: z.array(dunningExceptionSchema).max(20),
   suspensions: z.array(suspensionSchema).max(20), steps: z.array(dunningStepSchema).max(40), version: z.number().int().min(1),
 }).strict();
 
@@ -63,6 +69,7 @@ export const dunningRunSchema = z.union([
   z.object({ skipped: z.literal(true) }).strict(),
   z.object({
     skipped: z.literal(false), today: day, clients: count, reminders: count, warnings: count, suspended: count, lifted: count, failed: count,
+    mailsExpired: count,
   }).strict(),
 ]);
 

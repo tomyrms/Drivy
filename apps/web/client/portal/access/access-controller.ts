@@ -30,11 +30,18 @@ export const accessDomains = [
   { id: 'school', label: 'Administration', permissions: [
     { value: 'VIEW_SCHOOL_METRICS', label: 'Consulter les indicateurs de l’école' },
     { value: 'EXPORT_MANAGEMENT', label: 'Exporter les données de gestion' },
-    { value: 'MANAGE_OBSERVATION_THEMES', label: 'Gérer les signalements' },
   ] },
 ] as const;
+/**
+ * Autorisations encore enregistrées mais sans effet, jamais proposées (R08, décision du 11 novembre 2026) : depuis #465, seul l'administrateur
+ * gère les signalements de l'école. Un membre qui la porte la garde telle quelle (le brouillon part des autorisations actuelles) ; elle n'est ni
+ * cochable ni montrée comme un accès effectif. Seul son nom reste lisible dans l'historique d'un retrait.
+ */
+export const retiredGrants = [{ value: 'MANAGE_OBSERVATION_THEMES', label: 'Gérer les signalements' }] as const;
 const grants = accessDomains.flatMap(domain => [...domain.permissions]);
-export const grantName = (value: string) => grants.find(grant => grant.value === value)?.label ?? value;
+/** Autorisations qui ouvrent réellement quelque chose : celles proposées dans l'éditeur. */
+export const effectiveGrants = (values: readonly string[]) => values.filter(value => grants.some(grant => grant.value === value));
+export const grantName = (value: string) => [...grants, ...retiredGrants].find(grant => grant.value === value)?.label ?? value;
 export const roleNames = (values: readonly Role[]) => values.map(roleLabel).join(' · ') || 'Aucun rôle';
 const sameSet = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every(value => right.includes(value));
 

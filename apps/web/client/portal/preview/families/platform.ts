@@ -73,7 +73,7 @@ export const platformFamily: PreviewFamily = {
           outstanding: 12000, overdue: 12000, monthly: 18000, monthlyState: 'DEFINED', nextRenewalOn: '2026-12-01', trialLastDay: null, terminationOn: null,
           actions: [{ kind: 'OVERDUE', onDate: '2026-11-10', amount: 12000, count: 1, codes: [] }] }] } });
       if (path === 'commercial-alerts') return tools.reply(200, { data: { items: [] } });
-      if (path === 'dunning/policy') return tools.reply(200, { data: { remindersEnabled: false, autoSuspend: false, reminderDays: [10, 30], suspensionMonths: 3,
+      if (path === 'dunning/policy') return tools.reply(200, { data: { remindersEnabled: false, mailEnabled: false, autoSuspend: false, reminderDays: [10, 30], suspensionMonths: 3,
         warningDays: 14, trialAlertDays: 7, version: 1, updatedAt: '2026-11-21T08:00:00.000Z', updatedByName: null } });
       return offersRead(request, path, tools) ?? clientsRead(request, path, tools) ?? tools.reply(404, { code: 'NOT_FOUND' });
     }

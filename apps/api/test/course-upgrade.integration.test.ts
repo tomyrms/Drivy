@@ -10,7 +10,7 @@ import { freshDatabase, id, prepareSchool } from './support/harness.js';
 // les examens (#54) étendent la contrainte d'occupation créée par 042 ; la révocation d'appareil (#120/#74) étend push_device,
 // créée par 045 ; l'espace commercial et les relances (R01) étendent push_notification, créée par 045, et le tableau de bord
 // lit les relances).
-const coursePattern = /^04[2-6]_|^20261025_messaging_mention_push|^20261031_messaging_message_push|^20261031_pilotage_metrics|^20261101b_exams|^20261103_lesson_exam_push|^20261103c_push_device_revocation|^20261107_planning_coherence|^20261110_push_delivery_event_identity|^20261120_school_commercial_space|^20261121_platform_dunning_suspension|^20261122_platform_commercial_dashboard|^20261201_platform_payment_settlement_alerts/;
+const coursePattern = /^04[2-6]_|^20261025_messaging_mention_push|^20261031_messaging_message_push|^20261031_pilotage_metrics|^20261101b_exams|^20261103_lesson_exam_push|^20261103c_push_device_revocation|^20261107_planning_coherence|^20261110_push_delivery_event_identity|^20261120_school_commercial_space|^20261121_platform_dunning_suspension|^20261122_platform_commercial_dashboard|^20261201_platform_payment_settlement_alerts|^20261202_platform_dunning_mail/;
 const migrationDirectory = new URL('../migrations/', import.meta.url);
 const actor = { schoolId: id.schoolA, personId: id.instructor, membershipId: id.instructorMember };
 
@@ -93,7 +93,7 @@ describe('course upgrade after the dated production messaging migrations', () =>
     const names = (await readdir(migrationDirectory)).filter(name => migrationFilePattern.test(name)).sort();
     const courses = names.filter(name => coursePattern.test(name));
     expect(courses).toEqual(['042_collective_courses.sql', '043_course_enrollment_waitlist_cancellation.sql',
-      '044_course_attendance_payment_completion.sql', '045_course_notifications.sql', '046_course_push_revalidation.sql', '20261025_messaging_mention_push.sql', '20261031_messaging_message_push.sql', '20261031_pilotage_metrics.sql', '20261101b_exams.sql', '20261103_lesson_exam_push.sql', '20261103c_push_device_revocation.sql', '20261107_planning_coherence.sql', '20261110_push_delivery_event_identity.sql', '20261120_school_commercial_space.sql', '20261121_platform_dunning_suspension.sql', '20261122_platform_commercial_dashboard.sql', '20261201_platform_payment_settlement_alerts.sql']);
+      '044_course_attendance_payment_completion.sql', '045_course_notifications.sql', '046_course_push_revalidation.sql', '20261025_messaging_mention_push.sql', '20261031_messaging_message_push.sql', '20261031_pilotage_metrics.sql', '20261101b_exams.sql', '20261103_lesson_exam_push.sql', '20261103c_push_device_revocation.sql', '20261107_planning_coherence.sql', '20261110_push_delivery_event_identity.sql', '20261120_school_commercial_space.sql', '20261121_platform_dunning_suspension.sql', '20261122_platform_commercial_dashboard.sql', '20261201_platform_payment_settlement_alerts.sql', '20261202_platform_dunning_mail.sql']);
     const beforeRegistry = await registry();
     expect(beforeRegistry.map(row => row.name)).toEqual(names.filter(name => !coursePattern.test(name)));
     expect(beforeRegistry.filter(row => /^0\d{2}_/.test(row.name))).toHaveLength(41);

@@ -2,12 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:drivy:contract:platform-dunning:1",
   "title": "Relances des impayés, alertes commerciales, suspension et réactivation (R01-T09, #461)",
-  "description": "GET et POST /v1/platform/dunning/policy (If-Match), POST /v1/platform/dunning/run, GET /v1/platform/commercial-alerts, POST /v1/platform/commercial-alerts/{alertId}/acknowledge, GET /v1/platform/clients/{id}/dunning, POST /v1/platform/clients/{id}/dunning/exceptions, /dunning/exceptions/{exceptionId}/revoke, /dunning/suspensions, /dunning/suspensions/{suspensionId}/lift et /dunning/steps/{stepId}/confirm (If-Match). Le dossier de conception 3.11.0 reste immuable : aucune route n’y est ajoutée, ce fichier est le contrat exécutable. Mêmes règles d’accès que le contrat des opérateurs (équipe relue en base, 403 PLATFORM_OPERATOR_REQUIRED sinon, Idempotency-Key égal à operationId). If-Match \"N\" porte la version de la politique, ou la version du dossier de relance de la fiche (412 VERSION_CONFLICT si elle a changé, 428 sans version). La politique est globale et créée désactivée : ni rappel, ni avertissement, ni suspension automatique avant qu’un opérateur l’active. Règle V1 : la plus ancienne facture émise encore due fixe l’ancienneté ; un règlement partiel ne la remet pas à zéro. Les rappels tombent aux jours de retard de reminderDays ; la suspension automatique tombe suspensionMonths mois calendaires après l’échéance (jour ramené au dernier jour des mois plus courts), jamais moins de warningDays jours après l’avertissement, et seulement si celui-ci est remis (READ, SENT ou CONFIRMED). Un avertissement non remis (FAILED, NO_RECIPIENT) ouvre une alerte DELIVERY_FAILED et bloque la suspension automatique tant qu’un opérateur n’a pas confirmé la remise par un autre canal. Exception temporaire motivée, une seule active par école : DELAY (autre délai en mois) ou HOLD (ni relance ni suspension automatique). Chaque décision est recalculée sous le verrou de la fiche, commun à la facturation et aux règlements ; une étape est unique par facture, cycle et palier, si bien qu’un passage relancé ne produit aucun double effet. Une suspension pour impayé est levée par le passage dès que la dette est réglée (PAYMENT_CONFIRMED) ; elle ne lève jamais une suspension d’une autre cause. Pendant une suspension, une période dont le contrat prévoit suspension_billing = PAUSE n’est pas facturée ; une facture déjà émise ne change jamais. Une suspension ne modifie pas l’état de l’école (ni archivage, ni fin d’essai, ni résiliation). Alertes : TRIAL_ENDING, TRIAL_ENDED, NEW_OVERDUE, DELIVERY_FAILED, SUSPENSION_UPCOMING, SUSPENDED ; les prendre en compte ne règle, ne suspend et ne lève rien. Le journal commercial reçoit l’action, la cause et les dates, jamais un motif.",
+  "description": "GET et POST /v1/platform/dunning/policy (If-Match), POST /v1/platform/dunning/run, GET /v1/platform/commercial-alerts, POST /v1/platform/commercial-alerts/{alertId}/acknowledge, GET /v1/platform/clients/{id}/dunning, POST /v1/platform/clients/{id}/dunning/exceptions, /dunning/exceptions/{exceptionId}/revoke, /dunning/suspensions, /dunning/suspensions/{suspensionId}/lift et /dunning/steps/{stepId}/confirm (If-Match). Le dossier de conception 3.11.0 reste immuable : aucune route n’y est ajoutée, ce fichier est le contrat exécutable. Mêmes règles d’accès que le contrat des opérateurs (équipe relue en base, 403 PLATFORM_OPERATOR_REQUIRED sinon, Idempotency-Key égal à operationId). If-Match \"N\" porte la version de la politique, ou la version du dossier de relance de la fiche (412 VERSION_CONFLICT si elle a changé, 428 sans version). La politique est globale et créée désactivée : ni rappel, ni avertissement, ni suspension automatique avant qu’un opérateur l’active. Règle V1 : la plus ancienne facture émise encore due fixe l’ancienneté ; un règlement partiel ne la remet pas à zéro. Les rappels tombent aux jours de retard de reminderDays ; la suspension automatique tombe suspensionMonths mois calendaires après l’échéance (jour ramené au dernier jour des mois plus courts), jamais moins de warningDays jours après l’avertissement, et seulement si celui-ci est remis (READ, SENT ou CONFIRMED). Un avertissement non remis (FAILED, NO_RECIPIENT) ouvre une alerte DELIVERY_FAILED et bloque la suspension automatique tant qu’un opérateur n’a pas confirmé la remise par un autre canal. Exception temporaire motivée, une seule active par école : DELAY (autre délai en mois) ou HOLD (ni relance ni suspension automatique). Chaque décision est recalculée sous le verrou de la fiche, commun à la facturation et aux règlements ; une étape est unique par facture, cycle et palier, si bien qu’un passage relancé ne produit aucun double effet. Une suspension pour impayé est levée par le passage dès que la dette est réglée (PAYMENT_CONFIRMED) ; elle ne lève jamais une suspension d’une autre cause. Pendant une suspension, une période dont le contrat prévoit suspension_billing = PAUSE n’est pas facturée ; une facture déjà émise ne change jamais. Une suspension ne modifie pas l’état de l’école (ni archivage, ni fin d’essai, ni résiliation). Courriel (mailEnabled, créé désactivé, exige les rappels) : chaque rappel et chaque avertissement enregistrés sont mis en file pour le contact de facturation de la fiche et envoyés par le service billing:mail, qui ne tourne que si BILLING_MAIL_ENABLED=true. Aucun contenu n’est stocké : le texte est rendu à l’envoi. Un courriel devenu sans objet (dette réglée, arrêt, suspension, rappel plus récent, adresse changée) est annulé ; un courriel refusé, incertain, sans adresse ou resté plus de deux jours sans service est un échec : alerte DELIVERY_FAILED et remise FAILED, qui retient la suspension automatique jusqu’à une confirmation. Alertes : TRIAL_ENDING, TRIAL_ENDED, NEW_OVERDUE, DELIVERY_FAILED, SUSPENSION_UPCOMING, SUSPENDED ; les prendre en compte ne règle, ne suspend et ne lève rien. Le journal commercial reçoit l’action, la cause et les dates, jamais un motif.",
   "$defs": {
     "DunningPolicy": {
       "type": "object",
       "properties": {
         "remindersEnabled": {
+          "type": "boolean"
+        },
+        "mailEnabled": {
           "type": "boolean"
         },
         "autoSuspend": {
@@ -57,6 +60,7 @@
       },
       "required": [
         "remindersEnabled",
+        "mailEnabled",
         "autoSuspend",
         "reminderDays",
         "suspensionMonths",
@@ -600,6 +604,77 @@
               "type": "null"
             }
           ]
+        },
+        "mail": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "QUEUED",
+                    "PROCESSING",
+                    "ACCEPTED",
+                    "FAILED",
+                    "UNCERTAIN",
+                    "CANCELLED"
+                  ]
+                },
+                "recipientMasked": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 254
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5
+                },
+                "failureCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[A-Z_]{3,40}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "acceptedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status",
+                "recipientMasked",
+                "attempts",
+                "failureCode",
+                "acceptedAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -616,7 +691,8 @@
         "delivery",
         "confirmedAt",
         "confirmedByName",
-        "confirmReason"
+        "confirmReason",
+        "mail"
       ],
       "additionalProperties": false
     },
@@ -821,6 +897,18 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "mailRecipient": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 254
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "exceptions": {
           "maxItems": 20,
@@ -1176,6 +1264,77 @@
                     "type": "null"
                   }
                 ]
+              },
+              "mail": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "QUEUED",
+                          "PROCESSING",
+                          "ACCEPTED",
+                          "FAILED",
+                          "UNCERTAIN",
+                          "CANCELLED"
+                        ]
+                      },
+                      "recipientMasked": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 254
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "attempts": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5
+                      },
+                      "failureCode": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Z_]{3,40}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "acceptedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "recipientMasked",
+                      "attempts",
+                      "failureCode",
+                      "acceptedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -1192,7 +1351,8 @@
               "delivery",
               "confirmedAt",
               "confirmedByName",
-              "confirmReason"
+              "confirmReason",
+              "mail"
             ],
             "additionalProperties": false
           }
@@ -1207,6 +1367,7 @@
         "today",
         "state",
         "recipients",
+        "mailRecipient",
         "exceptions",
         "suspensions",
         "steps",
@@ -1407,6 +1568,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "mailsExpired": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -1417,7 +1583,8 @@
             "warnings",
             "suspended",
             "lifted",
-            "failed"
+            "failed",
+            "mailsExpired"
           ],
           "additionalProperties": false
         }
@@ -1432,6 +1599,9 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "remindersEnabled": {
+          "type": "boolean"
+        },
+        "mailEnabled": {
           "type": "boolean"
         },
         "autoSuspend": {
@@ -1466,6 +1636,7 @@
       "required": [
         "operationId",
         "remindersEnabled",
+        "mailEnabled",
         "autoSuspend",
         "reminderDays",
         "suspensionMonths",
@@ -1584,6 +1755,9 @@
             "remindersEnabled": {
               "type": "boolean"
             },
+            "mailEnabled": {
+              "type": "boolean"
+            },
             "autoSuspend": {
               "type": "boolean"
             },
@@ -1631,6 +1805,7 @@
           },
           "required": [
             "remindersEnabled",
+            "mailEnabled",
             "autoSuspend",
             "reminderDays",
             "suspensionMonths",
@@ -1864,6 +2039,18 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "mailRecipient": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 254
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "exceptions": {
               "maxItems": 20,
@@ -2219,6 +2406,77 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "mail": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "QUEUED",
+                              "PROCESSING",
+                              "ACCEPTED",
+                              "FAILED",
+                              "UNCERTAIN",
+                              "CANCELLED"
+                            ]
+                          },
+                          "recipientMasked": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 254
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5
+                          },
+                          "failureCode": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[A-Z_]{3,40}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "acceptedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "recipientMasked",
+                          "attempts",
+                          "failureCode",
+                          "acceptedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2235,7 +2493,8 @@
                   "delivery",
                   "confirmedAt",
                   "confirmedByName",
-                  "confirmReason"
+                  "confirmReason",
+                  "mail"
                 ],
                 "additionalProperties": false
               }
@@ -2250,6 +2509,7 @@
             "today",
             "state",
             "recipients",
+            "mailRecipient",
             "exceptions",
             "suspensions",
             "steps",
@@ -2430,6 +2690,11 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "mailsExpired": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
@@ -2440,7 +2705,8 @@
                 "warnings",
                 "suspended",
                 "lifted",
-                "failed"
+                "failed",
+                "mailsExpired"
               ],
               "additionalProperties": false
             }

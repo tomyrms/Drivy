@@ -351,7 +351,7 @@ struct SchoolRootView: View {
 
     /// L’abonnement reste consultable par l’administration, y compris sur une école archivée.
     private var subscriptionURL: URL? {
-        guard let configuration, let membership = workspace?.membership, membership.roles.contains("ADMIN") else { return nil }
+        guard let configuration, let membership = workspace?.membership, SchoolEntryDestination.showsSubscription(roles: membership.roles) else { return nil }
         return configuration.subscriptionManagementURL(schoolID: membership.schoolId)
     }
 
