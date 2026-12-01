@@ -14,7 +14,8 @@
   - suite API complète : 1 549 tests réussis et 7 ignorés (130 fichiers), après rebase. Les 6 échecs viennent de l’environnement, que la CI fournit : `psql` absent pour `example-data-provisioning`, Mailpit absent pour `g1c`, Node 24 requis pour `course-worker-process`. Les cinq fichiers R08 passent 59 sur 59, et la qualification est stable sur 3 passes ;
   - typage API et web ; build web ;
   - suite web : 1 148 tests réussis et 1 échec attendu, après installation de `infra/dev` (`playwright-core`).
-- **iPhone et iPad** : après la fusion de #492 (`8a929945`) et le rebase, la suite `SchoolObservationPreferencesUITests` passe 8 tests sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4), sur `b11cdf98` ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). C'est une preuve sur simulateur, pas sur appareil.
+  - après le rebase sur `14c7999b` (#515) : typage web, suite web (1 155 tests réussis et 1 échec attendu) et build web, rejoués.
+- **iPhone et iPad** : après la fusion de #492 (`8a929945`) et le rebase, la suite `SchoolObservationPreferencesUITests` passe 8 tests sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4), sur `b11cdf98` ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). C'est une preuve sur simulateur, pas sur appareil. Depuis, master n'a changé que le web et la documentation : les arbres `apps/ios` et `apps/api` de la tête rebasée sont identiques à ceux de `b11cdf98` (`git rev-parse <sha>:apps/ios`), la preuve iOS vaut donc pour elle sans nouveau run.
 - **Reste** : les essais du porteur sur appareil sont listés dans la note : VoiceOver, glisser, hors ligne réel, clair et sombre, vraie école libre puis imposée. Rien n'est déployé.
 
 ## 1er décembre 2026 — Web : échelle typographique et titre de page (audit de cohérence, chantier 1)

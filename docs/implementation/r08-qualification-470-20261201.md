@@ -59,4 +59,4 @@ Prérequis : deux écoles où le même compte de moniteur est actif (A et B), un
 
 ## Exécuté
 
-Les huit cas XCUITest cités ci-dessus passent sur le candidat `b11cdf98`, qui contient #492 : 8 sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4) ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). Le détail des suites locales est dans la section du 1er décembre 2026 de [STATUS.md](STATUS.md).
+Les huit cas XCUITest cités ci-dessus passent sur le candidat `b11cdf98`, qui contient #492 : 8 sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4) ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). Le candidat final est la tête de la PR rebasée sur `14c7999b` : ses arbres `apps/ios` (`3e4d01ab`) et `apps/api` (`e2d0d789`) sont identiques à ceux de `b11cdf98`, seuls le web et la documentation diffèrent, et ils sont rejoués par la CI de la PR. Le détail des suites locales est dans la section du 1er décembre 2026 de [STATUS.md](STATUS.md).
