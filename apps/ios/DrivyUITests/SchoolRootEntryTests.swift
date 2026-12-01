@@ -158,11 +158,9 @@ import XCTest
         defer { app.terminate() }
         let email = app.textFields["school-sign-in-email"]
         XCTAssertTrue(email.waitForExistence(timeout: 25), app.debugDescription)
-        email.tap(); email.typeText("responsable@example.invalid
-")
+        email.tap(); email.typeText("responsable@example.invalid\n")
         let field = app.secureTextFields["school-sign-in-password"]
-        field.typeText(UUID().uuidString + "
-")
+        field.typeText(UUID().uuidString + "\n")
 
         let error = app.descendants(matching: .any)["school-sign-in-error"]
         XCTAssertTrue(error.waitForExistence(timeout: 15), app.debugDescription)
@@ -171,8 +169,7 @@ import XCTest
 
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
-        field.typeText(provisional + "
-")
+        field.typeText(provisional + "\n")
         let setup = app.descendants(matching: .any)["school-sign-in-setup"]
         XCTAssertTrue(setup.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(setup.label.contains("Finalise ton compte"), setup.label)
