@@ -1,3 +1,26 @@
+## 1er décembre 2026 — R01-T09 : rappels d'impayé par courriel, qualification des relances (#461)
+
+- Branche `tomyrms/drivy-461-impayes-suspension`. Le socle des relances et de la suspension était dans master. Cette branche ajoute le canal qui manquait et qualifie le tout. La note [relances-suspension-20261121.md](relances-suspension-20261121.md) est à jour.
+- **API.** La migration `20261202_platform_dunning_mail.sql` fait passer rappels et avertissement par le service d'envoi des factures (`billing:mail`, #459) :
+  - politique `mailEnabled`, fausse par défaut et liée aux rappels ;
+  - un courriel au plus par étape, adressé au contact de facturation de la fiche ;
+  - texte rendu à l'envoi, sans pièce jointe ni donnée de paiement ;
+  - autorisation relue juste avant l'envoi : dette soldée, arrêt, suspension, étape plus récente ou adresse changée ;
+  - issue incertaine jamais rejouée, bail perdu qui devient incertain, reprise différée d'un serveur injoignable, file expirée au bout de deux jours.
+- **Échecs et suspension.** Chaque échec ouvre l'alerte de remise de l'étape. Un avertissement dont le courriel a échoué retient la suspension automatique jusqu'à une confirmation motivée. Le contrat `platform-dunning.json` est régénéré ; l'OpenAPI canonique 3.11.0 n'est pas modifié.
+- **Web.** Interrupteur « Envoyer aussi par courriel » dans la politique, état du courriel de chaque étape dans l'historique, et alerte renommée « Relance non remise ». La passerelle relaie les nouveaux champs ; aucune route nouvelle.
+- **Rien n'est activé.** Aucun déploiement, aucun SMTP ni aucun e-mail envoyé. Aucune relance ni suspension réelle n'est en marche.
+- **Exécuté sur le poste**, avec PostgreSQL 17 :
+  - relances : 28 tests sur 28, dont 6 de courriel ;
+  - `billing-mail.test.ts` : 22 sur 22 ;
+  - typage API et web, build web, génération du contrat ;
+  - suite web : 1 170 réussites et un échec attendu. Les 2 échecs de `pending-recovery-106` viennent de `playwright-core`, absent d'`infra/dev`.
+- **Reste à essayer à la main** :
+  - envoi par un vrai serveur SMTP, avec l'accord du porteur ;
+  - console des relances dans un navigateur, au clavier et au lecteur d'écran ;
+  - notification push réelle ;
+  - refus d'une opération nouvelle sur un appareil, pendant une suspension.
+
 ## 1er décembre 2026 — Homelab : release 14c7999b, messagerie rouverte
 
 - **Déployé sur le homelab** : release `14c7999b`, après `f043dff1`, avec les données en place et sans remise à zéro. Trois migrations appliquées (81 → 84) : `20261201_commercial_activation_guards`, `20261201_platform_invoice_delivery_confirmation` et `20261201_platform_payment_settlement_alerts`. `prepare-technical-roles.sql` (#499) est passé sans erreur sur les rôles existants. Sauvegardes préalables, toutes restaurées pour essai à l'identique : `drivy_refonte`, `drivy_identity` et l'export du realm `drivy`. Copies locales dans `.local/backups/`.

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  alertKindLabel, chf, dunningDeliveryFailed, dunningDeliveryLabel, dunningStepLabel, exceptionKindLabel, exceptionStatusLabel, liftCauseLabel, reminderDaysLabel,
+  alertKindLabel, chf, dunningDeliveryFailed, dunningMailLabel, dunningDeliveryLabel, dunningStepLabel, exceptionKindLabel, exceptionStatusLabel, liftCauseLabel, reminderDaysLabel,
   suspensionCauseLabel, suspensionOriginLabel, wholeOf, type PlatformClientDetail, type PlatformDunningPolicy, type PlatformDunningView,
 } from '../../platform-model';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
@@ -26,7 +26,7 @@ function cleared<K extends string>(errors: Partial<Record<K, string>>, key: K): 
 // --- Onglet « Factures » : la politique de relance, globale ---
 function policyText(policy: PlatformDunningPolicy) {
   return [
-    ...(policy.remindersEnabled ? [`Rappels à ${reminderDaysLabel(policy.reminderDays)}`] : []),
+    ...(policy.remindersEnabled ? [`Rappels à ${reminderDaysLabel(policy.reminderDays)}${policy.mailEnabled ? ', par courriel' : ''}`] : []),
     ...(policy.autoSuspend ? [`suspension après ${policy.suspensionMonths} mois, annoncée ${policy.warningDays} jours avant`] : ['suspension manuelle']),
     `fin d’essai signalée ${policy.trialAlertDays} jours avant`,
   ].join(' · ');
@@ -131,6 +131,7 @@ function DunningHistory({ data }: { data: PlatformDunningView }) {
         <strong>{dunningStepLabel(step.kind)} · {step.invoiceNumber}{dunningDeliveryFailed(step.delivery) && <Badge variant="destructive">{dunningDeliveryLabel(step.delivery)}</Badge>}</strong>
         <span>{[civil(step.doneOn), `J+${step.offsetDays}`, dunningDeliveryFailed(step.delivery) ? null : dunningDeliveryLabel(step.delivery).toLowerCase(),
           step.suspensionOn ? `suspension le ${civil(step.suspensionOn)}` : null].filter(present).join(' · ')}</span>
+        {step.mail && <span>{dunningMailLabel(step.mail)}</span>}
         {step.confirmedAt && <span>Remise confirmée le {dateTime(step.confirmedAt)}{by(step.confirmedByName)}{step.confirmReason ? ` : ${step.confirmReason}` : ''}</span>}
       </div></li>)}</ol>}
     {lifted.length > 0 && <ol className="platform-list" aria-label="Suspensions levées">{lifted.map(item => <li key={item.id}>
@@ -163,7 +164,7 @@ export function DunningDialog({ state }: { state: PlatformConsoleState }) {
 
 type PolicyField = 'days' | 'months' | 'warning' | 'trial';
 /** Les jours de rappel sont triés et dédoublonnés ; l'API revalide chaque borne et la cohérence de l'ensemble. */
-function policyInput(reminders: boolean, auto: boolean, days: string, months: string, warning: string, trial: string):
+function policyInput(reminders: boolean, mail: boolean, auto: boolean, days: string, months: string, warning: string, trial: string):
   { input: DunningPolicyInput } | { errors: Partial<Record<PolicyField, string>> } {
   const errors: Partial<Record<PolicyField, string>> = {};
   const parts = days.split(/[\s,;]+/).filter(part => part !== '').map(part => wholeOf(part, 1, 365));
@@ -174,17 +175,17 @@ function policyInput(reminders: boolean, auto: boolean, days: string, months: st
   if (typeof warningDays !== 'number') errors.warning = 'Entre 3 et 28 jours.';
   if (typeof trialAlertDays !== 'number') errors.trial = 'Entre 1 et 30 jours.';
   if (typeof suspensionMonths !== 'number' || typeof warningDays !== 'number' || typeof trialAlertDays !== 'number' || errors.days) return { errors };
-  return { input: { remindersEnabled: reminders, autoSuspend: reminders && auto, reminderDays, suspensionMonths, warningDays, trialAlertDays } };
+  return { input: { remindersEnabled: reminders, mailEnabled: reminders && mail, autoSuspend: reminders && auto, reminderDays, suspensionMonths, warningDays, trialAlertDays } };
 }
 
 function PolicyBody({ state, policy }: { state: PlatformConsoleState; policy: PlatformDunningPolicy }) {
-  const [reminders, setReminders] = useState(policy.remindersEnabled), [auto, setAuto] = useState(policy.autoSuspend);
+  const [reminders, setReminders] = useState(policy.remindersEnabled), [auto, setAuto] = useState(policy.autoSuspend), [mail, setMail] = useState(policy.mailEnabled);
   const [days, setDays] = useState(policy.reminderDays.join(', ')), [months, setMonths] = useState(String(policy.suspensionMonths));
   const [warning, setWarning] = useState(String(policy.warningDays)), [trial, setTrial] = useState(String(policy.trialAlertDays));
   const [errors, setErrors] = useState<Partial<Record<PolicyField, string>>>({});
   const edit = (field: PolicyField, set: (value: string) => void) => (value: string) => { set(value); setErrors(previous => cleared(previous, field)); };
   const submit = () => {
-    const result = policyInput(reminders, auto, days, months, warning, trial);
+    const result = policyInput(reminders, mail, auto, days, months, warning, trial);
     if ('errors' in result) { setErrors(result.errors); return; }
     void state.dunning.savePolicy(result.input);
   };
@@ -192,9 +193,11 @@ function PolicyBody({ state, policy }: { state: PlatformConsoleState; policy: Pl
     <DialogHeader><DialogTitle>Relances des impayés</DialogTitle><DialogDescription>Pour toutes les écoles.</DialogDescription></DialogHeader>
     <FieldGroup>
       <Field orientation="horizontal"><Checkbox id="dunning-reminders" checked={reminders} disabled={state.busy}
-        onCheckedChange={value => { setReminders(value === true); if (value !== true) setAuto(false); }} />
+        onCheckedChange={value => { setReminders(value === true); if (value !== true) { setAuto(false); setMail(false); } }} />
         <FieldLabel htmlFor="dunning-reminders">Envoyer les rappels</FieldLabel></Field>
       <TextField id="dunning-days" label="Jours de retard des rappels" value={days} onChange={edit('days', setDays)} error={errors.days} disabled={state.busy || !reminders} />
+      <Field orientation="horizontal"><Checkbox id="dunning-mail" checked={mail} disabled={state.busy || !reminders} onCheckedChange={value => setMail(value === true)} />
+        <FieldLabel htmlFor="dunning-mail">Envoyer aussi par courriel</FieldLabel></Field>
       <Field orientation="horizontal"><Checkbox id="dunning-auto" checked={auto} disabled={state.busy || !reminders} onCheckedChange={value => setAuto(value === true)} />
         <FieldLabel htmlFor="dunning-auto">Suspendre automatiquement</FieldLabel></Field>
       <TextField id="dunning-months" label="Suspension après (mois)" inputMode="numeric" value={months} onChange={edit('months', setMonths)} error={errors.months} disabled={state.busy} />

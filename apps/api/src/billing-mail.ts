@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { rollbackQuietly } from './database.js';
+import { pdfAmount, pdfDay } from './platform-invoice-pdf.js';
 
 /**
  * Envoi des factures (R01-T07, #459) : même transport et mêmes pratiques que les invitations (`invitation-mail.ts`), dans un domaine commercial
@@ -145,5 +146,83 @@ export async function deliverOneInvoice(pool: Pool, config: BillingMailConfig, t
     transport.close();
   }
   if (result) await settle(pool, job, result);
+  return true;
+}
+
+// --- Rappels d'impayé (R01-T09, #461) --------------------------------------------------------------------------------------------------------
+
+/** Faits rendus par `drivy.platform_dunning_mail_claim` : rien n'est stocké dans la file, tout est relu au moment de l'envoi. */
+export interface DunningMailFacts {
+  kind: 'REMINDER' | 'WARNING'; school: string | null; invoiceNumber: string; dueOn: string; balance: number; suspensionOn: string | null;
+  issuerName: string | null; issuerEmail: string | null;
+}
+interface DunningJob {
+  job_id: string; job_lease: string; job_attempts: number; job_kind: 'REMINDER' | 'WARNING'; job_email: string; job_school: string | null;
+  job_invoice_number: string; job_due_on: string; job_balance: number; job_suspension_on: string | null; job_issuer_name: string | null; job_issuer_email: string | null;
+}
+
+/** Objet et texte d'un rappel. Texte seul : la facture et sa section de paiement ont déjà été remises, aucune donnée de paiement n'est répétée. */
+export function dunningMailContent(facts: DunningMailFacts) {
+  const school = facts.school ? ` pour ${facts.school}` : '';
+  const owed = `la facture ${facts.invoiceNumber}${school}, échue le ${pdfDay(facts.dueOn)}, présente un solde de CHF ${pdfAmount(facts.balance)}`;
+  const body = facts.kind === 'WARNING' && facts.suspensionOn
+    ? `Sauf erreur de notre part, ${owed}. Sans règlement, l’abonnement de l’école sera suspendu le ${pdfDay(facts.suspensionOn)}. `
+      + 'Les données, l’historique et les factures restent conservés, et l’accès reprend dès le règlement enregistré.'
+    : `Sauf erreur de notre part, ${owed}. Merci d’en effectuer le règlement au moyen de la facture déjà transmise.`;
+  const contact = facts.issuerEmail ? `\n\nPour toute question : ${facts.issuerEmail}.` : '';
+  const signature = facts.issuerName ?? 'Drivy';
+  return {
+    subject: facts.kind === 'WARNING' ? `Suspension prévue – facture ${facts.invoiceNumber}` : `Rappel – facture ${facts.invoiceNumber}`,
+    text: `Bonjour,\n\n${body}${contact}\n\nSi le règlement a déjà été effectué, merci de ne pas tenir compte de ce message.\n\nCordialement,\n${signature}`,
+  };
+}
+
+const factsOf = (job: DunningJob): DunningMailFacts => ({
+  kind: job.job_kind, school: job.job_school, invoiceNumber: job.job_invoice_number, dueOn: String(job.job_due_on), balance: job.job_balance,
+  suspensionOn: job.job_suspension_on === null ? null : String(job.job_suspension_on), issuerName: job.job_issuer_name, issuerEmail: job.job_issuer_email,
+});
+const settleDunning = (pool: Pool, job: DunningJob, result: DeliveryOutcome) => workerTransaction(pool, db =>
+  db.query('SELECT drivy.platform_dunning_mail_settle($1,$2,$3,$4)', [job.job_id, job.job_lease, result.outcome, result.code]));
+
+/**
+ * Traite un rappel par courriel. Mêmes règles que pour une facture : vérification de la connexion avant tout, autorisation relue juste avant
+ * l'envoi (dette soldée, arrêt, suspension, rappel plus récent ou adresse changée : rien ne part), et une issue incertaine n'est jamais rejouée.
+ */
+export async function deliverOneDunningMail(pool: Pool, config: BillingMailConfig, transportFactory: (config: BillingMailConfig) => BillingTransport = createTransport) {
+  const job = await workerTransaction(pool, async db => (await db.query<DunningJob>(
+    "SELECT job_id, job_lease, job_attempts, job_kind, job_email, job_school, job_invoice_number, to_char(job_due_on, 'YYYY-MM-DD') AS job_due_on, job_balance, "
+    + "to_char(job_suspension_on, 'YYYY-MM-DD') AS job_suspension_on, job_issuer_name, job_issuer_email FROM drivy.platform_dunning_mail_claim()")).rows[0] ?? null);
+  if (!job) return false;
+  let content: ReturnType<typeof dunningMailContent>;
+  try {
+    if (!z.email().safeParse(job.job_email).success || !Number.isInteger(job.job_balance)) throw new Error('invalid');
+    content = dunningMailContent(factsOf(job));
+  } catch {
+    await settleDunning(pool, job, { outcome: 'FAILED', code: 'PAYLOAD_INVALID' });
+    return true;
+  }
+  const transport = transportFactory(config);
+  let result: DeliveryOutcome | null = null;
+  try {
+    try { await transport.verify(); } catch { result = { outcome: 'RETRY', code: 'SMTP_UNREACHABLE' }; }
+    if (!result) {
+      const allowed = await workerTransaction(pool, async db => (await db.query<{ allowed: boolean }>(
+        'SELECT drivy.platform_dunning_mail_can_send($1,$2,$3) AS allowed', [job.job_id, job.job_lease, job.job_email])).rows[0]!.allowed);
+      if (allowed) {
+        try {
+          const info = await transport.sendMail({
+            from: config.from, to: job.job_email, subject: content.subject, text: content.text,
+            messageId: `<drivy-dunning-${job.job_id}@${config.from.split('@')[1]}>`,
+          });
+          result = info.rejected?.length ? { outcome: 'FAILED', code: 'SMTP_REJECTED' } : { outcome: 'ACCEPTED', code: null };
+        } catch (error) {
+          result = classifyDeliveryError(error);
+        }
+      }
+    }
+  } finally {
+    transport.close();
+  }
+  if (result) await settleDunning(pool, job, result);
   return true;
 }
