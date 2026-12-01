@@ -11,36 +11,36 @@
 .invitation-count { font-size: 13px; color: var(--muted-foreground); }
 .invitation-waiting { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted-foreground); }
 .invitation-waiting svg { width: 14px; height: 14px; flex-shrink: 0; }
-.invitation-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: clip; background: var(--card); }
+.invitation-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: clip; background: var(--card); }
 .invitation-list li + li { border-top: 1px solid var(--border); }
 .invitation-row { width: 100%; min-height: 72px; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 20px; gap: 16px; align-items: center; padding: 16px 24px; text-align: left; background: transparent; }
 .invitation-row:hover { background: var(--muted); }
 .invitation-row > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
-.invitation-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+.invitation-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--background); }
 .invitation-icon svg { width: 18px; height: 18px; color: var(--muted-foreground); }
 .invitation-row-main { display: grid; gap: 4px; min-width: 0; }
 .invitation-row-main strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .invitation-row-main span { font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .invitation-row-state { justify-self: end; font-size: 13px; color: var(--muted-foreground); }
-.invitation-empty { padding: 56px 24px; display: grid; justify-items: center; gap: 16px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; }
+.invitation-empty { padding: 56px 24px; display: grid; justify-items: center; gap: 16px; border: 1px dashed var(--border); border-radius: var(--radius-xl); text-align: center; }
 .invitation-empty > svg { width: 28px; height: 28px; color: var(--muted-foreground); }
 .invitation-empty h2 { font-size: 16px; font-weight: 600; }
 .invitation-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--muted-foreground); }
 .invitation-pagination > div { display: flex; gap: 8px; }
 .invitation-form { display: grid; gap: 24px; max-width: 640px; }
 .invitation-choices { display: grid; gap: 10px; margin-top: 12px; }
-.invitation-choice { align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); transition: border-color 120ms, background 120ms; }
+.invitation-choice { align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); transition: border-color 120ms, background 120ms; }
 .invitation-choice[data-selected=true] { border-color: var(--primary); background: var(--accent); }
 .invitation-choice [data-slot=field-label] { cursor: pointer; font-size: 15px; }
 .invitation-choice [data-slot=field-description] { margin-top: 2px; font-size: 13px; }
 .invitation-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
-.invitation-receipt { display: grid; gap: 16px; padding: 28px; border: 1px solid var(--primary); border-radius: 12px; background: var(--accent); }
+.invitation-receipt { display: grid; gap: 16px; padding: 28px; border: 1px solid var(--primary); border-radius: var(--radius-xl); background: var(--accent); }
 .invitation-receipt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .invitation-receipt-head h2 { font-size: 16px; font-weight: 600; color: var(--accent-foreground); }
 .invitation-code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: clamp(28px, 6vw, 40px); font-weight: 650; letter-spacing: .08em; overflow-wrap: anywhere; user-select: all; }
 .invitation-receipt-expiry { font-size: 14px; color: var(--muted-foreground); }
 .invitation-receipt-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.invitation-facts { margin: 0; display: grid; gap: 0; max-width: 640px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: clip; }
+.invitation-facts { margin: 0; display: grid; gap: 0; max-width: 640px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); overflow: clip; }
 .invitation-facts > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; padding: 16px 24px; font-size: 14px; }
 .invitation-facts > div + div { border-top: 1px solid var(--border); }
 .invitation-facts dt { color: var(--muted-foreground); }

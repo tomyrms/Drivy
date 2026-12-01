@@ -8,9 +8,9 @@ import { Badge } from '../../components/ui/badge';
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../../components/ui/field';
 import { Textarea } from '../../components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { Skeleton } from '../../components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import { roleLabel } from '../../protocol';
+import { CommandFeedback, ReadFeedback } from '../components/feedback';
 import { accessDomains, accessRoles, grantName, useAccessController } from './access-controller';
 import { AccessSummary, roleIcons } from './access-summary';
 import { initials } from './members';
@@ -34,9 +34,8 @@ export function AccessPilot({ initialEdit = false, onClose }: { initialEdit?: bo
   const leave = (proceed: () => void) => state.context.confirmNavigation ? state.context.confirmNavigation(proceed) : proceed();
   if (!current) return <section className="access-page">
     <header className="access-heading"><h1 ref={heading} tabIndex={-1}>Accès du membre</h1></header>
-    {state.loaded.status === 'error' ? <Alert variant="destructive"><AlertTitle>Lecture impossible</AlertTitle><AlertDescription>{state.loaded.error}</AlertDescription><Button variant="outline" onClick={state.loaded.reload}>Réessayer</Button></Alert>
-      : state.loaded.status === 'ready' ? <Alert variant="destructive"><AlertTitle>Membre non disponible</AlertTitle><AlertDescription>Ce membre n’est pas présent dans la liste lue avec vos accès actuels.</AlertDescription><Button variant="outline" onClick={() => state.select(null)}>Retour à l’équipe</Button></Alert>
-        : <div className="access-loading" role="status" aria-label="Chargement"><Skeleton className="h-12 w-64" /><Skeleton className="h-40 w-full" /></div>}
+    {state.loaded.status === 'ready' ? <Alert variant="destructive"><AlertTitle>Membre non disponible</AlertTitle><AlertDescription>Ce membre n’est pas présent dans la liste lue avec vos accès actuels.</AlertDescription><Button variant="outline" onClick={() => state.select(null)}>Retour à l’équipe</Button></Alert>
+      : <ReadFeedback loaded={state.loaded} label="Lecture des accès" />}
   </section>;
   const busy = state.runner.busy || !!state.runner.pending;
   const changedCount = state.changes.rolesAdded.length + state.changes.rolesRemoved.length + state.changes.grantsAdded.length + state.changes.grantsRemoved.length;
@@ -58,13 +57,9 @@ export function AccessPilot({ initialEdit = false, onClose }: { initialEdit?: bo
       {state.mode === 'read' && <Button disabled={!state.canWrite} onClick={state.startEditing}>Modifier les accès<ArrowRight data-icon="inline-end" /></Button>}
     </header>
 
-    {state.runner.outcome && !state.confirming && <Alert variant={state.runner.outcome.tone === 'error' ? 'destructive' : 'default'}>
-      <AlertTitle>{state.runner.outcome.title}</AlertTitle><AlertDescription>{state.runner.outcome.message}</AlertDescription>
-      {state.runner.outcome.needsLogin && <Button variant="outline" onClick={() => state.context.login({ reauthenticate: state.runner.outcome?.code === 'REAUTH_REQUIRED' })}>Se reconnecter</Button>}
-    </Alert>}
+    <CommandFeedback outcome={state.confirming ? null : state.runner.outcome} blocked={state.runner.blockedReason} />
     {state.conflict && <Alert variant="destructive"><AlertTitle>Les accès ont changé</AlertTitle><AlertDescription>Votre saisie est conservée. Relisez la version actuelle avant de refaire le changement.</AlertDescription><Button variant="outline" disabled={busy} onClick={state.restart}>Repartir des accès actuels</Button></Alert>}
-    {state.runner.blockedReason && <Alert><AlertTitle>Confirmation en attente</AlertTitle><AlertDescription>{state.runner.blockedReason}</AlertDescription></Alert>}
-    {state.loaded.status === 'error' && <Alert variant="destructive"><AlertTitle>Actualisation impossible</AlertTitle><AlertDescription>{state.loaded.error}</AlertDescription><Button variant="outline" onClick={state.loaded.reload}>Réessayer</Button></Alert>}
+    {state.loaded.status === 'error' && <ReadFeedback loaded={state.loaded} title="Actualisation impossible" />}
 
     {state.mode === 'read' ? <div className="access-read-layout">
       <div className="access-read-main"><AccessSummary roles={current.roles} grants={current.grants} /></div>

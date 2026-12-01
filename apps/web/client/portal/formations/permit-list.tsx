@@ -5,7 +5,8 @@ import { Field, FieldLabel } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
 import { categoryBadge } from '../../console/formation-model';
 import { useConsole } from '../../console/context';
-import { PermitMark, ReadFeedback, StateBadge } from './catalogue-ui';
+import { ReadFeedback } from '../components/feedback';
+import { PermitMark, StateBadge } from './catalogue-ui';
 import { useCatalogueList } from './formation-controllers';
 import { duration, plural, priceLabel } from './formation-format';
 

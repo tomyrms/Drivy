@@ -5,20 +5,9 @@ import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { Skeleton } from '../../components/ui/skeleton';
 import type { LaneOutcome } from '../../command-lane';
-import { useConsole, type Loaded } from '../../console/context';
 import type { FieldChange } from './formation-diff';
 import './formations.css';
-
-/** Lecture en cours ou en échec : jamais une page vide ni un état indéfini. */
-export function ReadFeedback({ loaded, label = 'Chargement' }: { loaded: Pick<Loaded<unknown>, 'status' | 'error' | 'reload' | 'needsLogin'>; label?: string }) {
-  const context = useConsole();
-  if (loaded.status === 'loading') return <div className="cat-loading" role="status" aria-label={label}><Skeleton className="h-8 w-56" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>;
-  if (loaded.status !== 'error') return null;
-  return <Alert variant="destructive"><AlertTitle>Lecture impossible</AlertTitle><AlertDescription>{loaded.error}</AlertDescription>
-    <div className="cat-alert-actions"><Button variant="outline" onClick={loaded.reload}>Réessayer</Button>{loaded.needsLogin && <Button variant="outline" onClick={() => context.login()}>Se reconnecter</Button>}</div></Alert>;
-}
 
 /** Titre d'une édition : reçoit le focus une seule fois à l'ouverture, jamais pendant la saisie. */
 export function useFocusOnMount<T extends HTMLElement>() {
@@ -43,7 +32,7 @@ export function PermitMark({ code }: { code: string }) {
 
 /** Seuls les états inhabituels reçoivent un badge. */
 export function StateBadge({ badge }: { badge: { tone: 'neutral' | 'warning'; label: string } | null }) {
-  return badge ? <Badge variant="secondary" className="cat-badge" data-tone={badge.tone}>{badge.label}</Badge> : null;
+  return badge ? <Badge variant={badge.tone === 'warning' ? 'warning' : 'secondary'} className="cat-badge">{badge.label}</Badge> : null;
 }
 
 /** Valeur d'avant et d'après, lisible sans comparer deux textes. */

@@ -10,7 +10,7 @@ import { useConsole } from '../../console/context';
 import type { Learner } from '../../school-api';
 import { PortalSelect } from '../components/portal-select';
 import { countries, dateTime, labels, useGpsChoice, usePrerequisites, useProfileEditor } from './dossier-controller';
-import { CommandFeedback, ReadFeedback } from './learner-feedback';
+import { CommandFeedback, ReadFeedback } from '../components/feedback';
 import type { LearnerController } from './learner-controller';
 
 export function LearnerInformation({ learner, state }: { learner: Learner; state: LearnerController }) {

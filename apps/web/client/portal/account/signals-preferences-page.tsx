@@ -233,7 +233,7 @@ export function PersonalEditor({ data, reload }: { data: ObservationPreferences;
     <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}><DialogContent>
       <DialogHeader><DialogTitle>{copy.title}</DialogTitle><DialogDescription>{copy.message}</DialogDescription></DialogHeader>
       <DialogFooter><Button variant="outline" onClick={() => setConfirm(null)}>Annuler</Button>
-        <Button onClick={() => confirm && void confirmed(confirm)}>Confirmer</Button></DialogFooter>
+        <Button onClick={() => confirm && void confirmed(confirm)}>{confirm === 'learning' ? 'Recommencer l’apprentissage' : 'Rétablir la référence de l’école'}</Button></DialogFooter>
     </DialogContent></Dialog>
   </>;
 }

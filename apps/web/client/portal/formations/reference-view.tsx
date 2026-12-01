@@ -15,7 +15,7 @@ export function ReferenceView({ reference, onClose }: { reference: CatalogueRefe
   const { school, navigate } = useConsole();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus({ preventScroll: false }); }, [reference.id]);
-  const badge = <Badge variant="secondary" className="cat-badge" data-tone="neutral">{reference.current ? 'Version actuelle' : 'Version précédente'}</Badge>;
+  const badge = <Badge variant="secondary" className="cat-badge">{reference.current ? 'Version actuelle' : 'Version précédente'}</Badge>;
   const usage = reference.programmes.length > 0 && <section className="cat-reference-usage"><h3>Utilisé par</h3><ul>{reference.programmes.map(item => <li key={item.offeringKey}>
     <span>{item.label ?? 'Parcours'} · permis {item.categoryCode} · {item.current ? 'version actuelle' : 'version précédente'}</span>
     <Button variant="link" className="cat-inline-link" onClick={() => navigate('formations', { category: item.categoryCode, view: 'general', programme: item.offeringKey })}>Ouvrir le parcours</Button></li>)}</ul></section>;

@@ -1,3 +1,13 @@
+## 1er décembre 2026 — Web : composants d'état, Badge, cibles, contraste et rayons (audit de cohérence UI)
+
+- Branche `tomyrms/drivy-ui-etats-web`, issue de `master` (8a929945). Constats 4, 7, 8, 14 et 15 de l'audit de cohérence UI du 1er décembre, et deux corrections cosmétiques. Rien déployé.
+- Un seul `ReadFeedback` / `CommandFeedback` (`portal/components/feedback.tsx`) : les copies d'Élèves, d'Équipe, de Formations et d'Accès sont retirées. Partout, Accès compris, une session expirée propose « Se reconnecter ». Badge `success` et `warning` sur les couleurs du portail, à hauteur libre. Cibles de Pilotage à 44 px, aussi sur bureau. `prefers-contrast: more` renforce les filets de tout le portail. Rayons du portail sur `--radius-*`.
+- Exécuté :
+  - typage, suite web (1 147 réussites et un échec attendu), build ;
+  - 182 captures avant/après de l'aperçu synthétique : 13 pages ; états normal, chargement, erreur et 401 ; clair, sombre et contraste accru ; 1280 et 390 px ;
+  - cibles de Pilotage mesurées à 44 × 44 px.
+- Restent : le planning (`agenda/presentation.tsx`) garde sa propre copie, avec un état périmé. Rien n'a été vu avec un vrai lecteur d'écran ni sur le portail déployé.
+
 ## 1er décembre 2026 — R01-T07 : factures PDF avec QR suisse et envoi (#459)
 
 - Factures de #457 et règlements de #458 réutilisés. Le générateur conserve l’adresse complète du destinataire, avec ou sans nom de contact, et embarque Liberation Sans pour le latin étendu des directives SIX. Les PDF conservés gardent leurs octets et leur empreinte. Le QR est décodé depuis deux PDF A4 à 150 et 300 ppp selon les exemples SIX. [Preuves par critère](factures-pdf-20261119.md#qualification-du-1er-décembre-2026).

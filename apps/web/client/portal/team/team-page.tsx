@@ -3,7 +3,7 @@ import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { useRouteSelection } from '../../console/context';
 import { AccessPilot } from '../access/access-page';
-import { ReadFeedback } from './feedback';
+import { ReadFeedback } from '../components/feedback';
 import { MemberSheet } from './member-sheet';
 import { TeamDirectory } from './team-directory';
 import { useTeamDirectory } from './team-controller';

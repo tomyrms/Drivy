@@ -13,8 +13,8 @@
 
 /* Statistiques : le choix du domaine est un contrôle segmenté dans la ligne du titre, les filtres le suivent. */
 .pilotage-domain { gap: 24px; }
-.pilotage-domain-tabs { height: auto; padding: 2px; gap: 2px; border: 1px solid var(--input); border-radius: 8px; background: var(--card); }
-.pilotage-domain-tabs [data-slot="tabs-trigger"] { flex: none; height: auto; min-height: 36px; padding-inline: 16px; border-radius: 6px; font-size: 0.9375rem; font-weight: 600; color: var(--muted-foreground); }
+.pilotage-domain-tabs { height: auto; padding: 2px; gap: 2px; border: 1px solid var(--input); border-radius: var(--radius-md); background: var(--card); }
+.pilotage-domain-tabs [data-slot="tabs-trigger"] { flex: none; height: auto; padding-inline: 16px; border-radius: var(--radius-sm); font-size: 0.9375rem; font-weight: 600; color: var(--muted-foreground); }
 .pilotage-domain-tabs [data-slot="tabs-trigger"]:hover { color: var(--foreground); }
 .pilotage-domain-tabs [data-slot="tabs-trigger"][data-active] { background: var(--accent); color: var(--accent-foreground); border-color: transparent; box-shadow: none; }
 .pilotage-domain-tabs [data-slot="tabs-trigger"]::after { display: none; }
@@ -74,7 +74,7 @@
 .pilotage-row-figure, .pilotage-row-open { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Dans un groupe où une valeur mène au détail, les autres gardent la place du chevron : toutes tombent sur le même bord. */
 .pilotage-rows:has(.pilotage-row-open) .pilotage-row-figure, .pilotage-rows:has(.pilotage-row-open) .pilotage-row-change { padding-right: 20px; }
-.pilotage-row-open.ui-button { min-height: 40px; margin-right: -4px; padding: 8px 4px 8px 12px; gap: 4px; }
+.pilotage-row-open.ui-button { margin-right: -4px; padding: 8px 4px 8px 12px; gap: 4px; }
 /* Toute la ligne est la cible de la valeur ouvrante ; l'aide, au-dessus, garde la sienne. */
 .pilotage-row-open::after { content: ""; position: absolute; inset: 0; }
 .pilotage-row-open svg { width: 16px; height: 16px; color: var(--muted-foreground); }
@@ -88,7 +88,8 @@
 .pilotage-row[data-role="outside"] .pilotage-row-name, .pilotage-row[data-role="outside"] .pilotage-row-figure, .pilotage-row[data-role="outside"] .pilotage-row-open > span { color: var(--muted-foreground); }
 .pilotage-row-done { display: flex; gap: 8px; padding-block: 12px; color: var(--muted-foreground); font-size: 0.9375rem; }
 .pilotage-row-done svg { width: 16px; height: 16px; margin-top: 2px; color: var(--portal-success); }
-.pilotage-help.ui-button { grid-column: 2; grid-row: 1 / span 2; align-self: center; position: relative; z-index: 1; width: 28px; min-height: 28px; padding: 0; color: var(--muted-foreground); }
+/* L'aide garde son dessin de 16 px et la cible de 44 px de .ui-button-icon, centrée par débord dans sa colonne de 28 px. */
+.pilotage-help.ui-button { grid-column: 2; grid-row: 1 / span 2; align-self: center; position: relative; z-index: 1; margin: -8px; color: var(--muted-foreground); }
 .pilotage-help svg { width: 16px; height: 16px; }
 .pilotage-help-content ul { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: 4px; }
 
@@ -122,7 +123,6 @@
 .pilotage-chart-action { display: flex; }
 .pilotage-chart-empty { margin: 0; color: var(--muted-foreground); font-size: 0.9375rem; }
 .pilotage-choice { max-width: 100%; flex-wrap: wrap; }
-.pilotage-choice [data-slot="toggle-group-item"] { min-height: 36px; }
 .pilotage-chart-frame { min-width: 0; }
 .pilotage-chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .pilotage-chart-tick { fill: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -143,7 +143,7 @@
 .pilotage-chart-values { overflow-x: auto; }
 .pilotage-chart-values summary { cursor: pointer; font-size: 0.8125rem; color: var(--muted-foreground); width: fit-content; }
 .pilotage-chart-values summary:hover { color: var(--foreground); }
-.pilotage-chart-values summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+.pilotage-chart-values summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 .pilotage-chart-values table { margin-top: 8px; font-variant-numeric: tabular-nums; }
 .pilotage-breakdown { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .pilotage-breakdown li { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; align-items: center; gap: 12px; font-size: 0.9375rem; }
@@ -194,9 +194,6 @@
 }
 @media (pointer: coarse), (max-width: 640px) {
   .pilotage-filters [data-slot="select-trigger"], .pilotage-filters input { min-height: 44px; }
-  .pilotage-row-open.ui-button, .pilotage-section-head > button, .pilotage-back, .pilotage-choice [data-slot="toggle-group-item"], .pilotage-domain-tabs [data-slot="tabs-trigger"] { min-height: 44px; }
-  /* L'aide garde son dessin de 16 px mais une cible de 44 px, centrée dans sa colonne de 28 px (sur un téléphone, de 24 px). */
-  .pilotage-help.ui-button { width: 44px; min-height: 44px; margin: -8px -8px; }
   .pilotage-chart-values summary { padding-block: 12px; }
   .pilotage-lines li > button { min-height: 44px; }
 }
@@ -206,10 +203,8 @@
   /* La cible est toute la ligne : le survol ne grise pas la seule valeur. */
   .pilotage-rows .pilotage-row-open.ui-button:hover:not(:disabled) { background: transparent; }
 }
-/* Contraste accru : les filets décoratifs deviennent des traits de contrôle, lisibles à 3:1 au moins. */
+/* Contraste accru : filets, axes et grille suivent --border, renforcé dans portal.css ; la piste des barres devient un contour. */
 @media (prefers-contrast: more) {
-  .pilotage-rows, .pilotage-row, .pilotage-list ul, .pilotage-list ul > li, .pilotage-lines, .pilotage-lines > li, .pilotage-chart figcaption { border-color: var(--input); }
-  .pilotage-chart-axis, .pilotage-chart-grid { stroke: var(--input); }
   .pilotage-breakdown-bar { background: transparent; box-shadow: inset 0 0 0 1px var(--input); }
 }
 @media (prefers-reduced-motion: reduce) {

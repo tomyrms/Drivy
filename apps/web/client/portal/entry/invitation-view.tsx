@@ -27,7 +27,7 @@ export function InvitationView({ state, routes }: { state: EntrySessionState; ro
         <strong>{state.personName}</strong>
         {user?.email && <span>{user.email}</span>}
       </div>
-      {state.emailVerificationRequired && <Badge variant="outline" className="entry-badge-warning"><MailWarning aria-hidden="true" />Adresse à vérifier</Badge>}
+      {state.emailVerificationRequired && <Badge variant="warning"><MailWarning aria-hidden="true" />Adresse à vérifier</Badge>}
       <Button variant="ghost" className="entry-identity-action" disabled={busy || state.uncertain} onClick={state.logout}>Changer de compte</Button>
     </section>
     {state.emailVerificationRequired && <Alert className="entry-warning" id={`${uid}-verify`}>
