@@ -213,6 +213,8 @@ export async function verifyPlatformCommercial(options: {
     'L’école retire sa demande tant que Drivy ne l’a pas décidée');
 
   step('demande puis confirmation distinctes de résiliation');
+  // Les demandes et le retrait de l'école ont changé la version du dossier : la console relit la fiche avant d'écrire.
+  await open();
   await panel.getByRole('button', { name: 'Enregistrer une demande', exact: true }).click();
   await dialog.getByLabel('Demande', { exact: true }).click();
   await page.getByRole('option', { name: 'Résiliation', exact: true }).click();
@@ -220,6 +222,10 @@ export async function verifyPlatformCommercial(options: {
   assert((await administration.query("SELECT status,decided_at,effective_on FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind='TERMINATION'", [clientId])).rows[0].status === 'RECEIVED',
     'Enregistrer la demande ne confirme pas la résiliation');
   await schoolState('Abonnement actif');
+  const pendingTermination = schoolPage.locator('.subscription-requests > li').filter({ hasText: 'Résiliation' })
+    .getByText('En attente de confirmation', { exact: true });
+  await pendingTermination.waitFor();
+  assert(await pendingTermination.count() === 1, 'L’école voit sa résiliation « En attente de confirmation » tant que Drivy ne l’a pas confirmée');
   await panel.getByRole('button', { name: 'Traiter la demande : Résiliation', exact: true }).click();
   await dialog.getByLabel('Décision', { exact: true }).click();
   await page.getByRole('option', { name: 'Accepter', exact: true }).click();
@@ -233,6 +239,10 @@ export async function verifyPlatformCommercial(options: {
   // Une demande décidée rejoint l'historique replié de l'espace école ; la réponse s'y lit une fois ouvert.
   await schoolPage.locator('.subscription-history > summary').click();
   await schoolPage.locator('.subscription-history').getByText('Drivy : Fin convenue à cette date.', { exact: true }).waitFor();
+  const confirmed = schoolPage.locator('.subscription-history .subscription-requests > li').filter({ hasText: 'Drivy : Fin convenue à cette date.' });
+  await confirmed.getByText('Confirmée', { exact: true }).waitFor();
+  assert(compact(await confirmed.textContent()).includes(compact(civilLabel(day(2)))),
+    'L’école lit la résiliation confirmée et la date d’effet acceptée');
 
   step('rendu du contrat et de l’espace école, bureau et mobile');
   await page.screenshot({ path: resolve(artifactDirectory, '20-commercial-desktop-synthetic.png'), fullPage: true });
