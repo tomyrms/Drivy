@@ -1,9 +1,8 @@
 .team-page { display: grid; gap: 24px; max-width: 1120px; margin: 0 auto; }
 .team-page h1, .team-page h2, .team-page p { margin: 0; }
 .team-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.team-heading h1 { font-size: clamp(26px, 3vw, 32px); line-height: 1.25; font-weight: 650; letter-spacing: -.035em; }
 .team-heading h1:focus { outline: 0; }
-.team-count { margin-top: 6px !important; font-size: 13px; color: var(--muted-foreground); }
+.team-count { margin-top: 6px !important; font-size: var(--text-meta); color: var(--muted-foreground); }
 .team-tools { display: flex; gap: 16px; justify-content: space-between; }
 .team-search { position: relative; max-width: 360px; width: 100%; }
 .team-search > svg { position: absolute; left: 13px; top: 13px; width: 18px; height: 18px; color: var(--muted-foreground); pointer-events: none; }
@@ -15,27 +14,27 @@
 .team-directory { border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: clip; background: var(--card); }
 .team-directory ul { list-style: none; margin: 0; padding: 0; }
 .team-directory-labels, .team-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 150px) 20px; gap: 24px; align-items: center; }
-.team-directory-labels { padding: 12px 24px; font-size: 12px; color: var(--muted-foreground); background: var(--muted); }
+.team-directory-labels { padding: 12px 24px; font-size: var(--text-caption); color: var(--muted-foreground); background: var(--muted); }
 .team-row { width: 100%; min-height: 72px; padding: 16px 24px; text-align: left; background: transparent; }
 .team-directory li + li { border-top: 1px solid var(--border); }
 .team-row:hover { background: var(--muted); }
 .team-row > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
 .team-row-person { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .team-row-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-.team-row-name strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.team-ref { font-size: 12px; color: var(--muted-foreground); font-weight: 500; }
-.team-heading-ref { margin-left: 12px; font-size: 14px; letter-spacing: 0; vertical-align: middle; }
-.team-row-roles { font-size: 13px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.team-row-name strong { font-size: var(--text-body); font-weight: 600; overflow-wrap: anywhere; }
+.team-ref { font-size: var(--text-caption); color: var(--muted-foreground); font-weight: 500; }
+.team-heading-ref { margin-left: 12px; font-size: var(--text-body); letter-spacing: 0; vertical-align: middle; }
+.team-row-roles { font-size: var(--text-meta); color: var(--muted-foreground); overflow-wrap: anywhere; }
 .team-row-state { justify-self: end; }
-.team-waiting { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted-foreground); }
+.team-waiting { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-caption); color: var(--muted-foreground); }
 .team-waiting svg { width: 14px; height: 14px; }
 .team-empty { padding: 56px 24px; display: grid; justify-items: center; gap: 16px; border: 1px dashed var(--border); border-radius: var(--radius-xl); text-align: center; }
 .team-empty > svg { width: 28px; height: 28px; color: var(--muted-foreground); }
-.team-empty h2 { font-size: 16px; font-weight: 600; }
-.team-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--muted-foreground); }
+.team-empty h2 { font-size: var(--text-lead); font-weight: 600; }
+.team-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: var(--text-meta); color: var(--muted-foreground); }
 .team-pagination > div { display: flex; gap: 8px; }
 .team-aside { display: grid; gap: 28px; align-content: start; }
-.team-shortcuts h2 { font-size: 13px; font-weight: 500; color: var(--muted-foreground); margin: 0 0 12px; }
+.team-shortcuts h2 { font-size: var(--text-meta); font-weight: 500; color: var(--muted-foreground); margin: 0 0 12px; }
 .team-shortcuts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .team-shortcuts .ui-button { width: 100%; justify-content: flex-start; }
 .team-shortcuts [data-icon=inline-end] { margin-left: auto; color: var(--muted-foreground); }
