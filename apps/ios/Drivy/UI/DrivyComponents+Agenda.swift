@@ -138,11 +138,14 @@ struct DrivyLessonRow: View {
     /// Set only for a chronological day list; other lists keep the plain row.
     var railPosition: DrivyThreadPosition? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Bouton désactivé (`DrivyRowButtonStyle`) : toute l’encre passe à `disabledText`, jamais une opacité.
+    @Environment(\.isEnabled) private var isEnabled
 
     private var rowNote: DrivyRowNote? { note ?? state?.rowNote }
     private var isClosed: Bool { state?.isClosed ?? false }
     private var strikesTimes: Bool { state == .cancelled }
-    private var timeInk: Color { isSecondary || isClosed ? DrivyTheme.muted : DrivyTheme.text }
+    private var timeInk: Color { ink(isSecondary || isClosed ? DrivyTheme.muted : DrivyTheme.text) }
+    private func ink(_ color: Color) -> Color { isEnabled ? color : DrivyTheme.disabledText }
 
     var body: some View {
         Group {
@@ -192,12 +195,12 @@ struct DrivyLessonRow: View {
             Text(start)
                 .font(.headline.monospacedDigit())
                 .strikethrough(strikesTimes)
-                .foregroundStyle(isClosed ? DrivyTheme.muted : DrivyTheme.text)
+                .foregroundStyle(ink(isClosed ? DrivyTheme.muted : DrivyTheme.text))
             if let end {
                 Text(end)
                     .font(.caption.monospacedDigit())
                     .strikethrough(strikesTimes)
-                    .foregroundStyle(DrivyTheme.muted)
+                    .foregroundStyle(ink(DrivyTheme.muted))
             }
         }
         .frame(minWidth: 52, alignment: .leading)
@@ -207,11 +210,11 @@ struct DrivyLessonRow: View {
         VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
             Text(title)
                 .font(isSecondary ? .body : .headline)
-                .foregroundStyle(isSecondary || isClosed ? DrivyTheme.muted : DrivyTheme.text)
+                .foregroundStyle(ink(isSecondary || isClosed ? DrivyTheme.muted : DrivyTheme.text))
             ForEach(Array(detailLines.enumerated()), id: \.offset) { _, line in
                 Text(line)
                     .font(.subheadline)
-                    .foregroundStyle(DrivyTheme.muted)
+                    .foregroundStyle(ink(DrivyTheme.muted))
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             }
         }
@@ -229,7 +232,7 @@ struct DrivyLessonRow: View {
         if let rowNote {
             var word = AttributedString(rowNote.text)
             word.font = Font.subheadline.weight(.semibold)
-            word.foregroundColor = rowNote.color
+            word.foregroundColor = ink(rowNote.color)
             if lines.isEmpty { lines = [word] }
             else { lines[0] = word + AttributedString(" · ") + lines[0] }
         }

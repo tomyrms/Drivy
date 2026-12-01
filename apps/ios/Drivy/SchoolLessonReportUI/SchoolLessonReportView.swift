@@ -889,10 +889,7 @@ private struct SchoolLessonReportContent: View {
     @ViewBuilder private func completeButton(primary: Bool) -> some View {
         if primary {
             Button { confirmsCompletion = true } label: {
-                HStack(spacing: DrivySpacing.xs) {
-                    if isFinishing { ProgressView().accessibilityHidden(true) }
-                    Text("Terminer la leçon")
-                }
+                DrivyBusyLabel(title: "Terminer la leçon", busyTitle: "Fin de la leçon…", isBusy: isFinishing)
             }
                 .buttonStyle(DrivyPrimaryButtonStyle())
                 .disabled(!model.acceptsInput || isFinishing)
@@ -900,10 +897,7 @@ private struct SchoolLessonReportContent: View {
         } else {
             // Action alternative sous « Démarrer le trajet » ou « Trajet en cours » : même composant que partout.
             Button { confirmsCompletion = true } label: {
-                HStack(spacing: DrivySpacing.xs) {
-                    if isFinishing { ProgressView().accessibilityHidden(true) }
-                    Text("Terminer la leçon")
-                }
+                DrivyBusyLabel(title: "Terminer la leçon", busyTitle: "Fin de la leçon…", isBusy: isFinishing)
             }
             .buttonStyle(DrivySecondaryButtonStyle())
             .disabled(!model.acceptsInput || isFinishing)

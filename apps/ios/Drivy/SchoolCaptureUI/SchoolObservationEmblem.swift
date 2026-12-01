@@ -40,9 +40,11 @@ extension SchoolObservationTheme {
 
 struct SchoolMarkerEmblem: View {
     var size: CGFloat = 40
+    /// Indisponible : encre `disabledText` (le fond `disabledSurface` est posé par le bouton).
+    var isEnabled = true
     var body: some View {
         DrivyObservationGlyphImage(glyph: .moment)
-            .foregroundStyle(DrivyTheme.muted)
+            .foregroundStyle(isEnabled ? DrivyTheme.muted : DrivyTheme.disabledText)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
             .allowsHitTesting(false)

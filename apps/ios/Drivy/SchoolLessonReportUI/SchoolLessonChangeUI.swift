@@ -337,10 +337,7 @@ struct SchoolLessonChangeRequestSheet: View {
                     Button {
                         Task { if await model.create(kind: kind, note: note) { dismiss() } }
                     } label: {
-                        HStack(spacing: DrivySpacing.xs) {
-                            if model.isSending { ProgressView().accessibilityHidden(true) }
-                            Text("Envoyer la demande")
-                        }
+                        DrivyBusyLabel(title: "Envoyer la demande", busyTitle: "Envoi…", isBusy: model.isSending)
                     }
                     .buttonStyle(DrivyPrimaryButtonStyle())
                     .disabled(!valid || model.isSending)
@@ -425,10 +422,7 @@ struct SchoolLessonChangeRefuseSheet: View {
                     Button {
                         Task { if await model.refuse(request, note: note) { dismiss() } }
                     } label: {
-                        HStack(spacing: DrivySpacing.xs) {
-                            if model.isSending { ProgressView().accessibilityHidden(true) }
-                            Text("Refuser la demande")
-                        }
+                        DrivyBusyLabel(title: "Refuser la demande", busyTitle: "Envoi du refus…", isBusy: model.isSending)
                     }
                     .buttonStyle(DrivyPrimaryButtonStyle())
                     .disabled(tooLong || model.isSending)

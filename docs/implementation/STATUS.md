@@ -1,3 +1,12 @@
+## 2 décembre 2026 — Audit de cohérence iOS : états d'attente et désactivés (chantier iOS 3)
+
+- Branche `tomyrms/drivy-ui2-attente-ios`, issue de `master` (1e46fc42). Rien déployé, homelab non touché. Source : second audit de cohérence UI du 02/12, constats P5 et P6.
+- P5 corrigé : huit boutons passent à `DrivyBusyLabel` avec un verbe progressif (« Changement de la capacité… », « Envoi… », « Envoi du refus… », « Fin de la leçon… » ×3, « Enregistrement… » ×2) : capacité d'un cours, demande de changement et son refus, fin de leçon (feuille du permis et bilan), examen prévu et résultat.
+- P5 écarté : la ligne « Inscription en cours » des participants d'un cours (`SchoolCourseEnrollmentViews.swift`) n'est pas un bouton ; elle dit déjà l'attente au présent progressif, en un seul élément VoiceOver.
+- P6 corrigé : plus aucune opacité de désactivation. `DrivyRowButtonStyle` donne l'encre `disabledText` à une ligne désactivée et `DrivyLessonRow` suit `isEnabled` ; marqueur et appréciations de « Signaler » en `disabledSurface` + `disabledText` pleins ; avatar en cours d'envoi à pleine opacité, l'attente sur un disque `disabledSurface` ; réaction en cours d'envoi sur fond `disabledSurface` avec son filet pointillé. DESIGN.md mis à jour.
+- Contraste calculé : `disabledText` sur `disabledSurface` 4,67:1 en clair, 3,15:1 en sombre (couple déjà employé par le bouton primaire désactivé ; un contrôle inactif est hors du seuil 4,5:1).
+- **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad sur les suites touchées, notée dans la PR) ; contrôle à l'œil en clair et en sombre ; lisibilité au soleil et VoiceOver sur appareil.
+
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
 - Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (45e28c67, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.

@@ -369,10 +369,7 @@ struct SchoolCourseDetailView: View {
                         Button {
                             Task { await model.changeCapacity() }
                         } label: {
-                            HStack(spacing: DrivySpacing.xs) {
-                                if model.isBusy { ProgressView().accessibilityHidden(true) }
-                                Text("Changer la capacité")
-                            }
+                            DrivyBusyLabel(title: "Changer la capacité", busyTitle: "Changement de la capacité…", isBusy: model.isBusy)
                         }
                         .disabled(!model.canChangeCapacity)
                         .accessibilityIdentifier("course-change-capacity")
