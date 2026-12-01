@@ -83,6 +83,16 @@ describe('espace abonnement : relevé et factures', () => {
     expect(page).toContain(compact(`Nouvelles conditions dès le ${civilLabel('2026-12-01')} Mensualité ${chfAmount(12_000)} Délai de paiement 15 jours`));
   });
 
+  it('les changements qui devaient prendre effet à partir de la résiliation disparaissent du relevé', () => {
+    const page = text(render({ ...base, terminationOn: '2026-12-01', nextPeriodStart: null,
+      scheduledOffer: { name: 'Intégrale', effectiveAt: '2026-11-30T23:00:00.000Z' },
+      scheduledTerms: { ...terms, effectiveFrom: '2026-12-01' },
+    }));
+    expect(page).toContain('Résiliation confirmée');
+    expect(page).not.toContain('Nouvelles conditions');
+    expect(page).not.toContain('Intégrale');
+  });
+
   it('une facture au document conservé se télécharge ; sans document, le bouton est désactivé et le dit', () => {
     const html = render({ ...base, invoices: [invoice(), invoice({ id: uuid(3), number: '2026-0008', kind: 'PERIOD', periodStart: '2026-12-01', periodEnd: '2026-12-31', hasDocument: false })] });
     expect(html).toContain(`aria-label="Télécharger ${invoiceFileName(invoice())}"`);

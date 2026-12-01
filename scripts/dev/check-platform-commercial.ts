@@ -251,6 +251,8 @@ export async function verifyPlatformCommercial(options: {
   await confirmed.getByText('Confirmée', { exact: true }).waitFor();
   assert(compact(await confirmed.textContent()).includes(compact(civilLabel(day(2)))),
     'L’école lit la résiliation confirmée et la date d’effet acceptée');
+  assert(await schoolPage.getByText(`Nouvelles conditions dès le ${civilLabel(scheduled.effective_from)}`, { exact: true }).count() === 0,
+    'Les conditions prévues après la fin du service ne sont plus annoncées');
 
   step('rendu du contrat et de l’espace école, bureau et mobile');
   await page.screenshot({ path: resolve(artifactDirectory, '20-commercial-desktop-synthetic.png'), fullPage: true });

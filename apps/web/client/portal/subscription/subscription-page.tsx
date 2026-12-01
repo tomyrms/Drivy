@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Check, CircleAlert, Download, Mail, Minus } from 'lucide-react';
+import { civilDateIn } from '../../agenda-model';
 import { commandMessage, createCommand } from '../../command-core';
 import { kindsOf } from '../../command-families';
 import { useCommandRevision } from '../../command-store';
@@ -261,14 +262,16 @@ function Payments({ data }: { data: SchoolSubscription }) {
 }
 
 function OfferBlock({ data }: { data: SchoolSubscription }) {
-  const scheduled = data.scheduledTerms;
+  const { scheduledOffer, scheduledTerms: scheduled, terminationOn } = data;
+  const showScheduledOffer = scheduledOffer && (!terminationOn || civilDateIn('Europe/Zurich', Date.parse(scheduledOffer.effectiveAt)) < terminationOn);
+  const showScheduledTerms = scheduled && (!terminationOn || scheduled.effectiveFrom < terminationOn);
   return <Block title="Offre et modules">
     {data.modules.length > 0 && <ul className="subscription-modules">{data.modules.map(item => <li key={item.code} data-on={item.entitled}>
       {item.entitled ? <Check aria-hidden="true" /> : <Minus aria-hidden="true" />}<span>{moduleName(item.code)}</span>
       <span className="sr-only">{item.entitled ? 'inclus' : 'non inclus'}</span>
     </li>)}</ul>}
-    {data.scheduledOffer && <p className="subscription-future">{data.scheduledOffer.name} dès le {instantDayLabel(data.scheduledOffer.effectiveAt)}</p>}
-    {scheduled && <div>
+    {showScheduledOffer && <p className="subscription-future">{scheduledOffer.name} dès le {instantDayLabel(scheduledOffer.effectiveAt)}</p>}
+    {showScheduledTerms && <div>
       <p className="subscription-future">Nouvelles conditions dès le {civilLabel(scheduled.effectiveFrom)}</p>
       <dl className="subscription-details">
         {(!data.paidStartsOn || scheduled.effectiveFrom <= data.paidStartsOn) && <Fact label="Montant initial"><InitialAmount terms={scheduled} /></Fact>}

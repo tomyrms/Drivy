@@ -46,6 +46,7 @@ Contrats `school-subscription.json` et `platform-commercial.json` générés. L'
 ## Règles de résiliation
 
 - Une résiliation envoyée reste « En attente de confirmation », sans date d'effet.
+- L'école voit les changements programmés jusqu'à la date de fin confirmée. Les changements prévus à cette date ou après ne sont plus annoncés.
 - Une fois confirmée, elle ne se retire plus. Changer la date ou reprendre le service est une nouvelle décision de l'opérateur, visible par l'école, possible seulement avant la date d'effet.
 - Une reprise après la date d'effet est refusée, car elle relancerait le rattrapage des périodes et créerait des factures.
 - Accepter une régularisation ne réactive rien.
