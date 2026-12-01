@@ -21,7 +21,7 @@ Une initiative n'est ni une fonctionnalité livrée, ni un cahier des charges va
 | R05 | [Site vitrine et commercialisation](initiatives/R05-site-vitrine.md) | Idée | À définir | Définir le public, les preuves et le parcours de demande de démonstration. |
 | R06 | [Revue finale de chaque page web](initiatives/R06-revue-finale-web.md) | Idée | Fin du périmètre fonctionnel web | Confirmer la stabilité suffisante, puis revoir chaque page avec Impeccable et Uncodixfy. |
 | R07 | [Revue finale de chaque écran Swift](initiatives/R07-revue-finale-swift.md) | Idée | Après R06 validée et stabilisation native | Retrouver le skill personnel « Swift native composant », puis l'utiliser avec Impeccable et Uncodixfy. |
-| R08 | [Préférences de signalements liées au profil](initiatives/R08-preferences-signalements-profil.md) | Cadré | À planifier | Réaliser l’[epic #465](https://github.com/tomyrms/Drivy/issues/465) : visibilité imposée ou libre par école, ordre et classement intelligent par compte. |
+| R08 | [Préférences de signalements liées au profil](initiatives/R08-preferences-signalements-profil.md) | En qualification (déployé le 22/11/2026) | Clôture après l’essai sur appareil | Clore l’[epic #465](https://github.com/tomyrms/Drivy/issues/465) après l’essai du porteur sur iPhone et iPad ([#470](https://github.com/tomyrms/Drivy/issues/470)) : politique de visibilité par école, ordre et classement intelligent par compte. |
 | R09 | [Bilan pédagogique IA à partir de l'audio de la leçon](initiatives/R09-bilan-pedagogique-ia-audio.md) | Idée | Très long terme | Cadrage produit et confidentialité, avant toute étude technique. |
 | R10 | [Gestion financière des cours et des leçons](initiatives/R10-gestion-financiere-cours-lecons.md) | Idée | À définir | Valider le périmètre avec les écoles : paiements, packs, remboursements. |
 | R11 | [Revue complète du modèle de données avant production](initiatives/R11-revue-modele-donnees.md) | Idée | Après stabilisation fonctionnelle, avant production durable | Auditer le schéma réel, les invariants, migrations, performances et risques de données. |
@@ -95,6 +95,8 @@ Chaque moniteur et administrateur conserve avec son compte son ordre manuel, son
 Les réglages personnels sont accessibles dans Profil → Paramètres → Signalements sur iPhone/iPad et Mon compte → Préférences → Signalements sur le web. Le réglage scolaire distinct porte sur la politique et les valeurs de référence. Le premier usage reprend les références de l’école ; la réinitialisation de présentation et la remise à zéro de l’apprentissage sont des actions séparées.
 
 **Fiche : [Préférences de signalements liées au profil](initiatives/R08-preferences-signalements-profil.md).** Les tickets décrivent les droits, la migration, les transitions et les critères de qualification ; leur création ne signifie pas que la fonctionnalité est livrée.
+
+**État au 1er décembre 2026.** Le modèle hybride est fusionné et déployé : la politique et la référence appartiennent à l’école, les préférences au compte. Les neuf scénarios de qualification ont leur preuve ou leur limite dans la [note #470](../implementation/r08-qualification-470-20261201.md). Restent les essais du porteur sur appareil et la fusion de #469.
 
 ## R09 — Bilan pédagogique IA à partir de l'audio de la leçon
 

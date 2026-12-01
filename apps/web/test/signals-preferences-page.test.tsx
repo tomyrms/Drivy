@@ -6,6 +6,8 @@ import type { Member } from '../client/protocol';
 import type { ObservationPreferences, ObservationThemes } from '../client/school-api';
 import { PersonalEditor } from '../client/portal/account/signals-preferences-page';
 import { SignalsEditor } from '../client/portal/signals/signals-page';
+import { accessDomains, effectiveGrants, grantName } from '../client/portal/access/access-controller';
+import { AccessSummary } from '../client/portal/access/access-summary';
 
 /**
  * Premier affichage des deux destinations, pour chaque rôle et chaque politique d'école : ce que la personne voit et ce qu'elle peut déclencher.
@@ -119,5 +121,25 @@ describe('Signalements de l’école (administration)', () => {
     expect(html).toContain('Lecture seule');
     expect(html).not.toContain('Autoriser les moniteurs');
     expect(html).not.toContain('Enregistrer pour l’école');
+  });
+});
+
+describe('Ancien droit « Gérer les signalements » (R08, #470)', () => {
+  it('n’est plus proposé dans l’éditeur des accès : seul l’administrateur gère les signalements de l’école', () => {
+    const offered = accessDomains.flatMap(domain => domain.permissions.map(permission => permission.value as string));
+    expect(offered).not.toContain('MANAGE_OBSERVATION_THEMES');
+    expect(offered).toContain('EXPORT_MANAGEMENT');
+  });
+
+  it('un membre qui le porte encore ne le voit pas comme un accès effectif ; son nom reste lisible', () => {
+    expect(effectiveGrants(['MANAGE_OBSERVATION_THEMES', 'TAKE_ATTENDANCE'])).toEqual(['TAKE_ATTENDANCE']);
+    expect(grantName('MANAGE_OBSERVATION_THEMES')).toBe('Gérer les signalements');
+    const alone = renderToStaticMarkup(<AccessSummary roles={['INSTRUCTOR']} grants={['MANAGE_OBSERVATION_THEMES']} />);
+    expect(alone).toContain('Aucune autorisation particulière.');
+    expect(alone).not.toContain('Gérer les signalements');
+    const mixed = renderToStaticMarkup(<AccessSummary roles={['INSTRUCTOR']} grants={['MANAGE_OBSERVATION_THEMES', 'TAKE_ATTENDANCE']} />);
+    expect(mixed).toContain('Consigner les présences');
+    expect(mixed).not.toContain('Gérer les signalements');
+    expect(mixed).not.toContain('Aucune autorisation particulière.');
   });
 });
