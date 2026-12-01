@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgendaEvent } from '../../console/agenda-projection';
-import { calendarInterval, calendarLanes } from './calendar-layout';
+import { calendarInterval, calendarLanes, weekFits } from './calendar-layout';
 
 function event(id: string, start: string, end: string): AgendaEvent {
   return { kind: 'lesson', key: id, logicalKey: `lesson:${id}`, startsAt: start, lesson: { id, schoolId: 'school', version: 1, trainingId: 'training', learnerId: id, instructorMembershipId: 'instructor', plannedStart: start, plannedEnd: end, timeZone: 'Europe/Zurich', meetingPoint: '', status: 'PLANNED' } };
@@ -17,6 +17,10 @@ describe('agenda calendar readability', () => {
   it('protects short appointment labels from the next event', () => {
     const result = calendarLanes([event('short', '2026-11-02T08:00:00Z', '2026-11-02T08:15:00Z'), event('next', '2026-11-02T08:15:00Z', '2026-11-02T09:00:00Z')], 'Europe/Zurich');
     expect(result[0]?.lanes).toBe(2); expect(result[1]?.lane).toBe(1);
+  });
+  it('keeps the week only where its columns can show a whole block', () => {
+    // Agenda widths of the portal at 768, 1024 and 1280 px: 704, 724 and 980 px.
+    expect([704, 724, 913, 914, 980].map(weekFits)).toEqual([false, false, false, true, true]);
   });
   it('uses the school wall clock on either side of the daylight-saving change', () => {
     expect(calendarInterval(event('summer', '2026-10-24T07:00:00Z', '2026-10-24T08:00:00Z'), 'Europe/Zurich')).toEqual({ start: 540, end: 600 });
