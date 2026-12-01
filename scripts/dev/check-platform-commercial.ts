@@ -22,7 +22,11 @@ export async function verifyPlatformCommercial(options: {
     .format(new Date(Date.now() + offset * 86_400_000));
   const open = async () => {
     await page.goto(`${origin}/app/plateforme`);
+    // Comme la recette de l'annuaire : la console démarrée et la liste lue avant la recherche. Sinon la saisie peut précéder
+    // le chargement de la liste et se perdre (échecs intermittents de cette étape, sur master aussi).
+    await page.getByRole('heading', { name: 'Plateforme', level: 1, exact: true }).waitFor();
     await page.getByRole('tab', { name: 'Écoles', exact: true }).click();
+    await page.getByRole('list', { name: 'Écoles clientes' }).waitFor();
     await page.getByLabel('Rechercher une école', { exact: true }).fill('Recette');
     await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
     await page.getByText('1 sur 1 école', { exact: true }).waitFor();
