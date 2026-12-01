@@ -4,7 +4,7 @@ import cookie from '@fastify/cookie';
 import staticFiles from '@fastify/static';
 import { z, ZodError } from 'zod';
 import type { WebConfig } from './config.js';
-import { IdentityUnavailable, InvalidCredentials, recentAuthentication, type IdentityProvider } from './oidc.js';
+import { AccountSetupRequired, IdentityUnavailable, InvalidCredentials, recentAuthentication, type IdentityProvider } from './oidc.js';
 import { clientKey, RateLimiter } from './rate-limit.js';
 import { SessionStore, bindOpeningIdentity, matchesSecret, type Session, type Tokens } from './session.js';
 import { createAnonymousGateway, createGateway, createSchoolGateway, createMetricsExportGateway, type MetricsExportGateway, createOpeningGateway, createPlatformDocumentGateway, createPlatformGateway, createSchoolDocumentGateway, type SchoolDocumentGateway, createNotificationGateway, type NotificationGateway, type AnonymousGateway, type ApiGateway, type ApiResult, type SchoolGateway, type SchoolRequest } from './upstream.js';
@@ -243,15 +243,21 @@ export async function buildWebApp(options: { config: WebConfig; identity: Identi
     }
     return store.rotate(session,tokens);
   };
+  /**
+   * What a refused password tells the browser. A pending required action (temporary password, profile, e-mail) is not
+   * a wrong password: the person continues on the provider's pages through `/app/bff/login`.
+   */
+  const passwordFailure = (error: unknown): unknown => {
+    if (error instanceof InvalidCredentials) return new WebError(401,'INVALID_CREDENTIALS');
+    if (error instanceof AccountSetupRequired) return new WebError(403,'ACCOUNT_SETUP_REQUIRED');
+    if (error instanceof IdentityUnavailable) return new WebError(503,'SERVICE_UNAVAILABLE');
+    return error;
+  };
   /** Sign-in by the form of this origin. The session (and an opening code typed before) carries over to the signed-in session. */
   const passwordSignIn = async (reply: FastifyReply, session: Session, email: string, password: string): Promise<Session> => {
     let tokens;
     try { tokens = await identity.password(email,password); }
-    catch (error) {
-      if (error instanceof InvalidCredentials) throw new WebError(401,'INVALID_CREDENTIALS');
-      if (error instanceof IdentityUnavailable) throw new WebError(503,'SERVICE_UNAVAILABLE');
-      throw error;
-    }
+    catch (error) { throw passwordFailure(error); }
     if (!store.isCurrent(session)) throw new WebError(401,'SESSION_EXPIRED');
     const next = rotateSession(session,tokens); setCookie(reply,next); reply.clearCookie(reloginName,cookieBase);
     return next;
@@ -296,11 +302,7 @@ export async function buildWebApp(options: { config: WebConfig; identity: Identi
     let candidate: Tokens | undefined, accepted = false;
     try {
       try { candidate = await identity.password(body.email,body.password); }
-      catch (error) {
-        if (error instanceof InvalidCredentials) throw new WebError(401,'INVALID_CREDENTIALS');
-        if (error instanceof IdentityUnavailable) throw new WebError(503,'SERVICE_UNAVAILABLE');
-        throw error;
-      }
+      catch (error) { throw passwordFailure(error); }
       if (!store.isCurrent(session)) throw new WebError(401,'SESSION_EXPIRED');
       if (candidate.principal.subject !== session.tokens.principal.subject) throw new WebError(409,'REAUTH_ACCOUNT_MISMATCH');
       if (!recentAuthentication(candidate.principal,now(),reauthMaxAge)) throw new WebError(503,'REAUTH_PROOF_UNAVAILABLE');
@@ -335,9 +337,19 @@ export async function buildWebApp(options: { config: WebConfig; identity: Identi
     const result = await anonymousGateway('/v1/accounts',{ ...body, code },request.ip);
     if (result.status >= 400) return sendApi(reply,result);
     const { kind } = z.object({ data: z.object({ kind: z.enum(['LEARNER_INVITATION','SCHOOL_OPENING','EMAIL_INVITATION']) }) }).parse(result.body).data;
-    const session = await passwordSignIn(reply,open(reply,admitted),body.email,body.password);
-    if (kind === 'SCHOOL_OPENING') keepOpening(session,code);
-    else keepInvitation(session,code,kind==='LEARNER_INVITATION'?'CODE':'EMAIL');
+    const keep = (session: Session) => {
+      if (kind === 'SCHOOL_OPENING') keepOpening(session,code);
+      else keepInvitation(session,code,kind==='LEARNER_INVITATION'?'CODE':'EMAIL');
+    };
+    const opened = open(reply,admitted);
+    let session: Session;
+    try { session = await passwordSignIn(reply,opened,body.email,body.password); }
+    catch (error) {
+      // The account exists but the provider asks for a step first: the code stays in this session for the hosted sign-in.
+      if (error instanceof WebError && error.code === 'ACCOUNT_SETUP_REQUIRED' && store.isCurrent(opened)) keep(opened);
+      throw error;
+    }
+    keep(session);
     return { kind };
   });
   app.get('/app/bff/callback',async (request,reply) => {
