@@ -1,3 +1,23 @@
+## 1er décembre 2026 — R08-T05 : qualification multi-écoles, migration et réinitialisations (#470)
+
+- Chacun des neuf scénarios de #470 est relié à sa preuve, ou à la limite qui reste, dans la [note de qualification](r08-qualification-470-20261201.md).
+- **Ajouté sur PostgreSQL** (`observation-r08-qualification`) :
+  - **Rôles révoqués ou rétrogradés.** Un administrateur rétrogradé moniteur perd la politique et le reset imposé, mais garde son ordre. Une adhésion révoquée ferme l'école : lecture 403, écritures et rejeu 404. Le compte et les observations ne sont pas effacés, l'autre école lit les mêmes préférences, et les gestes de l'école quittée ne sont plus relus. À la réintégration, tout est retrouvé.
+  - **Deux appareils en même temps**, depuis A et depuis B : une écriture passe, l'autre reçoit 412, sans fusion.
+  - **Reset de présentation et reset d'apprentissage simultanés** : jamais un mélange des deux.
+  - **Leçon en cours pendant des changements à distance** : la leçon, les observations et le bilan sont inchangés, et la file d'observations est reçue en entier.
+- **Ajouté sur la migration** : relancer le migrateur ne rejoue rien.
+- **Corrigé côté web.** L'éditeur des accès proposait encore l'ancien droit « Gérer les signalements », qui n'ouvre plus rien depuis la décision 3 du 11 novembre. Un membre qui ne portait que lui voyait un bloc vide. Le droit n'est plus proposé ni montré comme un accès effectif ; un membre qui le porte le garde tel quel.
+- **Limite documentée, non corrigée** : le rang d'un geste livré après une file hors ligne est celui de la palette actuelle du serveur, pas celui affiché au moment du geste. Seul l'indice de position du classement intelligent est touché ; aucune observation n'est perdue.
+- **Exécuté sur le poste**, avec PostgreSQL 17 :
+  - suite de qualification R08 : 10 tests sur 10 ; migration : 7 sur 7 ;
+  - suite API complète : 1 549 tests réussis et 7 ignorés (130 fichiers), après rebase. Les 6 échecs viennent de l’environnement, que la CI fournit : `psql` absent pour `example-data-provisioning`, Mailpit absent pour `g1c`, Node 24 requis pour `course-worker-process`. Les cinq fichiers R08 passent 59 sur 59, et la qualification est stable sur 3 passes ;
+  - typage API et web ; build web ;
+  - suite web : 1 148 tests réussis et 1 échec attendu, après installation de `infra/dev` (`playwright-core`).
+  - après le rebase sur `14c7999b` (#515) : typage web, suite web (1 155 tests réussis et 1 échec attendu) et build web, rejoués.
+- **iPhone et iPad** : après la fusion de #492 (`8a929945`) et le rebase, la suite `SchoolObservationPreferencesUITests` passe 8 tests sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4), sur `b11cdf98` ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). C'est une preuve sur simulateur, pas sur appareil. Depuis, master n'a changé que le web et la documentation : les arbres `apps/ios` et `apps/api` de la tête rebasée sont identiques à ceux de `b11cdf98` (`git rev-parse <sha>:apps/ios`), la preuve iOS vaut donc pour elle sans nouveau run.
+- **Reste** : les essais du porteur sur appareil sont listés dans la note : VoiceOver, glisser, hors ligne réel, clair et sombre, vraie école libre puis imposée. Rien n'est déployé.
+
 ## 1er décembre 2026 — Web : échelle typographique et titre de page (audit de cohérence, chantier 1)
 
 - Constats 2, 3, 5 et 6 de l’audit du 01/12/2026 et leurs cosmétiques. `portal.css` déclare huit jetons `--text-*` (légende 12 px à page 26–32 px), seuls à fixer une taille dans les feuilles du portail ; un seul titre de page (`main h1`) remplace les 19 règles locales. Agenda et disponibilités : plancher de 12 px et retour à la ligne au lieu de l’ellipse. Barre mobile : 12 px, deux lignes avec césure conditionnelle dans les libellés courts (« Forma-tions »), sans interlettrage négatif ni réduction sous 380 px.
