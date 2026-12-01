@@ -7,6 +7,7 @@ import {
 } from '../../platform-model';
 import type { ClientBilling } from './use-platform-clients';
 import { useOperationIds } from './use-platform-offers';
+import { invoicesPath, type InvoiceQuery } from './invoice-query';
 
 type Kernel = {
   session: Session | null; perform: (action: () => Promise<void>) => Promise<void>; reload: () => Promise<void>; clearError: () => void;
@@ -45,37 +46,20 @@ export type IssuerInput = {
   legalName: string; street: string; buildingNumber: string | null; postalCode: string; city: string; country: string; email: string | null; iban: string | null; accountHolder: string | null;
   taxMode: 'NONE' | 'VAT'; vatNumber: string | null; taxRateBp: number | null; pricesIncludeTax: boolean | null; taxNote: string | null;
 };
-/** Les bornes sont des jours civils inclus (`AAAA-MM-JJ`) ; une borne vide ne filtre pas. La période suit le premier jour facturé. */
-export type InvoiceFilter = {
+/** Filtres de l'onglet Factures : les états restent typés ; école, période et échéance suivent `InvoiceQuery`. */
+export type InvoiceFilter = InvoiceQuery & {
   status: PlatformInvoiceStatus | 'ALL'; kind: PlatformInvoiceKind | 'ALL'; sendStatus: PlatformSendStatus | 'ALL'; settlement: PlatformSettlementState | 'ALL'; overdue: boolean;
-  clientId: string | 'ALL'; periodFrom: string; periodTo: string; dueFrom: string; dueTo: string;
 };
 export type InvoiceList = { items: PlatformInvoice[]; total: number; today: string | null };
 /** Une école de l'annuaire, pour le filtre « École » de l'onglet Factures. */
 export type SchoolChoice = { id: string; name: string };
 export type BillingSnapshot = { invoices: InvoiceList; issuer: PlatformIssuerSettings | null; schools: SchoolChoice[] };
 
-const PAGE_SIZE = 25;
 /** L'annuaire est lu par pages de 100 ; dix pages couvrent mille écoles sans boucle sans fin. */
 const SCHOOL_PAGES = 10;
-const day = /^\d{4}-\d{2}-\d{2}$/;
-export const allInvoices: InvoiceFilter = { status: 'ALL', kind: 'ALL', sendStatus: 'ALL', settlement: 'ALL', overdue: false,
+const allInvoices: InvoiceFilter = { status: 'ALL', kind: 'ALL', sendStatus: 'ALL', settlement: 'ALL', overdue: false,
   clientId: 'ALL', periodFrom: '', periodTo: '', dueFrom: '', dueTo: '' };
 const emptyList: InvoiceList = { items: [], total: 0, today: null };
-export function invoicesPath(filter: InvoiceFilter, offset = 0) {
-  const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
-  if (offset > 0) query.set('offset', String(offset));
-  if (filter.clientId !== 'ALL') query.set('clientId', filter.clientId);
-  if (filter.status !== 'ALL') query.set('status', filter.status);
-  if (filter.kind !== 'ALL') query.set('kind', filter.kind);
-  if (filter.sendStatus !== 'ALL') query.set('sendStatus', filter.sendStatus);
-  if (filter.settlement !== 'ALL') query.set('settlement', filter.settlement);
-  if (filter.overdue) query.set('overdue', 'true');
-  // Une date incomplète n'est jamais envoyée : le relais la refuserait, et la liste resterait celle d'avant.
-  const range = [['from', filter.periodFrom], ['to', filter.periodTo], ['dueFrom', filter.dueFrom], ['dueTo', filter.dueTo]] as const;
-  for (const [name, value] of range) if (day.test(value)) query.set(name, value);
-  return `platform/invoices?${query}`;
-}
 /** Les écoles de l'annuaire, triées par nom, pour choisir celle dont on lit les factures. */
 export async function schoolChoices(): Promise<SchoolChoice[]> {
   const choices: SchoolChoice[] = [];

@@ -4,13 +4,15 @@ import { buildWebApp } from '../server/app.js';
 import { SessionStore, type Tokens } from '../server/session.js';
 import type { IdentityProvider } from '../server/oidc.js';
 import { allowedPlatformRequest, type PlatformGateway, type PlatformRequest } from '../server/platform-routes.js';
-import { allInvoices, invoicesPath } from '../client/portal/platform/use-platform-billing.js';
+import { invoicesPath, type InvoiceQuery } from '../client/portal/platform/invoice-query.js';
 
 // R01-T05 (#457) : filtres de l'onglet Factures (école, période, échéance) côté navigateur et relais. Tout est synthétique.
 const config = { origin: 'https://drivy.example.invalid', apiBaseURL: 'https://drivy.example.invalid/refonte', issuer: 'https://identity.example.invalid/realm',
   clientId: 'drivy-web', clientSecret: randomBytes(32).toString('hex'), development: false, host: '127.0.0.1', port: 3002 };
 const apps: Awaited<ReturnType<typeof buildWebApp>>[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())); vi.unstubAllGlobals(); });
+const allInvoices: InvoiceQuery = { status: 'ALL', kind: 'ALL', sendStatus: 'ALL', settlement: 'ALL', overdue: false,
+  clientId: 'ALL', periodFrom: '', periodTo: '', dueFrom: '', dueTo: '' };
 const secret = () => randomBytes(32).toString('base64url');
 
 async function harness(platformGateway: PlatformGateway) {
