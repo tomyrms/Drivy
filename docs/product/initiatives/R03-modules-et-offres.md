@@ -4,7 +4,15 @@
 
 | Maturité | Horizon | Décision de développement |
 | --- | --- | --- |
-| Idée | À définir | Non prise |
+| Cadré | Volet V1 livré dans R01 | [Epic #452](https://github.com/tomyrms/Drivy/issues/452) |
+
+## Volet retenu le 11 novembre 2026
+
+Le porteur demande la gestion des modules par école dès la première version de son administration. Le suivi est intégré à [l’epic R01 #452](https://github.com/tomyrms/Drivy/issues/452), avec [#455](https://github.com/tomyrms/Drivy/issues/455) pour les offres/droits et [#456](https://github.com/tomyrms/Drivy/issues/456) pour les conditions personnalisées.
+
+Les droits sont contrôlés côté serveur et cohérents entre web et iOS. Messagerie et cours collectifs forment le premier catalogue ; les attributions restent configurables et les acquis leçons/GPS sont préservés. Le modèle retenu est un montant initial unique puis une mensualité, avec remises par école. Les prix exacts et extensions de gamme restent à configurer ou préciser.
+
+Le texte de réflexion ci-dessous conserve le contexte des extensions ; ne pas créer une seconde epic pour le volet déjà suivi. Ce volet est livré : voir [ce que le dépôt contient déjà](#ce-que-le-dépôt-contient-déjà).
 
 ## L'idée
 
@@ -40,14 +48,10 @@ Il reste également à définir la granularité des modules, leur tarification �
 
 ## Ce que le dépôt contient déjà
 
-Le lot R01-T03 (#455) de l'administration de la plateforme définit un catalogue de deux modules (messagerie, cours collectifs), des offres sans montant, leur attribution à une école avec date d'effet, des ajustements motivés et le refus côté serveur de tout nouvel usage non accordé ; une école sans offre garde tout. Décisions, matrice et transitions : `docs/implementation/offres-modules-20261115.md`. Cela ne fixe ni prix, ni essai, ni quota, ni délai de grâce, et ne change pas la maturité ni la décision de cette fiche.
+Le lot R01-T03 ([#455](https://github.com/tomyrms/Drivy/issues/455), fermé) est sur `master` : un catalogue de deux modules (messagerie, cours collectifs), des offres sans montant, leur attribution à une école avec date d'effet, des ajustements motivés et le refus côté serveur de tout nouvel usage non accordé, que le web et l'iPhone/iPad respectent aussi ; une école sans offre garde tout. Décisions, matrice et transitions : `docs/implementation/offres-modules-20261115.md`. Le lot R01-T04 ([#456](https://github.com/tomyrms/Drivy/issues/456), fermé) y ajoute les conditions par école, l'essai et la date d'effet d'un changement d'offre. Aucun prix ni quota n'est fixé dans le dépôt ; aucune offre n'est encore appliquée à une vraie école, ce qui relève de la [mise en service R01](../../implementation/mise-en-service-r01-20261123.md).
 
-## Avant de créer une epic
+## Extensions à cadrer
 
 Définir le socle et les modules retenus, puis les transitions d'offre et le devenir des données. Vérifier leur faisabilité sur l'architecture du moment avant de découper l'implémentation iOS, web et serveur.
 
 **Désactiver un module ne signifie jamais supprimer silencieusement son historique ou ses engagements. Cette fiche ne lance aucune modification du produit.**
-
-## État de réalisation
-
-Écrit sur les branches `tomyrms/r01-*` (#452), non fusionné, non qualifié. Procédure et recette : [mise en service R01](../../implementation/mise-en-service-r01-20261123.md).

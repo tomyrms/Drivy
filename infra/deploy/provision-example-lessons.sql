@@ -119,12 +119,12 @@ BEGIN
   END IF;
   SELECT id INTO STRICT offering FROM drivy.offering_version
     WHERE school_id = s AND offering_key = 'example-category-b' AND version = 1 AND NOT enabled AND curriculum_version_id IS NULL;
-  SELECT t.id INTO STRICT t_lea FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id WHERE t.school_id = s AND lp.display_name = 'Léa Morel · exemple';
-  SELECT t.id INTO STRICT t_noe FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id WHERE t.school_id = s AND lp.display_name = 'Noé Favre · exemple';
-  SELECT t.id INTO STRICT t_emma FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id WHERE t.school_id = s AND lp.display_name = 'Emma Rochat · exemple';
-  SELECT t.id INTO STRICT t_lucas FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id WHERE t.school_id = s AND lp.display_name = 'Lucas Perrin · exemple';
-  SELECT t.id INTO STRICT t_hugo FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id WHERE t.school_id = s AND lp.display_name = 'Hugo Girard · exemple';
-  SELECT t.id INTO STRICT t_sofia FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id WHERE t.school_id = s AND lp.display_name = 'Sofia Blanc · exemple';
+  SELECT t.id INTO STRICT t_lea FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id JOIN drivy.person p ON p.id = lp.person_id WHERE t.school_id = s AND p.display_name = 'Léa Morel · exemple';
+  SELECT t.id INTO STRICT t_noe FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id JOIN drivy.person p ON p.id = lp.person_id WHERE t.school_id = s AND p.display_name = 'Noé Favre · exemple';
+  SELECT t.id INTO STRICT t_emma FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id JOIN drivy.person p ON p.id = lp.person_id WHERE t.school_id = s AND p.display_name = 'Emma Rochat · exemple';
+  SELECT t.id INTO STRICT t_lucas FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id JOIN drivy.person p ON p.id = lp.person_id WHERE t.school_id = s AND p.display_name = 'Lucas Perrin · exemple';
+  SELECT t.id INTO STRICT t_hugo FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id JOIN drivy.person p ON p.id = lp.person_id WHERE t.school_id = s AND p.display_name = 'Hugo Girard · exemple';
+  SELECT t.id INTO STRICT t_sofia FROM drivy.training t JOIN drivy.learner_profile lp ON lp.id = t.learner_id JOIN drivy.person p ON p.id = lp.person_id WHERE t.school_id = s AND p.display_name = 'Sofia Blanc · exemple';
   INSERT INTO seed_ctx VALUES ('school', s), ('curriculum', curriculum), ('policy', policy), ('terms', terms), ('product', product);
 
   -- 1. luc enseigne aussi : il peut planifier, conduire et rédiger les bilans de ses élèves.
