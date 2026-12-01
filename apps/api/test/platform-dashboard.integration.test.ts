@@ -184,6 +184,13 @@ describe('tableau de bord commercial', () => {
     expect(row.actions.map((action: any) => action.kind)).toContain('TERMS_MISSING');
   });
 
+  it('lit une fiche aux conditions incomplètes avant tout début payant', async () => {
+    const clientId = await offeredClient();
+    await commercial(clientId, '/terms', { ...terms, recurringDiscountMonths: 2, suspensionBilling: null });
+    const row = rowOf(await read(), clientId);
+    expect(row).toMatchObject({ monthly: null, monthlyState: 'NONE' });
+  });
+
   it('garde des totaux égaux à la somme des lignes', async () => {
     const version = (await call(A, 'GET', '/v1/platform/billing/issuer')).json().data.version as number;
     expect((await call(A, 'POST', '/v1/platform/billing/issuer', { operationId: randomUUID(), ...issuerFields }, version)).statusCode).toBeLessThan(300);
