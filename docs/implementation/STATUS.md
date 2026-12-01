@@ -15,7 +15,7 @@
   - typage API et web ; build web ;
   - suite web : 1 148 tests réussis et 1 échec attendu, après installation de `infra/dev` (`playwright-core`).
 - **iPhone et iPad** : après la fusion de #492 (`8a929945`) et le rebase, la suite `SchoolObservationPreferencesUITests` passe 8 tests sur 8 sur iPhone, puis 8 sur 8 sur l'iPad Air 11 pouces (M4), sur `b11cdf98` ([run 46668668725](https://github.com/tomyrms/Drivy/actions/runs/46668668725)). C'est une preuve sur simulateur, pas sur appareil.
-- **Reste** : Les essais du porteur sur appareil sont listés dans la note : VoiceOver, glisser, hors ligne réel, clair et sombre, vraie école libre puis imposée. Rien n'est déployé.
+- **Reste** : les essais du porteur sur appareil sont listés dans la note : VoiceOver, glisser, hors ligne réel, clair et sombre, vraie école libre puis imposée. Rien n'est déployé.
 
 ## 1er décembre 2026 — Web : échelle typographique et titre de page (audit de cohérence, chantier 1)
 
