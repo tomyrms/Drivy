@@ -4,8 +4,15 @@
 - `provision-school.mjs` crée le compte avec l'e-mail pour identifiant (`--email`, état `schemaVersion: 2`) : le realm l'exige. `provision-example-data.mjs` crée lui-même les comptes moniteur et élève, puis écrit l'identité des élèves sur `drivy.person` (migration 041). Les trois scripts SQL (leçons, volume, libellés) lisent et écrivent la personne au lieu du dossier.
 - Nouveau test `apps/api/test/example-data-provisioning.integration.test.ts` : base `drivy_refonte` neuve à la tête des migrations, Keycloak simulé avec les règles du realm de production, puis les cinq scripts dans l'ordre, l'activation par l'API, les reprises et les refus de seconde exécution, et la lecture finale par l'API (élève, moniteur, luc). Il tourne dans la suite API de la CI (`psql` installé si absent).
 - Ordre exact de la remise à zéro : `docs/implementation/donnees-fictives-remise-a-zero.md`.
-- **Exécuté en local** (PostgreSQL 17, Node 24) : nouveau test 9/9 ; typage et build du monorepo.
+- **Exécuté en local** (PostgreSQL 17, Node 24) : nouveau test 9/9 ; typage et build du monorepo. **En CI** sur la PR #503 : suite API complète en trois morceaux, dont ce test, verte (run 46602983537).
 - **Non vérifié** : le test de laboratoire `scripts/dev/provision-school.test.mjs` (vrai Keycloak, joué par la validation finale) a été adapté à `--email` sans être rejoué ; aucune remise à zéro réelle du homelab.
+
+## 1er décembre 2026 — Connexion web d'un compte à finaliser (#501)
+
+- Branche `tomyrms/drivy-501-mdp-temporaire`, issue de `master` (ac82e17e). Rien déployé, homelab non touché. Note : `docs/implementation/connexion-action-requise-501.md`.
+- Un mot de passe temporaire (ou toute action requise Keycloak) n'est plus refusé comme « incorrect » : le BFF répond `ACCOUNT_SETUP_REQUIRED` sans ouvrir de session, le formulaire de `/app`, la création de compte par code et la reconfirmation de la console proposent « Continuer » vers les pages de Keycloak, qui reviennent connecté. Un mauvais mot de passe reste « incorrect ».
+- **Exécuté en local** : typage et build du web, suite web (dont les 11 tests de `account-setup-501.test.tsx` ; seuls échecs, l'échec attendu et deux tests de `pending-recovery-106` faute de `playwright-core` installé), preuve contre Keycloak 26.7.4 avec le realm de production (mot de passe temporaire et profil à compléter de bout en bout).
+- **À qualifier** : déploiement du web et du thème identity ; vérifier l'e-mail sans SMTP ne peut aboutir (libellé du thème, l'école lève l'action) ; même défaut sur iOS, non traité.
 
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 

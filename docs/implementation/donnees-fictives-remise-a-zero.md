@@ -33,7 +33,7 @@ Les scripts sont ceux d'`infra/deploy/` **de la release déployée** : leur sch�
      --operator <opérateur> --authorization-reference "<référence de la demande>"
    ```
    Résultat : compte `luc@example.com` avec mot de passe temporaire (fichier root 0600), école `DRAFT`, rôle `ADMIN`. En cas d'interruption, relancer la même commande : l'état reprend à sa phase.
-9. **Activation par luc**, comme dans le web : première connexion par la console de compte Keycloak (le formulaire `/app` refuse un mot de passe temporaire), puis adoption des textes de données proposés et activation de l'école. L'école doit être `ACTIVE` avant l'étape suivante.
+9. **Activation par luc**, comme dans le web : première connexion avec le mot de passe temporaire, qui fait choisir le sien sur les pages de Keycloak. Depuis #501, le formulaire de `/app` propose « Continuer » vers ces pages ; tant que ce web n'est pas déployé, passer par la console de compte Keycloak (`connexion-action-requise-501.md`). Puis adoption des textes de données proposés et activation de l'école. L'école doit être `ACTIVE` avant l'étape suivante.
 10. **Comptes d'exemple et premiers élèves** (CT114, root) :
     ```sh
     node /root/drivy-deploy/provision-example-data.mjs --apply --school-state /root/drivy-refonte-provision-luc.json
