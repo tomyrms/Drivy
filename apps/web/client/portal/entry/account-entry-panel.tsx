@@ -1,6 +1,6 @@
-import { useId, type ComponentProps, type FormEvent, type ReactNode } from 'react';
-import { Building2, CircleAlert, Loader2 } from 'lucide-react';
-import { Alert, AlertTitle } from '../../components/ui/alert';
+import { useId, type ComponentProps, type FormEvent, type ReactNode, type Ref } from 'react';
+import { Building2, CircleAlert, KeyRound, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Button } from '../../components/ui/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '../../components/ui/field';
@@ -46,6 +46,21 @@ function EntryError({ message }: { message: string | null }) {
 }
 
 /**
+ * The password was accepted but the account has a step to do first (#501): a temporary password to replace, a profile
+ * to complete or an e-mail to confirm. It is not an error of the person: the next page asks for it.
+ */
+export function AccountSetupNotice({ busy, onContinue, action }: { busy: boolean; onContinue: () => void; action?: Ref<HTMLButtonElement> }) {
+  return <Alert className="entry-warning" role="status">
+    <KeyRound aria-hidden="true" />
+    <AlertTitle>Finalisez votre compte</AlertTitle>
+    <AlertDescription>Une étape vous attend, par exemple choisir votre propre mot de passe.</AlertDescription>
+    <div className="entry-alert-actions">
+      <Button ref={action} disabled={busy} focusableWhenDisabled onClick={onContinue}>{busy && <Loader2 className="entry-spin" aria-hidden="true" />}Continuer</Button>
+    </div>
+  </Alert>;
+}
+
+/**
  * Sign-in, code and account creation of a signed-out person (#319). Each action is distinct: sign in, type a code,
  * recover the password in another tab. Only a valid code or link creates an account.
  */
@@ -73,6 +88,7 @@ export function AccountEntryPanel({ routes, invitation = false, initialCode, pen
     </header>
     <div className={signedIn ? undefined : "entry-card"}>
       {state.step !== 'code' && <EntryError message={state.error} />}
+      {state.step !== 'code' && state.setupRequired && <AccountSetupNotice busy={state.busy} onContinue={state.continueSetup} action={state.setupAction} />}
       {state.step === 'login' && pending && <div className="entry-loading" aria-busy="true" role="status" aria-label="Chargement">
         <Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-12 w-full" />
       </div>}

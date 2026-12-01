@@ -12,6 +12,19 @@ export function recentAuthentication(principal: Principal, now: number, maxAgeSe
 export class IdentityUnavailable extends Error { constructor() { super('IDENTITY_UNAVAILABLE'); } }
 /** The identity provider refused the e-mail and password (or the account is locked for a while): nothing else is told. */
 export class InvalidCredentials extends Error { constructor() { super('INVALID_CREDENTIALS'); } }
+/**
+ * The password is right but the account has a required action pending (temporary password, profile to complete,
+ * e-mail to verify…). Keycloak only says so after checking the password, so this reveals nothing to a stranger.
+ * The direct grant cannot resolve it: the person continues on the provider's own pages.
+ */
+export class AccountSetupRequired extends Error { constructor() { super('ACCOUNT_SETUP_REQUIRED'); } }
+
+/** Keycloak's refusal of a direct grant for an account with a pending required action (`invalid_grant`, fixed wording). */
+export function accountSetupRequired(error: unknown): boolean {
+  const item = error as { error?: unknown; error_description?: unknown } | null;
+  return item !== null && typeof item === 'object' && item.error === 'invalid_grant'
+    && typeof item.error_description === 'string' && /account is not fully set up/i.test(item.error_description);
+}
 
 /**
  * True only for a transport failure or a 5xx of the identity provider (network error, timeout, server error).
@@ -87,6 +100,7 @@ export async function createIdentityProvider(config: WebConfig): Promise<Identit
       try { return tokensFrom(await oidc.genericGrantRequest(client,'password',{ username, password, scope: 'openid profile email' })); }
       catch (error) {
         if (identityUnreachable(error)) throw new IdentityUnavailable();
+        if (accountSetupRequired(error)) throw new AccountSetupRequired();
         const code = (error as { error?: unknown }).error;
         if (code === 'invalid_grant') throw new InvalidCredentials();
         throw error;
