@@ -114,7 +114,9 @@ export async function verifyPlatformCommercial(options: {
   const termination = (await administration.query("SELECT requested_on::text,decided_at,effective_on::text FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind='TERMINATION'", [clientId])).rows[0];
   assert(termination.requested_on === day() && termination.decided_at !== null && termination.effective_on === day(2),
     'La résiliation conserve date de demande, confirmation et effet, et ne ferme rien avant sa date');
-  await schoolPage.getByText('Drivy : Fin convenue à cette date.', { exact: true }).waitFor();
+  // Une demande décidée rejoint l'historique replié de l'espace école ; la réponse s'y lit une fois ouvert.
+  await schoolPage.locator('.subscription-history > summary').click();
+  await schoolPage.locator('.subscription-history').getByText('Drivy : Fin convenue à cette date.', { exact: true }).waitFor();
 
   step('rendu du contrat et de l’espace école, bureau et mobile');
   await page.screenshot({ path: resolve(artifactDirectory, '20-commercial-desktop-synthetic.png'), fullPage: true });
