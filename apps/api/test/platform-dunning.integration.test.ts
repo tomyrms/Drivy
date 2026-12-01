@@ -323,7 +323,7 @@ describe('dates', () => {
     const clientId = await schoolClient();
     // 23 h 30 UTC est déjà le lendemain à Zurich, en hiver comme en été : c'est ce jour-là le dernier de l'essai.
     const lastUtcDay = addDays(today(), 20), end = addDays(lastUtcDay, 1);
-    await commercial(clientId, '/trial/start', { endsAt: `${lastUtcDay}T23:30:00.000Z` });
+    await commercial(clientId, '/trial/start', { startsAt: new Date().toISOString(), endsAt: `${lastUtcDay}T23:30:00.000Z` });
     await runAt(addDays(end, -8));
     expect(await kindsOf(clientId)).toEqual([]);
     await runAt(addDays(end, -7));

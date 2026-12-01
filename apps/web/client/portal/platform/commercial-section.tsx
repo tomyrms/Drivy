@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  centsOf, chf, francsOf, instantOf, lifecycleLabel, lifecycleRestricted, missingLabel, modulesLabel, requestKindLabel, requestOpen, requestStatusLabel, suspensionLabel,
+  centsOf, chf, commercialDecisionDate, francsOf, instantOf, lifecycleLabel, lifecycleRestricted, missingLabel, modulesLabel, requestKindLabel, requestOpen, requestStatusLabel, suspensionLabel,
   termsPhaseLabel, trialKindLabel, wholeOf, zurichToday,
   type PlatformClientDetail, type PlatformCommercialDetail, type PlatformCommercialRequest, type PlatformTermsVersion,
 } from '../../platform-model';
@@ -41,7 +41,7 @@ export function CommercialPanel({ state, client }: { state: PlatformConsoleState
   const { commercial } = state, data = commercial.commercial;
   if (!data) return null;
   const terminated = data.lifecycle === 'TERMINATED';
-  const trialRunning = data.trial?.phase === 'RUNNING' || data.trial?.phase === 'SCHEDULED';
+  const trialRunning = data.trial?.phase === 'RUNNING';
   const trialOpen = !terminated && !data.paidStart?.started;
   const latest = data.terms.scheduled ?? data.terms.inForce;
   const open = data.requests.filter(item => requestOpen(item.status));
@@ -173,7 +173,7 @@ export function CommercialDialog({ state }: { state: PlatformConsoleState }) {
       {data && (target?.kind === 'trial-extend' || target?.kind === 'trial-end' || target?.kind === 'paid-cancel') && <ReasonBody state={state} data={data} kind={target.kind} />}
       {data && target?.kind === 'paid-start' && <PaidStartBody state={state} data={data} />}
       {data && target?.kind === 'request' && <RequestBody state={state} data={data} />}
-      {data && target?.kind === 'decision' && <DecisionBody state={state} item={data.requests.find(item => item.id === target.requestId) ?? null} />}
+      {data && target?.kind === 'decision' && <DecisionBody state={state} data={data} item={data.requests.find(item => item.id === target.requestId) ?? null} />}
       {data && target?.kind === 'revision' && <RevisionBody state={state} data={data} action={target.action} item={data.requests.find(item => item.id === target.requestId) ?? null} />}
     </DialogContent>
   </Dialog>;
@@ -254,10 +254,6 @@ function TermsBody({ state, data }: { state: PlatformConsoleState; data: Platfor
   const submit = () => {
     const result = termsInput(draft);
     if ('field' in result) { setInvalid(result); return; }
-    // Après le début payant, une date autre que la prochaine période est une exception : l'API la refuse sans motif.
-    if (paid && draft.effectiveFrom && draft.effectiveFrom !== data.nextPeriodStart && !result.input.exceptionReason) {
-      setInvalid({ field: 'exceptionReason', message: 'Indiquez pourquoi cette date fait exception.' }); return;
-    }
     void state.commercial.saveTerms(result.input);
   };
   return <form className="platform-form" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
@@ -283,19 +279,24 @@ function TermsBody({ state, data }: { state: PlatformConsoleState; data: Platfor
 }
 
 function TrialStartBody({ state, data }: { state: PlatformConsoleState; data: PlatformCommercialDetail }) {
-  const [starts, setStarts] = useState(localInput(data.proposedTrialStart)), [ends, setEnds] = useState(''), [invalid, setInvalid] = useState<string | null>(null);
+  const proposed = localInput(data.proposedTrialStart);
+  const [starts, setStarts] = useState(proposed), [ends, setEnds] = useState('');
+  const [invalid, setInvalid] = useState<{ field: 'starts' | 'ends'; message: string } | null>(null);
   const submit = () => {
+    const startsAt = starts === proposed ? data.proposedTrialStart : instantOf(starts);
+    if (!startsAt) { setInvalid({ field: 'starts', message: 'Choisissez le début de l’essai.' }); return; }
     const endsAt = instantOf(ends);
-    if (!endsAt || new Date(endsAt).getTime() <= Date.now()) { setInvalid('Choisissez une fin à venir.'); return; }
-    const startsAt = starts ? instantOf(starts) : undefined;
-    if (startsAt && new Date(startsAt).getTime() >= new Date(endsAt).getTime()) { setInvalid('La fin doit suivre le début.'); return; }
-    void state.commercial.startTrial(endsAt, startsAt);
+    if (!endsAt || new Date(endsAt).getTime() <= Date.now()) { setInvalid({ field: 'ends', message: 'Choisissez une fin à venir.' }); return; }
+    if (new Date(startsAt).getTime() >= new Date(endsAt).getTime()) { setInvalid({ field: 'ends', message: 'La fin doit suivre le début.' }); return; }
+    void state.commercial.startTrial(endsAt, starts === proposed ? undefined : startsAt);
   };
   return <form className="platform-form" noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
     <DialogHeader><DialogTitle>Accorder un essai</DialogTitle></DialogHeader>
     <FieldGroup>
-      <TextField id="trial-start" label="Début" type="datetime-local" value={starts} onChange={value => { setStarts(value); setInvalid(null); }} disabled={state.busy} />
-      <TextField id="trial-end" label="Fin" type="datetime-local" value={ends} onChange={value => { setEnds(value); setInvalid(null); }} error={invalid} disabled={state.busy} />
+      <TextField id="trial-start" label="Début" type="datetime-local" value={starts} onChange={value => { setStarts(value); setInvalid(null); }}
+        error={invalid?.field === 'starts' ? invalid.message : null} disabled={state.busy} />
+      <TextField id="trial-end" label="Fin" type="datetime-local" value={ends} onChange={value => { setEnds(value); setInvalid(null); }}
+        error={invalid?.field === 'ends' ? invalid.message : null} disabled={state.busy} />
     </FieldGroup>
     <Failure state={state} title="Essai non accordé" />
     <Footer state={state} label="Accorder l’essai" />
@@ -383,8 +384,9 @@ function RequestBody({ state, data }: { state: PlatformConsoleState; data: Platf
   </form>;
 }
 
-function DecisionBody({ state, item }: { state: PlatformConsoleState; item: PlatformCommercialRequest | null }) {
-  const [status, setStatus] = useState<DecisionInput['status'] | null>(null), [response, setResponse] = useState(''), [effectiveOn, setEffectiveOn] = useState(item?.desiredOn ?? (item?.kind === 'REGULARIZATION' ? zurichToday() : ''));
+function DecisionBody({ state, data, item }: { state: PlatformConsoleState; data: PlatformCommercialDetail; item: PlatformCommercialRequest | null }) {
+  const [status, setStatus] = useState<DecisionInput['status'] | null>(null), [response, setResponse] = useState('');
+  const [effectiveOn, setEffectiveOn] = useState(() => item ? commercialDecisionDate(item, data) : '');
   const [offerId, setOfferId] = useState<string | null>(item?.requestedOfferId ?? null), [invalid, setInvalid] = useState<{ field: string; message: string } | null>(null);
   const offers = state.offers.offers.filter(offer => offer.status === 'ACTIVE').map(offer => ({ value: offer.id, label: offer.name }));
   if (!item) return <DialogHeader><DialogTitle>Demande introuvable</DialogTitle></DialogHeader>;

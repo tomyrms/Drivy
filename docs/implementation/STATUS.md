@@ -1,3 +1,11 @@
+## 1er décembre 2026 — R01-T04 : conditions commerciales, essai et dates d’effet (#456)
+
+- Le socle du contrat par école et de l’espace Abonnement est déjà sur `master`. Ce lot complète le contrôle des conditions programmées, le calendrier des changements d’offre et les preuves de bout en bout.
+- La migration `20261201_commercial_activation_guards.sql` bloque la confirmation payante quand des conditions applicables sont incomplètes, exige le motif des exceptions de calendrier et protège la préparation et l’émission si une ancienne version incomplète subsiste. Elle ajoute des garde-fous sans réécrire les contrats existants. [Règles et preuves](conditions-commerciales-20261116.md#qualification-du-lot-le-1er-décembre-2026).
+- Exécuté sur le poste avec PostgreSQL 17 et Node 24, après fusion de `master` (ef65ba23) : suites conditions, facturation et relances (110/110), autres suites plateforme et migration d’ouverture (184/184), typage et builds API/web, suite web complète (1 139 réussites et un échec attendu).
+- La recette Chromium vérifie sur une école synthétique la saisie du contrat, les remises, la fin et la prolongation de l’essai, la confirmation payante et la résiliation. Sur le poste, le scénario s’est arrêté lors de l’ouverture de la console par le second opérateur, avant le contrat. La recette complète tourne sur la CI de la PR.
+- La qualification sur le homelab et l’activation de traitements facturants pour de vraies écoles relèvent de la mise en service de l’épic.
+
 ## 1er décembre 2026 — Rôles techniques PostgreSQL préparés avant les migrations (#499)
 
 - Branche `tomyrms/drivy-499-roles-postgres`, issue de `master` (ac82e17e). Rien déployé, homelab non touché : les rôles `drivy_billing_worker` et `drivy_billing_mailer` y ont été créés à la main le 30 novembre ; la commande documentée les vérifie sans rien recréer.

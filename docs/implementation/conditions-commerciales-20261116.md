@@ -93,3 +93,13 @@ Contrats : `apps/api/contracts/platform-commercial.json` est nouveau ; `platform
 ## À savoir pour #457 (factures)
 
 La version de conditions applicable à un jour donné et le début de chaque période sont calculés dans la base (`drivy.is_billing_period_start` et la projection de l'échéancier). Une facture devra reprendre ce calcul, pas le refaire. `billingReady` indique qu'un début payant confirmé dispose de conditions complètes.
+
+## Qualification du lot le 1er décembre 2026
+
+Le socle décrit plus haut a depuis rejoint `master` avec les autres lots commerciaux. Le contrat reste versionné par école et l’espace « Abonnement » expose ses états au responsable. Le travail de clôture de #456 porte sur les invariants suivants.
+
+- Le départ proposé de l’essai reprend l’instant exact de l’activation. Sans activation enregistrée, l’opérateur choisit explicitement un départ avant de confirmer l’essai.
+- Le dossier signale les champs manquants des versions futures réellement applicables. Un début payant exige des conditions complètes à sa date et pour les versions applicables suivantes. Les conditions préparées puis remplacées avant leur date d’effet sont conservées dans l’historique.
+- L’opérateur voit la prochaine période proposée pour le changement d’offre. Un jour hors début de période ou une période commencée à minuit à Zurich exige un motif. Pour une demande de changement d’offre, la réponse à l’école conserve ce motif. Une différence de facturation se traite par les documents déjà prévus dans l’épic.
+- Les changements et le traitement planifié partagent le verrou PostgreSQL de la fiche. La migration ajoute le contrôle de complétude à la préparation et à l’émission des factures pour les versions anciennes. Les factures émises restent consultables et les avoirs restent utilisables.
+- Les tests PostgreSQL exercent les dates du 29 au 31, les années bissextiles, les minuits à Zurich, les écritures concurrentes, la conservation de la facture émise et l’arrêt des périodes à compter de l’effet de la résiliation. La recette Chromium exerce les formulaires opérateur et la lecture côté école avec des données synthétiques.

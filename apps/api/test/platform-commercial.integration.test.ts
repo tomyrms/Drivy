@@ -12,7 +12,7 @@ import { freshDatabase, issuer, prepareSchool, seedPlatformOperator } from './su
 /**
  * R01-T04 (#456) sur PostgreSQL réelle : conditions par version, essai (début, prolongation, fin anticipée, expiration), début payant,
  * demandes de l'école et décisions, résiliation, fermeture de l'usage nouveau relue au serveur, concurrence et garde-fous de la base.
- * Écrit sans être exécuté (règle du porteur : aucun test avant la fin de l'epic). Jeu d'essai synthétique ; aucun montant ni identité réels.
+ * Jeu d'essai synthétique ; aucun montant ni identité réels.
  * Jeton de recette : `Bearer <sujet>` ; `demo-*` viennent du jeu d'essai de l'API, `op-a` et `op-b` sont des opérateurs de plateforme.
  */
 let pool: Pool, app: ReturnType<typeof buildApp>;
@@ -34,6 +34,7 @@ beforeEach(async () => {
   await seedPlatformOperator(pool, A, { displayName: 'Camille Exemple' });
   await seedPlatformOperator(pool, B, { displayName: 'Jean Exemple' });
   await prepareSchool(pool);
+  await pool.query('UPDATE drivy.school_setup SET completed_at=$2 WHERE school_id=$1', [id.schoolA, inDays(-1)]);
 });
 afterAll(async () => { await app?.close(); await pool?.end(); });
 
@@ -145,11 +146,24 @@ describe('école pilote et conditions', () => {
 });
 
 describe('essai', () => {
+  it('une fiche sans école activée exige un début d’essai choisi par l’opérateur', async () => {
+    const created = await call(A, 'POST', '/v1/platform/clients', { body: { operationId: randomUUID(), ...fiche } });
+    expect(created.statusCode, created.body).toBe(201);
+    const clientId = created.json().data.id as string;
+    expect((await dossier(clientId)).proposedTrialStart).toBeNull();
+    expectProblem(await command(clientId, '/trial/start', { endsAt: inDays(12) }), 400, 'INVALID_REQUEST');
+    expect(await count('platform_trial_change')).toBe(0);
+    const startsAt = inDays(2);
+    const result = await command(clientId, '/trial/start', { startsAt, endsAt: inDays(12) });
+    expect(result.statusCode, result.body).toBe(201);
+    expect(result.json().data.trial).toMatchObject({ startsAt, phase: 'SCHEDULED' });
+  });
   it('début, fin anticipée : l’usage nouveau se ferme avec la marche à suivre, la lecture reste ; aucun montant n’apparaît', async () => {
     const clientId = await schoolClient();
+    const before = await dossier(clientId);
     const started = await command(clientId, '/trial/start', { endsAt: inDays(30) });
     expect(started.statusCode, started.body).toBe(201);
-    expect(started.json().data).toMatchObject({ lifecycle: 'TRIAL', trial: { phase: 'RUNNING' } });
+    expect(started.json().data).toMatchObject({ lifecycle: 'TRIAL', trial: { phase: 'RUNNING', startsAt: before.milestones.activatedAt } });
     expect((await schoolRights()).trialEndsAt).toBe(started.json().data.trial.endsAt);
     expectProblem(await command(clientId, '/trial/start', { endsAt: inDays(40) }), 409, 'TRIAL_EXISTS');
 
@@ -192,6 +206,25 @@ describe('essai', () => {
 });
 
 describe('début payant', () => {
+  it('une version future incomplète empêche la confirmation payante tant qu’elle reste applicable', async () => {
+    const clientId = await schoolClient();
+    await offerInForce(clientId);
+    await command(clientId, '/terms', complete);
+    const later = addDays(today(), 30);
+    const scheduled = await command(clientId, '/terms', { ...complete, suspensionBilling: null, effectiveFrom: later });
+    expect(scheduled.json().data.terms).toMatchObject({ status: 'INCOMPLETE', missing: ['SUSPENSION_BILLING'] });
+    const currentTerms = scheduled.json().data.terms.inForce.id;
+    const operatorId = (await pool.query('SELECT id FROM drivy.platform_operator WHERE subject=$1', [A])).rows[0].id;
+    expect((await ownerError(`INSERT INTO drivy.platform_paid_start(id,client_id,starts_on,terms_id,confirmed_by)
+      VALUES($1,$2,drivy.zurich_today(),$3,$4)`, [randomUUID(), clientId, currentTerms, operatorId]))?.message).toBe('platform_terms_incomplete');
+    expectProblem(await command(clientId, '/paid-start', { startsOn: today(), confirm: true }), 409, 'TERMS_INCOMPLETE');
+    expect(await count('platform_paid_start')).toBe(0);
+    expect(await count('platform_invoice')).toBe(0);
+    // Une version remplacée avant son effet ne bloque plus le contrat.
+    await command(clientId, '/terms', { ...complete, effectiveFrom: later });
+    expect((await command(clientId, '/paid-start', { startsOn: today(), confirm: true })).statusCode).toBe(201);
+  });
+
   it('exige une offre, des conditions complètes à sa date et une confirmation explicite', async () => {
     const clientId = await schoolClient();
     expectProblem(await command(clientId, '/paid-start', { startsOn: today(), confirm: true }), 409, 'TERMS_INCOMPLETE');
@@ -265,6 +298,20 @@ describe('début payant', () => {
 });
 
 describe('demandes et résiliation', () => {
+  it('changer une offre pendant la période payante exige une réponse motivée et ne crée aucun prorata', async () => {
+    const clientId = await schoolClient();
+    const offerId = await offerInForce(clientId);
+    await command(clientId, '/terms', complete);
+    await command(clientId, '/paid-start', { startsOn: today(), confirm: true });
+    const recorded = await command(clientId, '/requests', { kind: 'OFFER_CHANGE', requestedOn: today(), requestedOfferId: offerId });
+    const path = `/requests/${recorded.json().data.requests[0].id}/decision`;
+    expectProblem(await command(clientId, path, { status: 'ACCEPTED', effectiveOn: addDays(today(), 2) }), 409, 'TERMS_EXCEPTION_REASON_REQUIRED');
+    const accepted = await command(clientId, path, { status: 'ACCEPTED', effectiveOn: addDays(today(), 2), response: 'Changement convenu, régularisation séparée.' });
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    expect(accepted.json().data.requests[0].response).toBe('Changement convenu, régularisation séparée.');
+    expect(await count('platform_invoice')).toBe(0);
+  });
+
   it('un changement d’offre accepté devient l’attribution en vigueur ; une décision est définitive', async () => {
     const clientId = await schoolClient();
     await offerInForce(clientId);
@@ -323,6 +370,23 @@ describe('demandes et résiliation', () => {
 });
 
 describe('garde-fous de la base', () => {
+  it('le calendrier PostgreSQL conserve les anniversaires 29/30/31 et les minuits de Zurich', async () => {
+    for (const [anchor, expected] of [
+      ['2027-01-31', ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']],
+      ['2028-01-30', ['2028-01-30', '2028-02-29', '2028-03-30', '2028-04-30']],
+      ['2027-01-29', ['2027-01-29', '2027-02-28', '2027-03-29', '2027-04-29']],
+      ['2028-01-31', ['2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']],
+    ] as const) {
+      const rows = (await pool.query(`SELECT drivy.billing_period_start($1::date,i)::text AS day
+        FROM generate_series(0,3) AS i ORDER BY i`, [anchor])).rows;
+      expect(rows.map(row => row.day)).toEqual(expected);
+    }
+    const dates = (await pool.query(`SELECT drivy.zurich_day_start('2028-03-26') AS winter,
+      drivy.zurich_day_start('2028-03-27') AS summer`)).rows[0];
+    expect(dates.winter.toISOString()).toBe('2028-03-25T23:00:00.000Z');
+    expect(dates.summer.toISOString()).toBe('2028-03-26T22:00:00.000Z');
+  });
+
   it('rien ne se réécrit ni ne s’efface ; aucune date passée même en écriture directe', async () => {
     const clientId = await schoolClient();
     await offerInForce(clientId);

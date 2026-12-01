@@ -9,8 +9,8 @@ import { readClientEntitlements } from './entitlements.js';
 import { ApiError, notFound } from './errors.js';
 import {
   addDays, commercialDetailView, commercialQuery, decisionBody, isPeriodStart, maxAheadDays, maxTrialDays, nextPeriodStart, noticesReadBody, paidStartBody,
-  paidStartCancelBody, requestBody, requestTransitionAllowed, revisionBody, termsAt, termsBody, trialEndBody, trialExtendBody, trialStartBody,
-  type CommercialDetail, type CommercialRow, type MissingField, type RequestKind, type RequestStatus,
+  paidStartCancelBody, requestBody, requestTransitionAllowed, revisionBody, termsAt, termsBody, termsFieldsMissing, trialEndBody, trialExtendBody, trialStartBody,
+  type CommercialDetail, type CommercialRow, type MissingField, type RequestKind, type RequestStatus, type TermsFields,
 } from './platform-commercial-model.js';
 import { platformCommand, platformRead } from './platform-command.js';
 
@@ -51,30 +51,21 @@ function futureDay(day: string, today: string) {
   return day;
 }
 
-type TermsFields = { initialAmount: number | null; monthlyAmount: number | null; paymentTermDays: number | null; suspensionBilling: string | null };
-/** Zones d'une version de conditions encore à compléter (même règle que `drivy.platform_terms_missing`). */
-export function termsFieldsMissing(version: TermsFields | null): MissingField[] {
-  if (!version) return ['TERMS'];
-  return [
-    ...(version.initialAmount === null ? ['INITIAL_AMOUNT' as const] : []), ...(version.monthlyAmount === null ? ['MONTHLY_AMOUNT' as const] : []),
-    ...(version.paymentTermDays === null ? ['PAYMENT_TERM' as const] : []), ...(version.suspensionBilling === null ? ['SUSPENSION_BILLING' as const] : []),
-  ];
-}
 /** Ce qui manque pour qu'une version soit facturable ; `OFFER` si aucune offre n'est attribuée (en vigueur ou programmée). */
 export const termsMissing = (detail: Pick<CommercialDetail, 'offer' | 'scheduledOffer'>, version: TermsFields | null): MissingField[] =>
   [...(!detail.offer && !detail.scheduledOffer ? ['OFFER' as const] : []), ...termsFieldsMissing(version)];
 
 /**
  * Date d'effet par défaut d'une nouvelle version : aujourd'hui tant que le payant n'a pas commencé (elle s'appliquera dès la première période),
- * sinon le prochain début de période, sans prorata. Une date choisie hors début de période, après le début payant, exige un motif.
+ * sinon le prochain début de période. Une date hors calendrier ou touchant une période déjà commencée exige un motif.
  */
 export function termsEffectiveFrom(args: { requested: string | undefined; exceptionReason: string | undefined; paidStartsOn: string | null; today: string }) {
   const { requested, exceptionReason, paidStartsOn: anchor, today } = args;
   const started = anchor !== null && anchor <= today;
   const effectiveFrom = requested ?? (started ? nextPeriodStart(anchor, today) : today);
   futureDay(effectiveFrom, today);
-  if (anchor && effectiveFrom > anchor && !isPeriodStart(anchor, effectiveFrom) && !exceptionReason) {
-    throw new ApiError(409, 'TERMS_EXCEPTION_REASON_REQUIRED', 'Cette date n’est pas un début de période. Indiquez le motif de l’exception.');
+  if (anchor && ((started && effectiveFrom <= today) || (effectiveFrom > anchor && !isPeriodStart(anchor, effectiveFrom))) && !exceptionReason) {
+    throw new ApiError(409, 'TERMS_EXCEPTION_REASON_REQUIRED', 'Choisissez le début d’une période à venir ou indiquez le motif de l’exception.');
   }
   return effectiveFrom;
 }
@@ -146,7 +137,9 @@ export function registerPlatformCommercial(app: FastifyInstance, options: { pool
     if (before.trial) throw new ApiError(409, 'TRIAL_EXISTS', 'Un essai a déjà été accordé à cette école.');
     if (before.lifecycle === 'PAID' || before.lifecycle === 'TERMINATED') throw new ApiError(409, 'TRIAL_CLOSED', 'L’essai n’est plus possible pour cette école.');
     const now = Date.now();
-    const startsAt = new Date(body.startsAt ?? before.milestones.activatedAt ?? new Date(now).toISOString());
+    const proposedStart = body.startsAt ?? before.milestones.activatedAt;
+    if (!proposedStart) throw new ApiError(400, 'INVALID_REQUEST', 'Choisissez le début de l’essai pour cette école en attente d’activation.');
+    const startsAt = new Date(proposedStart);
     const endsAt = new Date(body.endsAt);
     if (endsAt.getTime() <= now) throw new ApiError(409, 'TRIAL_END_PAST', 'La fin de l’essai doit être à venir.');
     if (endsAt <= startsAt || endsAt.getTime() - startsAt.getTime() > maxTrialDays * dayMs || startsAt.getTime() > now + maxAheadDays * dayMs) {
@@ -197,8 +190,10 @@ export function registerPlatformCommercial(app: FastifyInstance, options: { pool
     const startsOn = futureDay(body.startsOn, before.today);
     const version = termsAt(before.terms.versions, startsOn);
     const missing = termsMissing(before, version);
-    if (!version || missing.length) {
-      throw new ApiError(409, 'TERMS_INCOMPLETE', 'Les conditions applicables à cette date sont à compléter.');
+    const incompleteFuture = before.terms.versions.some(item => item.phase === 'SCHEDULED' && item.effectiveFrom > startsOn
+      && termsFieldsMissing(item).length > 0);
+    if (!version || missing.length || incompleteFuture) {
+      throw new ApiError(409, 'TERMS_INCOMPLETE', 'Les conditions applicables au début payant ou programmées ensuite sont à compléter.');
     }
     const paidStartId = randomUUID();
     await db.query('INSERT INTO drivy.platform_paid_start(id,client_id,starts_on,terms_id,confirmed_by) VALUES($1,$2,$3::date,$4,$5)',
@@ -256,6 +251,7 @@ export function registerPlatformCommercial(app: FastifyInstance, options: { pool
       if (row.kind !== 'REGULARIZATION' && (before.lifecycle === 'TERMINATED' || (row.kind === 'TERMINATION' && before.termination))) throw terminated();
       if (row.kind !== 'OFFER_CHANGE' && body.offerId) throw new ApiError(400, 'INVALID_REQUEST', 'Seul un changement d’offre désigne une offre.');
       if (row.kind === 'OFFER_CHANGE') {
+        termsEffectiveFrom({ requested: effectiveOn, exceptionReason: body.response, paidStartsOn: before.paidStart?.startsOn ?? null, today: before.today });
         offerId = body.offerId ?? row.requested_offer_id;
         if (!offerId) throw new ApiError(400, 'INVALID_REQUEST', 'Choisissez l’offre acceptée.');
         const offer = (await db.query<{ id: string; name: string; modules: string[]; status: string }>(

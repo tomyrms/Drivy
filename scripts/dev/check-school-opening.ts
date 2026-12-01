@@ -28,6 +28,7 @@ import { verifySchoolCodeEntry } from './check-school-code-entry.js';
 import { verifyPlatformTeam } from './check-platform-team.js';
 import { verifyPlatformClients } from './check-platform-clients.js';
 import { verifyPlatformOffers } from './check-platform-offers.js';
+import { verifyPlatformCommercial } from './check-platform-commercial.js';
 
 const keycloakOrigin='http://127.0.0.1:8081',realmName='drivy-opening-e2e',issuer=`${keycloakOrigin}/realms/${realmName}`;
 const origin='http://127.0.0.1:3002',apiOrigin='http://127.0.0.1:3001';
@@ -667,6 +668,8 @@ async function main() {
     assert((await administration.query('SELECT modules FROM drivy.school WHERE id=$1',[school.id])).rows[0].modules.gpsEnabled===true,
       'Le réglage GPS est accepté et durable après confirmation explicite avec la preuve récente');
     await page.screenshot({path:resolve(artifactDirectory,'13-gps-enabled-synthetic.png'),fullPage:true});
+    await verifyPlatformCommercial({origin,administration,operatorPage,schoolPage:page,schoolId:school.id,artifactDirectory,
+      assert,setStage:value=>{stage=value;}});
     if(extendedSuites.has('recovery')) {
       // Les trois rôles récupèrent leur propre compte déjà rattaché : administrateur (école, leçon donnée),
       // moniteur (rattachement et disponibilités) et élève (dossier, formation, leçon suivie).

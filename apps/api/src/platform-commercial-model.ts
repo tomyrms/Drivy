@@ -11,6 +11,17 @@ export const currency = 'CHF' as const;
 export const suspensionBillings = ['CONTINUE', 'PAUSE'] as const;
 export const missingFields = ['OFFER', 'TERMS', 'INITIAL_AMOUNT', 'MONTHLY_AMOUNT', 'PAYMENT_TERM', 'SUSPENSION_BILLING'] as const;
 export type MissingField = (typeof missingFields)[number];
+export type TermsFields = { initialAmount: number | null; monthlyAmount: number | null; paymentTermDays: number | null; suspensionBilling: string | null };
+/** Champs indispensables au traitement facturant ; zéro est une valeur explicite. */
+export function termsFieldsMissing(version: TermsFields | null): MissingField[] {
+  if (!version) return ['TERMS'];
+  const missing: MissingField[] = [];
+  if (version.initialAmount === null) missing.push('INITIAL_AMOUNT');
+  if (version.monthlyAmount === null) missing.push('MONTHLY_AMOUNT');
+  if (version.paymentTermDays === null) missing.push('PAYMENT_TERM');
+  if (version.suspensionBilling === null) missing.push('SUSPENSION_BILLING');
+  return missing;
+}
 export const termsStatuses = ['NONE', 'INCOMPLETE', 'COMPLETE'] as const;
 export const termsPhases = ['IN_FORCE', 'SCHEDULED', 'ENDED', 'SUPERSEDED'] as const;
 export type TermsPhase = (typeof termsPhases)[number];
@@ -235,10 +246,11 @@ export function commercialDetailView(row: CommercialRow, now: Date) {
   const versions = terms.map(item => termsView(item, termsPhase(terms, item, today)));
   const inForce = versions.find(item => item.phase === 'IN_FORCE') ?? null;
   const scheduled = [...versions].reverse().find(item => item.phase === 'SCHEDULED') ?? null;
-  const missing = [...row.missing];
-  const status = terms.length === 0 ? 'NONE' : missing.length ? 'INCOMPLETE' : 'COMPLETE';
   const trialRow = row.trialChanges.reduce<TrialChangeRow | null>((best, item) => (!best || item.sequence > best.sequence ? item : best), null);
   const paid = row.paidStarts.find(item => item.status === 'ACTIVE') ?? null;
+  const futureTerms = versions.filter(item => item.phase === 'SCHEDULED' && (!paid || item.effectiveFrom >= paid.startsOn));
+  const missing = [...new Set([...row.missing, ...futureTerms.flatMap(termsFieldsMissing)])];
+  const status = terms.length === 0 ? 'NONE' : missing.length ? 'INCOMPLETE' : 'COMPLETE';
   const termination = row.requests.find(item => item.kind === 'TERMINATION' && item.status === 'ACCEPTED') ?? null;
   const schedule = billingSchedule({ paidStartsOn: paid?.startsOn ?? null, terminationOn: termination?.effectiveOn ?? null, terms, today });
   const billable = paid !== null && missing.length === 0 && core.lifecycle !== 'TERMINATED';
