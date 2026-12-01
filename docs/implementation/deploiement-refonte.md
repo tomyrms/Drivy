@@ -21,6 +21,7 @@ TLS est terminé par Caddy ; son lien vers CT114 est HTTP sur le réseau privé 
 Tous les scripts sont dans `infra/deploy/`. Les scripts d’installation réclament `--apply` pour distinguer leur exécution d’une simple lecture. Ils ne pilotent ni SSH, ni Caddy, ni le pare-feu, ni le démarrage des unités. L’opérateur applique les phases ci-dessous. Ils refusent les collisions plutôt que remplacer un objet existant ; après un échec partiel, examiner les seuls objets refonte avant de reprendre. Ne pas supprimer les bases pour rendre un script rejouable.
 
 - `provision-databases.py` : CT113, création de deux bases et des nouveaux rôles. Les passwords aléatoires restent dans `/root/drivy-refonte-bootstrap.json`, root `0600`. Seuls leurs vérificateurs SCRAM sont transmis à PostgreSQL ; le script ne restitue aucun SQL ni erreur sensible.
+- `prepare-technical-roles.sql` : CT113, superutilisateur `postgres`, avant toute migration. Crée les rôles techniques NOLOGIN que les migrations supposent (`drivy_app`, `drivy_invitation_mailer`, `drivy_course_worker`, `drivy_billing_worker`, `drivy_billing_mailer`) avec exactement leurs attributs, refuse un rôle existant aux attributs élargis et donne ADMIN OPTION au propriétaire de la base. Idempotent, sans mot de passe ; `provision-databases.py` l'exécute, puis il est relancé avant chaque release (#499).
 - `install-runtimes.py` et `runtime-lock.json` : CT114, téléchargements officiels avec SHA-256 verrouillé ; installation privée de Node, Temurin JDK et Keycloak. Le Node système n’est pas remplacé.
 - `install-services.py` : comptes système dédiés, secrets root `0600`, certificat public `0644`, répertoire `/etc/drivy-refonte` `0755`, build Keycloak optimisé et unités systemd. Les unités ne sont ni activées ni démarrées.
 - `install-api-release.py` : installation npm depuis le lock, compilation, migrations hashées, vérification du rôle runtime et de RLS, retrait des dépendances de développement, puis mise à jour de `/opt/drivy-refonte/current`. Aucun redémarrage automatique.
@@ -35,7 +36,7 @@ Vérifier PostgreSQL 16, l’absence des deux bases et des quatre noms de rôles
 python3 /root/drivy-deploy/provision-databases.py --apply
 ```
 
-Le propriétaire de migration est sans SUPERUSER, BYPASSRLS, CREATEDB ou CREATEROLE ; il reçoit ADMIN OPTION sur le nouveau rôle NOLOGIN `drivy_app`, nécessaire au GRANT de la migration 001. Le runtime reçoit ce rôle sans ADMIN OPTION, reste NOINHERIT, n’est propriétaire d’aucune table et ne possède aucun droit de création. Keycloak possède sa propre base sous un troisième rôle de connexion.
+Le propriétaire de migration est sans SUPERUSER, BYPASSRLS, CREATEDB ou CREATEROLE ; il reçoit ADMIN OPTION sur le nouveau rôle NOLOGIN `drivy_app`, nécessaire au GRANT de la migration 001. Faute de CREATEROLE, il ne peut pas créer les autres rôles techniques des migrations : le script exécute ensuite `prepare-technical-roles.sql` dans `drivy_refonte`, qui les crée et lui donne ADMIN OPTION. Ce fichier doit donc être copié dans `/root/drivy-deploy/` avec le script ; s'il manque, rien n'est créé. Le runtime reçoit ce rôle sans ADMIN OPTION, reste NOINHERIT, n’est propriétaire d’aucune table et ne possède aucun droit de création. Keycloak possède sa propre base sous un troisième rôle de connexion.
 
 Les bases sont créées explicitement en UTF8 depuis `template0`. Le cluster historique utilise SQL_ASCII par défaut : lors du premier déploiement, les deux bases de bootstrap encore sans compte utilisateur ont été conservées sous les noms `drivy_refonte_bootstrap_ascii_20260924` et `drivy_identity_bootstrap_ascii_20260924`, puis les bases définitives initialisées en UTF8. Les anciennes bases `drivy` et `drivy_test` n'ont pas été modifiées.
 
@@ -66,6 +67,16 @@ Le compte `refonte-bootstrap` appartient uniquement au realm `master`, inaccessi
 ## 3. Installer une release et ses migrations
 
 Créer un snapshot du commit vérifié incluant `package.json`, `package-lock.json`, `apps/api` et `infra/deploy`, sans `.git`, `.local`, exports historiques, `.env`, artefacts ni données. L’extraire comme root dans `/opt/drivy-refonte/releases/<SHA-complet>`. Inclure le manifest de commit/empreinte du transfert dans les preuves techniques, pas le coffre.
+
+Avant chaque release, sur CT113, préparer les rôles techniques que ses migrations supposent, depuis le `infra/deploy/prepare-technical-roles.sql` du même commit copié dans `/root/drivy-deploy/` :
+
+```sh
+runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d drivy_refonte < /root/drivy-deploy/prepare-technical-roles.sql
+```
+
+La commande est idempotente et silencieuse quand tout est en place ; elle échoue sans rien changer si un rôle technique a des attributs élargis ou si elle vise une autre base que celle de l'application. Si elle a été oubliée, le moteur de migration refuse avant d'appliquer la première migration en attente et nomme les rôles absents (incident du 30 novembre 2026 : `20261117_platform_invoices` arrêtée par l'erreur 42501). Une migration qui crée un nouveau rôle doit l'ajouter à ce script ; `apps/api/test/technical-roles.test.ts` échoue sinon.
+
+Puis, sur CT114 :
 
 ```sh
 python3 /root/drivy-deploy/install-api-release.py --apply /opt/drivy-refonte/releases/<SHA-complet>

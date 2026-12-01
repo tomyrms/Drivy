@@ -12,6 +12,7 @@ for directory, pattern in [('scripts/qualification', 'test_*.py'),
                            ('scripts/ios', 'test_visual_capture.py'),
                            ('infra/deploy', 'test_configure_identity_smtp.py'),
                            ('infra/deploy', 'test_install_api_release.py'),
+                           ('infra/deploy', 'test_provision_databases.py'),
                            ('infra/deploy', 'test_web_service_unit.py')]:
     discovered = unittest.TestLoader().discover(str(root / directory), pattern=pattern)
     if discovered.countTestCases() == 0:

@@ -1,3 +1,11 @@
+## 1er décembre 2026 — Rôles techniques PostgreSQL préparés avant les migrations (#499)
+
+- Branche `tomyrms/drivy-499-roles-postgres`, issue de `master` (ac82e17e). Rien déployé, homelab non touché : les rôles `drivy_billing_worker` et `drivy_billing_mailer` y ont été créés à la main le 30 novembre ; la commande documentée les vérifie sans rien recréer.
+- `infra/deploy/prepare-technical-roles.sql`, exécuté en superutilisateur, crée les rôles NOLOGIN que créent les migrations (`drivy_app`, `drivy_invitation_mailer`, `drivy_course_worker`, `drivy_billing_worker`, `drivy_billing_mailer`) avec exactement leurs attributs. Il refuse un rôle existant aux attributs élargis ou une exécution dans la mauvaise base, et donne ADMIN OPTION au propriétaire des migrations. Le script est idempotent et n'attribue aucun mot de passe. `provision-databases.py` l'exécute ; la procédure de déploiement et l'étape 1 de la mise en service R01 l'appellent avant les migrations.
+- Le moteur de migration refuse avant la première migration en attente si un rôle requis manque et que le compte ne peut pas le créer ; il nomme alors les rôles absents. `test/technical-roles.test.ts` échoue si une migration crée un rôle que le script ignore ou lui donne d'autres attributs. Le harnais des tests API prépare ses rôles avec ce même script.
+- **Exécuté** : tests ciblés sur PostgreSQL 17 (7/7) et 16.16 (4/4 en intégration) ; commande documentée sur PostgreSQL 16 (relance silencieuse, refus dans la base `postgres`) ; cluster PostgreSQL 17 neuf par `scripts/qualification/fresh-technical-roles.sh` (81 migrations appliquées sans CREATEROLE, rejoué en CI dans le morceau 1) ; mutation (rôle retiré du script, test rouge en nommant la migration) ; typage API ; tests Python de qualification.
+- **À qualifier** : la première exécution sur le futur serveur suisse ; les rôles de connexion des services de facturation restent à créer à leur mise en service (étapes 6 et 9 de R01).
+
 ## 1er décembre 2026 — Connexion web d'un compte à finaliser (#501)
 
 - Branche `tomyrms/drivy-501-mdp-temporaire`, issue de `master` (ac82e17e). Rien déployé, homelab non touché. Note : `docs/implementation/connexion-action-requise-501.md`.
