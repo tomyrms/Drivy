@@ -214,6 +214,9 @@ describe('tableau de bord commercial', () => {
     const before = await read(from, to);
     const row = rowOf(before, clientId);
     expect(row).toMatchObject({ invoiced: 40_000, outstanding: 40_000, overdue: 40_000, collected: 0 });
+    // Le montant initial émis est facturé, mais il n'entre pas dans le revenu mensuel récurrent.
+    expect(row).toMatchObject({ monthly: 9_000, monthlyState: 'DEFINED' });
+    expect(before.totals.monthly).toBe(9_000);
     expect(row.actions.find((action: any) => action.kind === 'OVERDUE')).toMatchObject({ amount: 40_000, count: 1, onDate: addDays(today(), -20) });
     await reconcile(row, from, to);
     // Un règlement refusé n'écrit rien : la relecture rend exactement le même tableau.
