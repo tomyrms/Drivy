@@ -164,7 +164,7 @@ import XCTest
 
         let error = app.descendants(matching: .any)["school-sign-in-error"]
         XCTAssertTrue(error.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertTrue(error.label.contains("E-mail ou mot de passe incorrect."), error.label)
+        XCTAssertTrue(text(containing: "E-mail ou mot de passe incorrect.", in: app).exists, app.debugDescription)
         XCTAssertFalse(app.buttons["school-sign-in-continue"].exists)
 
         field.tap()
@@ -172,9 +172,9 @@ import XCTest
         field.typeText(provisional + "\n")
         let setup = app.descendants(matching: .any)["school-sign-in-setup"]
         XCTAssertTrue(setup.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertTrue(setup.label.contains("Finalise ton compte"), setup.label)
+        XCTAssertTrue(text(containing: "Finalise ton compte", in: app).exists, app.debugDescription)
         XCTAssertFalse(error.exists)
-        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "incorrect")).firstMatch.exists)
+        XCTAssertFalse(text(containing: "incorrect", in: app).exists)
         let next = app.buttons["school-sign-in-continue"]
         XCTAssertTrue(next.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(next.isHittable)
@@ -184,6 +184,11 @@ import XCTest
         next.tap()
         assertDraft(app)
         capture(name: "root-entry-account-setup-signed-in")
+    }
+
+    /// Le texte d’un message, quel que soit l’élément qui le porte (le conteneur identifié ou son texte combiné).
+    private func text(containing value: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
     }
 
     private static let createdSchoolName = "Auto-école du test"

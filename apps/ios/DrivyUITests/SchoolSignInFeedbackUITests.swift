@@ -39,7 +39,8 @@ import XCTest
         let app = launch("sign-in-setup")
         let setup = app.descendants(matching: .any)["school-sign-in-setup"]
         XCTAssertTrue(setup.waitForExistence(timeout: 15))
-        XCTAssertTrue(setup.label.contains("Finalise ton compte"), setup.label)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Finalise ton compte")).firstMatch.exists,
+                      app.debugDescription)
         XCTAssertFalse(app.descendants(matching: .any)["school-sign-in-error"].exists)
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "incorrect")).firstMatch.exists)
         XCTAssertTrue(app.buttons["school-sign-in-continue"].exists)

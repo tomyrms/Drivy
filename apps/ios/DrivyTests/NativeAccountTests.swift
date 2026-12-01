@@ -128,10 +128,11 @@ struct NativeAccountTests {
         let hinted = OIDCPolicy.request(service: service, configuration: configuration, loginHint: " camille@example.test ")
         #expect(hinted.additionalParameters == ["login_hint": "camille@example.test"])
         #expect(hinted.codeChallengeMethod == OIDOAuthorizationRequestCodeChallengeMethodS256)
-        #expect(OIDCPolicy.request(service: service, configuration: configuration).additionalParameters == nil)
-        #expect(OIDCPolicy.request(service: service, configuration: configuration, loginHint: "  ").additionalParameters == nil)
+        // AppAuth rend un dictionnaire vide quand aucun paramètre ne s’ajoute.
+        #expect(OIDCPolicy.request(service: service, configuration: configuration).additionalParameters?.isEmpty ?? true)
+        #expect(OIDCPolicy.request(service: service, configuration: configuration, loginHint: "  ").additionalParameters?.isEmpty ?? true)
         let tooLong = String(repeating: "a", count: 321)
-        #expect(OIDCPolicy.request(service: service, configuration: configuration, loginHint: tooLong).additionalParameters == nil)
+        #expect(OIDCPolicy.request(service: service, configuration: configuration, loginHint: tooLong).additionalParameters?.isEmpty ?? true)
         let fresh = OIDCPolicy.request(service: service, configuration: configuration, reauthentication: true)
         #expect(fresh.additionalParameters == ["prompt": "login", "max_age": "0"])
     }
