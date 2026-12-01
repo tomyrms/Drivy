@@ -15,9 +15,9 @@ struct SchoolEntryView: View {
     private var opensPortal: Bool { destination == .prepareSchool || destination == .management }
     private var title: String {
         switch destination {
-        case .prepareSchool: "Préparer votre école"
+        case .prepareSchool: "Préparer ton école"
         case .waitingForActivation: "L’école se prépare"
-        case .management: "Gestion de votre école"
+        case .management: "Gestion de ton école"
         case .archived: "École archivée"
         case .loading: workspace.schoolError == nil ? "Ouverture de l’école" : "École indisponible"
         default: "École indisponible"
@@ -26,15 +26,15 @@ struct SchoolEntryView: View {
     private var explanation: String {
         switch destination {
         case .prepareSchool:
-            "L’administration doit terminer la préparation et activer l’école sur le portail web. Votre compte reste accessible."
+            "L’administration doit terminer la préparation et activer l’école sur le portail web. Ton compte reste accessible."
         case .waitingForActivation:
-            "L’administration doit encore activer l’école. Votre compte reste accessible en attendant."
+            "L’administration doit encore activer l’école. Ton compte reste accessible en attendant."
         case .management:
-            "L’administration de l’école se fait sur le portail web. Votre compte reste accessible dans l’app."
+            "L’administration de l’école se fait sur le portail web. Ton compte reste accessible dans l’app."
         case .archived:
-            "Cette école n’est plus ouverte dans l’app. Votre compte reste accessible ; contactez son administration pour la suite."
+            "Cette école n’est plus ouverte dans l’app. Ton compte reste accessible ; contacte son administration pour la suite."
         default:
-            "Votre compte reste accessible pendant la vérification de l’école."
+            "Ton compte reste accessible pendant la vérification de l’école."
         }
     }
     private var symbol: String {
@@ -66,7 +66,7 @@ struct SchoolEntryView: View {
                                     portalError = nil
                                     workspace.willOpenManagement()
                                     openURL(portalURL) { accepted in
-                                        if !accepted { portalError = "Le portail n’a pas pu s’ouvrir. Réessayez." }
+                                        if !accepted { portalError = "Le portail n’a pas pu s’ouvrir. Réessaie." }
                                     }
                                 }
                                 .buttonStyle(DrivyPrimaryButtonStyle())

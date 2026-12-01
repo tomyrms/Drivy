@@ -48,7 +48,8 @@ struct MessagingMembersView: View {
         let homonyms = references
         List {
             if let failure = workspace.actionError {
-                Text(failure.localizedDescription).foregroundStyle(DrivyTheme.danger).accessibilityIdentifier("messaging.members.error")
+                SchoolErrorNotice(message: failure.localizedDescription)
+                    .accessibilityIdentifier("messaging.members.error")
             }
             if !trimmedQuery.isEmpty && shownMembers.isEmpty && shownRemoved.isEmpty {
                 DrivyEmptyState(title: "Aucun résultat", symbol: "magnifyingglass",
@@ -59,9 +60,9 @@ struct MessagingMembersView: View {
             Section {
                 ForEach(shownMembers) { member in
                     Button { profile = member } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: DrivySpacing.s) {
                             DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 40, photo: workspace.photo(for: member.id))
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
                                 Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).foregroundStyle(DrivyTheme.text)
                                 if workspace.hasPendingProfile(for: member.id) {
                                     DrivyStatusBadge(title: "Modification en attente", tone: .warning)
@@ -88,7 +89,7 @@ struct MessagingMembersView: View {
                     .swipeActions {
                         if isAdmin && member.id != workspace.scope.accountID {
                             Button("Retirer", role: .destructive) { pending = .remove(member) }
-                            Button(member.isGroupAdmin ? "Retirer admin" : "Nommer admin") {
+                            Button(member.isGroupAdmin ? "Retirer des administrateurs" : "Nommer administrateur") {
                                 Task { await workspace.setGroupAdmin(member.id, admin: !member.isGroupAdmin) }
                             }
                         }
@@ -109,7 +110,7 @@ struct MessagingMembersView: View {
             if !shownRemoved.isEmpty {
                 Section("Retirés") {
                     ForEach(shownRemoved) { member in
-                        HStack(spacing: 12) {
+                        HStack(spacing: DrivySpacing.s) {
                             DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 40, photo: workspace.photo(for: member.id))
                             Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).foregroundStyle(DrivyTheme.muted)
                             Spacer()
@@ -161,20 +162,22 @@ struct MessagingMemberProfileView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
+            VStack(spacing: DrivySpacing.m) {
                 DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 120, photo: workspace.photo(for: member.id))
-                Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).font(.title2.bold()).multilineTextAlignment(.center)
+                Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).font(.drivyTitle).multilineTextAlignment(.center)
                 if workspace.hasPendingProfile(for: member.id) {
                     DrivyStatusBadge(title: "Modification en attente", tone: .warning)
                 }
                 if member.isGroupAdmin { Text("Administrateur du groupe").foregroundStyle(DrivyTheme.muted) }
                 Spacer()
             }
-            .padding(.top, 32)
+            .padding(.top, DrivySpacing.xl)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("messaging.member.profile")
-            .toolbar { Button("Fermer") { dismiss() } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -272,7 +275,7 @@ struct MessagingPollCard: View {
     private var total: Int { Set(state.options.flatMap(\.voterIDs)).count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DrivySpacing.xs) {
             Label(poll.question, systemImage: "chart.bar.xaxis").font(.headline)
             Text(state.closed ? "Sondage clos" : (state.allowsMultiple ? "Plusieurs choix possibles" : "Un seul choix"))
                 .font(.caption).foregroundStyle(DrivyTheme.muted)
@@ -288,7 +291,7 @@ struct MessagingPollCard: View {
                     let next = MessagingPollRules.toggled(myVotes, option: option.id, allowsMultiple: state.allowsMultiple)
                     workspace.vote(message, optionIDs: next)
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
                         HStack {
                             Image(systemName: chosen ? (state.allowsMultiple ? "checkmark.square.fill" : "checkmark.circle.fill")
                                                      : (state.allowsMultiple ? "square" : "circle"))
@@ -311,7 +314,7 @@ struct MessagingPollCard: View {
                 .accessibilityLabel("\(option.label), \(votes) vote\(votes > 1 ? "s" : "")")
                 .accessibilityValue(chosen ? "Choisi" : "")
                 .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-                .accessibilityHint(MessagingPermissions.canVote(state, access: access) ? (chosen ? "Retire votre vote" : "Vote pour cette option") : "")
+                .accessibilityHint(MessagingPermissions.canVote(state, access: access) ? (chosen ? "Retire ton vote" : "Vote pour cette option") : "")
             }
             HStack {
                 Button("Voir les votes", action: onShowVoters).font(.subheadline)
@@ -356,7 +359,9 @@ struct MessagingPollVotersSheet: View {
             }
             .navigationTitle(content?.question ?? "Votes")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Fermer") { dismiss() } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+            }
         }
     }
 }
@@ -527,7 +532,7 @@ struct MessagingSearchView: View {
                         Button { onSelect(entry.messageID); dismiss() } label: {
                             HStack(alignment: .top, spacing: DrivySpacing.s) {
                                 DrivyAvatar(name: workspace.displayName(entry.senderID), size: 32, photo: workspace.photo(for: entry.senderID))
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
                                     HStack {
                                         Text(workspace.displayName(entry.senderID)).font(.subheadline.weight(.semibold))
                                             .foregroundStyle(DrivyTheme.text)
@@ -570,7 +575,9 @@ struct MessagingSearchView: View {
             }
             .navigationTitle("Rechercher")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Fermer") { dismiss() } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
+            }
             .accessibilityIdentifier("messaging.search")
         }
     }

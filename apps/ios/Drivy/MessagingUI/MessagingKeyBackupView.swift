@@ -162,7 +162,7 @@ struct MessagingSettingsView: View {
                     .accessibilityIdentifier("messaging.devices.open")
                 } else {
                     Label("Sauvegarde des clés indisponible", systemImage: "key.slash")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DrivyTheme.muted)
                 }
             }
         }

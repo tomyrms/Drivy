@@ -104,7 +104,7 @@ struct SchoolPlanningView: View {
             .sheet(item: $document) { SchoolPlanningDocumentView(document: $0) }
             .alert("Quitter sans conserver la saisie ?", isPresented: $confirmsDiscard) {
                 Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) {}
+                Button("Continuer la saisie", role: .cancel) {}
             }
             .alert("Annuler cette leçon ?", isPresented: $confirmsCancellation) {
                 Button("Annuler la leçon", role: .destructive) {
@@ -120,7 +120,7 @@ struct SchoolPlanningView: View {
                         _ = await model.cancel()
                     }
                 }
-                Button("Conserver", role: .cancel) { }
+                Button("Garder la leçon", role: .cancel) { }
             } message: { Text("Ce rendez-vous sera retiré du planning.") }
             // Le bouton est en bas, le refus de l’école s’affiche en tête : il est ramené à l’écran et annoncé,
             // sans quoi « Planifier » ou « Annuler la leçon » semblait rester sans effet.

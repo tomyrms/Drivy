@@ -147,7 +147,7 @@ struct MessagingInboxView: View {
                         Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(DrivyTheme.text)
                         Button("Réessayer") { Task { await reload() } }
-                            .frame(minHeight: 44)
+                            .frame(minHeight: DrivyLayout.tapTarget)
                     }
                     .accessibilityIdentifier("messaging.error")
                 }
@@ -205,7 +205,7 @@ struct MessagingInboxView: View {
             if workspace.canLoadMoreConversations && !searchFoundNothing
                 && !(filter == .unread && visibleConversations.isEmpty && !showsGeneralShortcut) {
                 Button(query.isEmpty ? "Charger plus" : "Chercher dans plus de conversations") { loadMoreConversations() }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: DrivyLayout.tapTarget)
                     .disabled(workspace.loading)
                     .accessibilityIdentifier("messaging.inbox.more-conversations")
             }
@@ -453,10 +453,10 @@ private struct MessagingInboxRow: View {
                         Text(unread > 99 ? "99+" : unread.formatted())
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(muted ? DrivyTheme.text : DrivyTheme.onAccent)
                             .padding(.horizontal, 6)
                             .frame(minWidth: 20, minHeight: 20)
-                            .background(muted ? DrivyTheme.muted : DrivyTheme.accent, in: Capsule())
+                            .background(muted ? DrivyTheme.surfaceMuted : DrivyTheme.accentFill, in: Capsule())
                     } else if unread == nil {
                         Image(systemName: "questionmark.circle")
                             .foregroundStyle(DrivyTheme.muted)
@@ -465,7 +465,7 @@ private struct MessagingInboxRow: View {
             }
         }
         .padding(.vertical, DrivySpacing.xs)
-        .frame(minHeight: 44)
+        .frame(minHeight: DrivyLayout.tapTarget)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -545,7 +545,7 @@ private struct MessagingContactPicker: View {
                             Text(contact.displayName).foregroundStyle(DrivyTheme.text)
                             Spacer()
                         }
-                        .frame(minHeight: 44)
+                        .frame(minHeight: DrivyLayout.tapTarget)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

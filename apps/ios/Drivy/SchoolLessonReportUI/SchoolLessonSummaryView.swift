@@ -3,7 +3,7 @@ import SwiftUI
 /// Dimensions du récapitulatif d’une leçon.
 enum SchoolLessonSummaryLayout {
     /// Deux colonnes de lecture : le bilan à gauche, le trajet et ses observations à droite.
-    static let wideMaxWidth: CGFloat = 1248
+    static let wideMaxWidth = DrivyLayout.wideMaxWidth
     static let evidenceColumnWidth: CGFloat = 420
     /// Carte du trajet quand elle a sa propre colonne.
     static let wideMapHeight: CGFloat = 320

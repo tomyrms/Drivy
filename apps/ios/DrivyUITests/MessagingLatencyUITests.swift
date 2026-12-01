@@ -11,7 +11,7 @@ import XCTest
         XCTAssertTrue(capsule.waitForExistence(timeout: 5), app.debugDescription)
         let visualSeconds = Date().timeIntervalSince(started)
         XCTAssertLessThan(visualSeconds, 10, "Le retour local précède la réponse retardée de 15 secondes")
-        XCTAssertTrue(capsule.label.contains("Cœur 1, vous avez réagi, en cours de synchronisation"), capsule.label)
+        XCTAssertTrue(capsule.label.contains("Cœur 1, tu as réagi, en cours de synchronisation"), capsule.label)
         assertMenuClosed(app)
         let composer = app.descendants(matching: .any)["messaging.compose.text"].firstMatch
         XCTAssertTrue(composer.isEnabled)
@@ -30,7 +30,7 @@ import XCTest
         // (run 43068112256, six tests de suite), la bulle est confirmée dans la hiérarchie finale mais après les 12 s qui suivaient
         // la saisie ; seul, le test passe (run 43075946109).
         let confirmationBudget = max(12, started.addingTimeInterval(15 + 30).timeIntervalSinceNow)
-        XCTAssertTrue(wait(target(in: app), "label CONTAINS 'Cœur 1, vous avez réagi' AND NOT (label CONTAINS 'synchronisation')"
+        XCTAssertTrue(wait(target(in: app), "label CONTAINS 'Cœur 1, tu as réagi' AND NOT (label CONTAINS 'synchronisation')"
                            + " AND NOT (label CONTAINS 'non confirmée') AND NOT (label CONTAINS 'en attente de connexion')",
                            timeout: confirmationBudget), app.debugDescription)
         XCTAssertFalse(uncertain.exists)
@@ -131,7 +131,7 @@ import XCTest
     /// Ma réaction Cœur, lue dans l'étiquette de la bulle.
     private func heart(in app: XCUIApplication) -> XCUIElement {
         app.otherElements.matching(NSPredicate(
-            format: "identifier == 'messaging.message' AND label CONTAINS %@", "Cœur 1, vous avez réagi")).firstMatch
+            format: "identifier == 'messaging.message' AND label CONTAINS %@", "Cœur 1, tu as réagi")).firstMatch
     }
     private func wait(_ element: XCUIElement, _ predicate: String, timeout: TimeInterval) -> Bool {
         XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)], timeout: timeout) == .completed

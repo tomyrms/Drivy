@@ -66,9 +66,9 @@ import Testing
         }
     }
 
-    @Test func theWideCompositionStartsAt900PointsAndNeverInVeryLargeText() {
-        #expect(!SchoolReportFlowRules.isWide(width: 899, accessibilitySize: false))
-        #expect(SchoolReportFlowRules.isWide(width: 900, accessibilitySize: false))
+    @Test func theWideCompositionStartsAtTheSharedWideBreakpointAndNeverInVeryLargeText() {
+        #expect(!SchoolReportFlowRules.isWide(width: DrivyLayout.wideBreakpoint - 1, accessibilitySize: false))
+        #expect(SchoolReportFlowRules.isWide(width: DrivyLayout.wideBreakpoint, accessibilitySize: false))
         #expect(!SchoolReportFlowRules.isWide(width: 1_200, accessibilitySize: true))
     }
 

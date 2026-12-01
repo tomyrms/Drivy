@@ -48,7 +48,7 @@ import XCTest
         app.buttons["onboarding-back"].tap()
         let discard = app.alerts["Revenir sans enregistrer tes informations ?"]
         XCTAssertTrue(discard.waitForExistence(timeout: 5), app.debugDescription)
-        discard.buttons["Continuer à modifier"].tap()
+        discard.buttons["Continuer la saisie"].tap()
         XCTAssertEqual(firstName.value as? String, editedName)
         XCTAssertEqual(backToReview.label, "Enregistrer")
         app.buttons["onboarding-back"].tap()

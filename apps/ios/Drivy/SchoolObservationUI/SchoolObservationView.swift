@@ -377,7 +377,7 @@ struct SchoolObservationComposer: View {
             }
             .alert("Quitter sans enregistrer ?", isPresented: $confirmsDiscard) {
                 Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) { }
+                Button("Continuer la saisie", role: .cancel) { }
             }
         }.tint(DrivyTheme.accent).interactiveDismissDisabled(changed || model.isBusy)
     }
@@ -503,7 +503,7 @@ struct SchoolObservationRemoval: View {
             }
             .alert("Quitter sans enregistrer ?", isPresented: $confirmsDiscard) {
                 Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) { }
+                Button("Continuer la saisie", role: .cancel) { }
             }
         }.tint(DrivyTheme.accent).interactiveDismissDisabled(hasChanges || model.isBusy)
     }
@@ -545,7 +545,7 @@ private struct SchoolObservationPendingView: View {
                                     Button("Abandonner la demande", role: .destructive) {
                                         Task { await model.abandonPending(); if model.pending == nil { dismiss() } }
                                     }
-                                    Button("Conserver", role: .cancel) { }
+                                    Button("Garder la demande", role: .cancel) { }
                                 } message: { Text("Elle est retirée de cet appareil et ne sera pas envoyée à l’école.") }
                         }
                     }

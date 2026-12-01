@@ -263,7 +263,7 @@ import XCTest
         cancel.tap()
         let discard = app.buttons["Quitter sans enregistrer"]
         XCTAssertTrue(discard.waitForExistence(timeout: 5), app.debugDescription)
-        let keepEditing = app.buttons["Continuer"]
+        let keepEditing = app.buttons["Continuer la saisie"]
         if keepEditing.waitForExistence(timeout: 2) {
             keepEditing.tap()
         } else {

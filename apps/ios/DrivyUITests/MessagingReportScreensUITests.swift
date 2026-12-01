@@ -119,7 +119,7 @@ final class MessagingReportScreensUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         // Un message des miens (rond à gauche), puis un de l'autre personne (rond à droite). La ligne d'une réponse (citation
         // et bulle) n'a pas de libellé propre : le texte est dans un élément fils.
-        selectVisibleRow(rows.matching(NSPredicate(format: "label BEGINSWITH %@ OR label == %@", "Vous,", "")), "message envoyé",
+        selectVisibleRow(rows.matching(NSPredicate(format: "label BEGINSWITH %@ OR label == %@", "Toi,", "")), "message envoyé",
                          app: app)
         selectVisibleRow(rows.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Léa Fixture,", "Marc Fixture,")),
                          "message reçu", app: app)

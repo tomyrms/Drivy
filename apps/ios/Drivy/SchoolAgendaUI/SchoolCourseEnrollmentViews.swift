@@ -59,7 +59,7 @@ struct SchoolCourseLearnerView: View {
                         model.submit(.cancel(enrollmentID: enrollment.id, version: enrollment.version))
                     }
                 }
-                Button("Garder", role: .cancel) {}
+                Button("Garder l’inscription", role: .cancel) {}
             } message: { Text(SchoolCourseEnrollmentFormat.cancellationMessage(model.series?.occurrences.count ?? 1)) }
             .confirmationDialog(release?.title ?? "", isPresented: Binding(get: { release != nil }, set: { if !$0 { release = nil } }),
                                 titleVisibility: .visible, presenting: release) { release in

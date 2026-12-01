@@ -256,7 +256,7 @@ struct SchoolLessonChangeSection: View {
                 // Seulement l'inhabituel : la demande faite après le délai que l'école a fixé.
                 if request.late == true { Text("Hors délai").font(.caption.weight(.semibold)).foregroundStyle(DrivyTheme.warning) }
             }
-            if isLearner { Text("En attente de ton moniteur").font(.subheadline).foregroundStyle(.secondary) }
+            if isLearner { Text("En attente de ton moniteur").font(.subheadline).foregroundStyle(DrivyTheme.muted) }
             if !request.note.isEmpty {
                 Text(request.note).font(.body).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("lesson-change-note-text")
@@ -356,7 +356,7 @@ struct SchoolLessonChangeRequestSheet: View {
             }
             .alert("Quitter sans envoyer ?", isPresented: $confirmsDiscard) {
                 Button("Quitter sans envoyer", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) { }
+                Button("Continuer la saisie", role: .cancel) { }
             }
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])

@@ -55,7 +55,7 @@ struct SchoolMyProfileView: View {
             }
             .alert("Quitter sans enregistrer tes changements ?", isPresented: $confirmsDiscard) {
                 Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) { }
+                Button("Continuer la saisie", role: .cancel) { }
             } message: {
                 // La photo part seule ; distinguer le dernier choix non conservé des intentions protégées (#118).
                 if editor.hasUnretainedPhoto { Text("Le dernier choix de photo n’a pas été conservé.") }

@@ -111,7 +111,7 @@ struct SchoolRecordingChoiceView: View {
                     if let queued = abandonCandidate { Task { await model.abandon(queued) } }
                     abandonCandidate = nil
                 }
-                Button("Conserver", role: .cancel) { abandonCandidate = nil }
+                Button("Garder la demande", role: .cancel) { abandonCandidate = nil }
             } message: { Text("Elle est retirée de cet appareil et ne sera pas envoyée à l’école.") }
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])

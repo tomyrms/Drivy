@@ -147,7 +147,7 @@ struct SchoolInvitationsView: View {
                     .navigationTitle("Code élève")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Fermer") { model.dismissIssuedCode() } }
+                        ToolbarItem(placement: .cancellationAction) { Button("Fermer") { model.dismissIssuedCode() } }
                     }
             }
             .tint(DrivyTheme.accent)
@@ -407,7 +407,7 @@ struct InvitationCreationView: View {
                 if model.issuedCode == nil {
                     ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.disabled(model.isBusy) }
                 } else {
-                    ToolbarItem(placement: .confirmationAction) {
+                    ToolbarItem(placement: .cancellationAction) {
                         Button("Fermer") { model.dismissIssuedCode(); dismiss() }
                             .accessibilityIdentifier("invitation-code-done")
                     }

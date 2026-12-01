@@ -558,7 +558,7 @@ final class SchoolWorkspace {
         defer { isRefreshingEntry = false }
         let request = accountRequest, previousScope = schoolScope
         guard await refreshAccount(minimumInterval: 0) else {
-            if request == accountRequest, !accessRevoked { schoolError = "Les accès de l’école n’ont pas pu être vérifiés. Réessayez." }
+            if request == accountRequest, !accessRevoked { schoolError = "Les accès de l’école n’ont pas pu être vérifiés. Réessaie." }
             return
         }
         guard request == accountRequest, !accessRevoked, let selected = membership else { return }

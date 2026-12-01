@@ -138,6 +138,11 @@ enum DrivyLayout {
     static let splitListMinWidth: CGFloat = 280
     static let splitListIdealWidth: CGFloat = 320
     static let splitListMaxWidth: CGFloat = 360
+    /// Logical wide breakpoint (DESIGN.md: 600 and 1024): two-column compositions start at this width,
+    /// so neighbouring screens switch together at the same window size.
+    static let wideBreakpoint: CGFloat = 1024
+    /// Widest content of a two-column composition.
+    static let wideMaxWidth: CGFloat = 1248
 }
 
 /// Pressed scale of every button, tile and selection card: one feedback for the app.

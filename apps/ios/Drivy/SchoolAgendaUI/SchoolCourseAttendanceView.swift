@@ -49,7 +49,7 @@ struct SchoolCourseAttendanceView: View {
             }
             .confirmationDialog("Des changements ne sont pas confirmés", isPresented: $confirmsClose, titleVisibility: .visible) {
                 Button("Fermer sans les reprendre", role: .destructive) { dismiss() }
-                Button("Rester", role: .cancel) {}
+                Button("Continuer la saisie", role: .cancel) {}
             }
             .sheet(item: $paying) { row in SchoolCoursePaymentSheet(model: model, row: row) }
             .confirmationDialog(validating.map { "Valider le cours pour \(name($0)) ?" } ?? "",
@@ -304,6 +304,13 @@ struct SchoolCourseReversal: Identifiable {
         case .completion: "Retirer la validation"
         }
     }
+    /// Renoncer à annuler l’objet existant : « Garder … », comme partout ailleurs.
+    var keepTitle: String {
+        switch kind {
+        case .payment: "Garder le règlement"
+        case .completion: "Garder la validation"
+        }
+    }
     var question: String {
         switch kind {
         case .payment(_, let cents): "Annuler le règlement de \(SchoolCatalogFormatting.price(cents)) pour \(learnerName) ?"
@@ -356,11 +363,11 @@ struct SchoolCourseReversalSheet: View {
             .onAppear { focused = true }
             .confirmationDialog(target.question, isPresented: $confirming, titleVisibility: .visible) {
                 Button(target.title, role: .destructive) { submit() }
-                Button("Ne rien changer", role: .cancel) {}
+                Button(target.keepTitle, role: .cancel) {}
             }
             .alert("Quitter sans conserver le motif ?", isPresented: $confirmsDiscard) {
                 Button("Quitter", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) {}
+                Button("Continuer la saisie", role: .cancel) {}
             }
         }
         .interactiveDismissDisabled(!reason.isEmpty)

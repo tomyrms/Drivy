@@ -207,11 +207,9 @@ enum SchoolReportFlowRules {
 
     // MARK: Lecture ou rédaction
 
-    /// Largeur à partir de laquelle la fiche se compose en deux colonnes, hors très grand texte.
-    static let wideBreakpoint: CGFloat = 900
-
+    /// La fiche se compose en deux colonnes dès `DrivyLayout.wideBreakpoint`, hors très grand texte.
     static func isWide(width: CGFloat, accessibilitySize: Bool) -> Bool {
-        width >= wideBreakpoint && !accessibilitySize
+        width >= DrivyLayout.wideBreakpoint && !accessibilitySize
     }
 
     /// Sans entrée explicite, la fiche se lit, quelle que soit sa largeur. La largeur ne choisit que la forme

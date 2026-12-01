@@ -22,7 +22,7 @@ struct MessagingOwnDevicesView: View {
                 }
                 Section("Autres appareils") {
                     if snapshot.devices.isEmpty {
-                        Text("Aucun autre appareil").foregroundStyle(.secondary)
+                        Text("Aucun autre appareil").foregroundStyle(DrivyTheme.muted)
                     }
                     ForEach(snapshot.devices) { device in
                         Button { model.select(device) } label: {
@@ -45,9 +45,11 @@ struct MessagingOwnDevicesView: View {
             }
             if model.selected == nil, let failure = model.failure {
                 Section {
-                    error(failure.message)
-                    Button("Réessayer") { Task { await model.refresh() } }
+                    SchoolErrorNotice(message: failure.message, retry: { Task { await model.refresh() } },
+                                      retryIdentifier: "messaging.devices.retry")
                         .disabled(model.working)
+                        .accessibilityIdentifier("messaging.devices.error")
+                        .accessibilityFocused($errorFocused)
                 }
             }
         }
@@ -154,9 +156,9 @@ struct MessagingOwnDevicesView: View {
             .accessibilityValue(value.map(String.init).joined(separator: " "))
     }
 
+    /// Erreur au plus près de la commande « Vérifier » de la comparaison.
     private func error(_ message: String) -> some View {
-        Label(message, systemImage: "exclamationmark.triangle")
-            .foregroundStyle(.red)
+        DrivyInlineMessage(text: message, tone: .danger)
             .accessibilityIdentifier("messaging.devices.error")
             .accessibilityFocused($errorFocused)
     }
