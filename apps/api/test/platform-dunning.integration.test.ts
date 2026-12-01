@@ -6,6 +6,7 @@ import type { Identity } from '../src/auth.js';
 import { ApiError } from '../src/errors.js';
 import { addDays, zurichDay } from '../src/platform-commercial-model.js';
 import { billingEnvelope } from '../src/platform-billing-contract.js';
+import { dashboardEnvelope } from '../src/platform-dashboard-contract.js';
 import { commercialAlertsEnvelope, dunningPolicyEnvelope, dunningRunEnvelope, dunningViewEnvelope } from '../src/platform-dunning-contract.js';
 import { schoolSubscriptionEnvelope } from '../src/school-subscription-contract.js';
 import { fixtureIds as id, seedFixtures } from '../scripts/fixtures.js';
@@ -613,6 +614,170 @@ describe('console et école', () => {
     await runAt(T);
     expect((await subscription()).json().data.notices).toContainEqual(expect.objectContaining({ event: 'PAYMENT_REMINDER', requestId: null }));
     await paid(clientId, { amount: 40_000, allocations: [{ invoiceId, amount: 40_000 }] });
+    expect((await subscription()).json().data.dunning).toBeNull();
+  });
+});
+
+// --- Règlements et suspension (R01-T06, #458) ---------------------------------------------------------------------------------------------
+/** L'écran du responsable lit les avis : sans cette lecture (ou un envoi confirmé), aucune suspension automatique n'a lieu. */
+async function warningRead() {
+  const read = await call('demo-admin', 'POST', `/v1/schools/${id.schoolA}/subscription/notices/read`, { body: { operationId: randomUUID() } });
+  expect(read.statusCode, read.body).toBe(200);
+}
+/** Attend qu'une autre session soit bloquée sur un verrou en exécutant `fragment` : l'ordre du scénario est alors certain. */
+async function blockedOn(fragment: string) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const waiting = (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity
+      WHERE pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE $1`, [`%${fragment}%`])).rows[0]!.n;
+    if (waiting > 0) return;
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  const waiting = (await pool.query(`SELECT wait_event_type, wait_event, state, left(query, 160) AS query FROM pg_stat_activity
+    WHERE pid <> pg_backend_pid() AND datname = current_database()`)).rows;
+  throw new Error(`Aucune session n’attend un verrou sur ${fragment} : ${JSON.stringify(waiting)}`);
+}
+const openAlerts = async (clientId: string) => {
+  const listed = await call(A, 'GET', '/v1/platform/commercial-alerts');
+  expect(listed.statusCode, listed.body).toBe(200);
+  expect(commercialAlertsEnvelope.safeParse(listed.json()).success, listed.body).toBe(true);
+  return (listed.json().data.items as any[]).filter(item => item.clientId === clientId).map(item => item.kind as string).sort();
+};
+async function dashboardRow(clientId: string) {
+  const response = await call(A, 'GET', `/v1/platform/dashboard?from=${today()}&to=${today()}`);
+  expect(response.statusCode, response.body).toBe(200);
+  expect(dashboardEnvelope.safeParse(response.json()).success, response.body).toBe(true);
+  const row = (response.json().data.clients as any[]).find(item => item.id === clientId);
+  expect(row, response.body).toBeDefined();
+  return row;
+}
+/** La console, l'espace de l'école et le tableau de bord donnent les mêmes chiffres, facture par facture : un seul calcul en base. */
+async function sameFigures(clientId: string) {
+  const platform = await billing(clientId);
+  const school = (await subscription()).json().data;
+  const row = await dashboardRow(clientId);
+  expect(school.debt).toEqual(platform.debt);
+  const issuedInvoices = (platform.invoices as any[]).filter(invoice => invoice.status === 'ISSUED');
+  expect((school.invoices as any[]).map(invoice => invoice.id).sort()).toEqual(issuedInvoices.map(invoice => invoice.id).sort());
+  for (const invoice of school.invoices as any[]) {
+    expect(invoice.settlement, invoice.number).toEqual(issuedInvoices.find(item => item.id === invoice.id).settlement);
+  }
+  expect(row).toMatchObject({ outstanding: platform.debt.outstanding, overdue: platform.debt.overdueAmount });
+  const recorded = (platform.payments as any[]).filter(payment => payment.status === 'RECORDED');
+  expect(row.collected).toBe(recorded.reduce((sum, payment) => sum + payment.amount, 0));
+  expect((school.payments as any[]).map(payment => payment.id).sort()).toEqual(recorded.map(payment => payment.id).sort());
+  return platform.debt;
+}
+
+describe('règlements et suspension (#458)', () => {
+  it('un règlement qui solde ferme aussitôt les alertes de retard ; un passage tardif ne suspend pas une dette soldée', async () => {
+    await enforce();
+    const T = today();
+    const { clientId, invoiceId } = await overdueClient(addDays(T, -70));
+    expect(await runAt(T)).toMatchObject({ warnings: 1, suspended: 0 });
+    await warningRead();
+    expect((await stateAt(clientId, addDays(T, 14))).suspensionDue).toBe(true);
+    expect(await openAlerts(clientId)).toEqual(['NEW_OVERDUE', 'SUSPENSION_UPCOMING']);
+    // Un paiement partiel laisse la facture en retard : les alertes restent vraies.
+    await paid(clientId, { amount: 10_000, allocations: [{ invoiceId, amount: 10_000 }] });
+    expect(await openAlerts(clientId)).toEqual(['NEW_OVERDUE', 'SUSPENSION_UPCOMING']);
+    await paid(clientId, { amount: 30_000, allocations: [{ invoiceId, amount: 30_000 }] });
+    // Même transaction que le règlement, sans passage planifié.
+    expect(await openAlerts(clientId)).toEqual([]);
+    expect(await alertsOf(clientId)).toEqual([
+      expect.objectContaining({ kind: 'NEW_OVERDUE', status: 'RESOLVED', resolved_cause: 'OBSOLETE' }),
+      expect.objectContaining({ kind: 'SUSPENSION_UPCOMING', status: 'RESOLVED', resolved_cause: 'OBSOLETE' }),
+    ]);
+    expect(await stateAt(clientId, addDays(T, 14))).toMatchObject({ overdue: false, suspensionDue: false, suspensionOn: null });
+    // Passages manqués puis rattrapés après la date annoncée : rien n'est suspendu, rien ne se rouvre.
+    expect(await runAt(addDays(T, 14))).toMatchObject({ reminders: 0, warnings: 0, suspended: 0 });
+    expect(await runAt(addDays(T, 45))).toMatchObject({ reminders: 0, warnings: 0, suspended: 0 });
+    expect(await suspensionsOf(clientId)).toEqual([]);
+    expect(await kindsOf(clientId)).toEqual([]);
+    expect((await schoolRights()).restriction).toBeNull();
+    expect((await subscription()).json().data.dunning).toBeNull();
+  });
+
+  it('règlement et passage en même temps, règlement d’abord : le passage attend la fiche puis ne suspend pas', async () => {
+    await enforce();
+    const T = today();
+    const { clientId, invoiceId } = await overdueClient(addDays(T, -70));
+    await runAt(T);
+    await warningRead();
+    expect((await stateAt(clientId, addDays(T, 14))).suspensionDue).toBe(true);
+    const db = await pool.connect();
+    try {
+      // La transaction de la commande, tenue ouverte : l'opérateur relu en base, le règlement écrit sous le verrou de la fiche, rien de validé.
+      await db.query('BEGIN');
+      await db.query('SET LOCAL ROLE drivy_app');
+      await db.query("SELECT set_config('app.issuer',$1,true), set_config('app.subject',$2,true)", [issuer, A]);
+      await db.query('SELECT drivy.platform_payment_record($1,$2,$3,$4,$5::date,$6,NULL,NULL,$7::jsonb,false,false)',
+        [randomUUID(), clientId, 40_000, 'CHF', T, 'BANK_TRANSFER', JSON.stringify([{ invoiceId, amount: 40_000 }])]);
+      const run = runAt(addDays(T, 14));
+      await blockedOn('platform_dunning_run_at');
+      await db.query('COMMIT');
+      expect(await run).toMatchObject({ skipped: false, suspended: 0, warnings: 0 });
+    } catch (error) { await db.query('ROLLBACK'); throw error; } finally { db.release(); }
+    expect(await suspensionsOf(clientId)).toEqual([]);
+    expect(await kindsOf(clientId)).toEqual([]);
+    expect((await schoolRights()).restriction).toBeNull();
+    expect(await noticesOf(clientId, 'SUSPENDED')).toBe(0);
+  });
+
+  it('passage d’abord : le règlement attend, voit la suspension validée et la lève ; son motif ne reste actif nulle part', async () => {
+    await enforce();
+    const T = today();
+    const { clientId, invoiceId } = await overdueClient(addDays(T, -70));
+    await runAt(T);
+    await warningRead();
+    const db = await pool.connect();
+    let payment: Promise<Reply> | undefined;
+    try {
+      await db.query('BEGIN');
+      const result = (await db.query<{ result: any }>('SELECT drivy.platform_dunning_run_at($1::date) AS result', [addDays(T, 14)])).rows[0]!.result;
+      expect(result).toMatchObject({ suspended: 1, failed: 0 });
+      const version = (await billing(clientId)).version as number;
+      // `inject` ne part qu'au premier `then` : la requête est lancée ici. La commande prend le verrou de la fiche avant de relire sa version.
+      payment = call(A, 'POST', `/v1/platform/clients/${clientId}/payments`, {
+        body: { operationId: randomUUID(), ...paymentInput({ amount: 40_000, allocations: [{ invoiceId, amount: 40_000 }] }) }, version,
+      }).then(reply => reply);
+      await blockedOn('pg_advisory_xact_lock');
+      await db.query('COMMIT');
+    } catch (error) { await db.query('ROLLBACK'); throw error; } finally { db.release(); }
+    const response = await payment!;
+    expect(response.statusCode, response.body).toBe(201);
+    expect(await suspensionsOf(clientId)).toEqual([
+      expect.objectContaining({ cause: 'PAYMENT', origin: 'AUTOMATIC', status: 'LIFTED', lift_cause: 'PAYMENT_CONFIRMED', starts_on: addDays(T, 14), lifted_on: addDays(T, 14) }),
+    ]);
+    expect((await schoolRights()).restriction).toBeNull();
+    expect((await subscription()).json().data.dunning).toBeNull();
+    expect(await openAlerts(clientId)).toEqual([]);
+    expect(await alertsOf(clientId)).toContainEqual(expect.objectContaining({ kind: 'SUSPENDED', status: 'RESOLVED', resolved_cause: 'OBSOLETE' }));
+    expect(await noticesOf(clientId, 'REACTIVATED')).toBe(1);
+    expect((await dunning(clientId)).state).toMatchObject({ overdue: false });
+    expect(await runAt(addDays(T, 15))).toMatchObject({ suspended: 0, warnings: 0 });
+    expect(await suspensionsOf(clientId)).toHaveLength(1);
+  });
+
+  it('console, espace de l’école et tableau de bord : mêmes soldes après partiel, trop-perçu, correction et affectation', async () => {
+    const T = today();
+    const { clientId, invoiceId } = await overdueClient(addDays(T, -40));
+    const period = await issued(clientId, (await prepared(clientId, { kind: 'PERIOD', periodStart: T })).id);
+    expect(await sameFigures(clientId)).toEqual({ outstanding: 49_900, overdueAmount: 40_000, overdueCount: 1, oldestOverdueDueOn: addDays(T, -40), unallocated: 0 });
+    const first = paymentInput({ amount: 10_000, allocations: [{ invoiceId, amount: 10_000 }] });
+    const partial = (await paid(clientId, first)).payments.find((item: any) => item.amount === 10_000);
+    expect(await sameFigures(clientId)).toMatchObject({ outstanding: 39_900, overdueAmount: 30_000, overdueCount: 1, unallocated: 0 });
+    const over = (await paid(clientId, { amount: 15_000, allocations: [{ invoiceId: period.id, amount: 9_900 }] })).payments.find((item: any) => item.amount === 15_000);
+    expect(await sameFigures(clientId)).toMatchObject({ outstanding: 30_000, overdueAmount: 30_000, unallocated: 5_100 });
+    const corrected = await bill(clientId, `/payments/${partial.id}/correct`, {
+      amount: 4_000, currency: 'CHF', receivedOn: T, method: 'BANK_TRANSFER', reference: null, note: null, reason: 'Montant mal lu',
+    });
+    expect(corrected.statusCode, corrected.body).toBe(201);
+    expect(await sameFigures(clientId)).toMatchObject({ outstanding: 36_000, overdueAmount: 36_000, overdueCount: 1, unallocated: 5_100 });
+    const allocated = await bill(clientId, `/payments/${over.id}/allocations`, { invoiceId, amount: 5_100 });
+    expect(allocated.statusCode, allocated.body).toBe(201);
+    expect(await sameFigures(clientId)).toMatchObject({ outstanding: 30_900, overdueAmount: 30_900, unallocated: 0 });
+    await paid(clientId, { amount: 30_900, allocations: [{ invoiceId, amount: 30_900 }] });
+    expect(await sameFigures(clientId)).toEqual({ outstanding: 0, overdueAmount: 0, overdueCount: 0, oldestOverdueDueOn: null, unallocated: 0 });
     expect((await subscription()).json().data.dunning).toBeNull();
   });
 });
