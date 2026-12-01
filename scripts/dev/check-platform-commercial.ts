@@ -54,7 +54,12 @@ export async function verifyPlatformCommercial(options: {
     }
     const session = await (await request.get(`${origin}/app/bff/session`)).json() as { csrfToken: string };
     const written = await request.post(`${origin}/app/bff/${path}`, { headers: { Origin: origin, 'X-CSRF-Token': session.csrfToken }, data: { operationId: randomUUID(), ...body } });
-    if (!written.ok()) throw new Error(`Commande opérateur refusée (${written.status()}) : ${path.replace(/[0-9a-f-]{36}/g, ':id')}`);
+    if (!written.ok()) {
+      // Seul le code du problème est rapporté : il ne porte ni identité, ni montant, ni secret.
+      const problem = await written.json().catch(() => null) as { code?: unknown } | null;
+      setStage(`commande opérateur ${path.replace(/[0-9a-f-]{36}/g, ':id')} refusée (${written.status()} ${typeof problem?.code === 'string' ? problem.code : 'sans code'})`);
+      throw new Error('OPERATOR_COMMAND_REFUSED');
+    }
     return (await written.json()).data;
   };
   const compact = (value: string | null) => (value ?? '').replace(/\s+/g, '');
@@ -122,7 +127,9 @@ export async function verifyPlatformCommercial(options: {
 
   step('facture émise par l’opérateur, retrouvée et téléchargée par l’école');
   const fiche = await operator(`platform/clients/${clientId}`);
-  await operator(`platform/clients/${clientId}/update`, { version: fiche.version, billingStreet: 'Rue de la Recette 1', billingPostalCode: '1200', billingCity: 'Genève', billingCountry: 'CH' });
+  // Une fiche ouverte par un code n'a pas encore de nom de facturation : l'émission l'exige avec l'adresse complète.
+  await operator(`platform/clients/${clientId}/update`, { version: fiche.version, ...(fiche.displayName ? {} : { displayName: 'Auto-école Recette' }),
+    billingStreet: 'Rue de la Recette 1', billingPostalCode: '1200', billingCity: 'Genève', billingCountry: 'CH' });
   const issuerSettings = await operator('platform/billing/issuer');
   await operator('platform/billing/issuer', { version: issuerSettings.version, legalName: 'Drivy Recette Sàrl', street: 'Rue de l’Exemple', buildingNumber: '1', accountHolder: null,
     postalCode: '1000', city: 'Lausanne', country: 'CH', email: 'facturation@example.invalid', iban: 'CH9300762011623852957', taxMode: 'NONE', vatNumber: null,
