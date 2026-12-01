@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/errors.js';
-import { termsEffectiveFrom, termsFieldsMissing, termsMissing } from '../src/platform-commercial.js';
+import { termsEffectiveFrom, termsMissing } from '../src/platform-commercial.js';
 import {
   addDays, billingSchedule, commercialDetailView, daysInMonth, decisionBody, isPeriodStart, nextPeriodStart, paidStartBody, periodIndexOf, periodStart, requestBody,
-  requestTransitionAllowed, termsAt, termsBody, termsPhase, trialEndBody, zurichDay, type CommercialRow, type TermsRow,
+  requestTransitionAllowed, termsAt, termsBody, termsFieldsMissing, termsPhase, trialEndBody, zurichDay, type CommercialRow, type TermsRow,
 } from '../src/platform-commercial-model.js';
 import { commercialDetailEnvelope } from '../src/platform-commercial-contract.js';
 
@@ -117,6 +117,13 @@ describe('date d’effet des conditions', () => {
   it('jamais dans le passé, jamais au-delà d’une saison', () => {
     expect(refusal(() => termsEffectiveFrom({ requested: '2027-02-09', exceptionReason: undefined, paidStartsOn: null, today })).code).toBe('EFFECTIVE_DATE_PAST');
     expect(refusal(() => termsEffectiveFrom({ requested: addDays(today, 367), exceptionReason: undefined, paidStartsOn: null, today })).code).toBe('INVALID_REQUEST');
+  });
+  it('changer la période déjà commencée exige un motif, même le jour anniversaire', () => {
+    for (const [anchor, current] of [['2027-01-31', '2027-01-31'], ['2027-01-31', '2027-02-28']]) {
+      expect(refusal(() => termsEffectiveFrom({ requested: current!, exceptionReason: undefined, paidStartsOn: anchor!, today: current! })).code)
+        .toBe('TERMS_EXCEPTION_REASON_REQUIRED');
+      expect(termsEffectiveFrom({ requested: current!, exceptionReason: 'Correction convenue', paidStartsOn: anchor!, today: current! })).toBe(current);
+    }
   });
   it('ce qui reste à compléter est nommé, offre comprise', () => {
     expect(termsFieldsMissing(null)).toEqual(['TERMS']);

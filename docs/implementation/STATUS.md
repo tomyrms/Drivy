@@ -1,3 +1,11 @@
+## 1er décembre 2026 — R01-T04 : conditions commerciales, essai et dates d’effet (#456)
+
+- Le socle du contrat par école et de l’espace Abonnement est déjà sur `master`. Ce lot complète le contrôle des conditions programmées, le calendrier des changements d’offre et les preuves de bout en bout.
+- La migration `20261201_commercial_activation_guards.sql` bloque la confirmation payante quand des conditions applicables sont incomplètes, exige le motif des exceptions de calendrier et protège la préparation et l’émission si une ancienne version incomplète subsiste. Elle ajoute des garde-fous sans réécrire les contrats existants. [Règles et preuves](conditions-commerciales-20261116.md#qualification-du-lot-le-1er-décembre-2026).
+- Exécuté sur le poste avec PostgreSQL 17 et Node 24. Tests ciblés des conditions et de la facturation, typage et builds API/web, intégrité du dossier de conception et suite web complète (1 128 réussites et un échec attendu).
+- La recette Chromium vérifie sur une école synthétique la saisie du contrat, les remises, la fin et la prolongation de l’essai, la confirmation payante et la résiliation. Sur le poste, le scénario s’est arrêté lors de l’ouverture de la console par le second opérateur, avant le contrat. La recette complète tourne sur la CI de la PR.
+- La qualification sur le homelab et l’activation de traitements facturants pour de vraies écoles relèvent de la mise en service de l’épic.
+
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 
 - Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, puis à jour de `master` après la fusion de #491 (50795438). Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).

@@ -269,6 +269,19 @@ describe('brouillon, émission et numérotation', () => {
     expectProblem(await bill(clientId, `/invoices/${next.id}/issue`, { confirm: true }), 409, 'INVOICE_TERMS_CHANGED');
   });
 
+  it('une nouvelle version des conditions laisse intacte la facture émise', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    const invoice = await issued(clientId, (await prepared(clientId, { kind: 'PERIOD', periodStart: today() })).id);
+    const path = `/v1/platform/invoices/${invoice.id}`;
+    const snapshot = (await call(A, 'GET', path)).json().data;
+    await commercial(clientId, '/terms', { ...complete, monthlyAmount: 12_000, paymentTermDays: 45,
+      effectiveFrom: today(), exceptionReason: 'Conditions convenues en cours de période' });
+    expect((await call(A, 'GET', path)).json().data).toEqual(snapshot);
+    const next = await prepared(clientId, { kind: 'PERIOD', periodStart: periodStart(today(), 1) });
+    expect(next.netTotal).toBe(12_000);
+  });
+
   it('un début payant déjà facturé ne s’annule plus', async () => {
     await setIssuer();
     const clientId = await billableClient({ startsOn: addDays(today(), 3) });
@@ -342,6 +355,30 @@ describe('liste des factures', () => {
 });
 
 describe('activation et préparation planifiée', () => {
+  it('une ancienne version incomplète bloque la facturation de sa période', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    await bill(clientId, '/billing/activation', { startsOn: today(), confirm: true });
+    const nextPeriod = periodStart(today(), 1);
+    await commercial(clientId, '/terms', { ...complete, effectiveFrom: nextPeriod });
+    // Reconstitue une version incomplète qui a pu être programmée avant l'ajout des garde-fous.
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query('ALTER TABLE drivy.platform_commercial_terms DISABLE TRIGGER USER');
+      await db.query('UPDATE drivy.platform_commercial_terms SET suspension_billing=NULL WHERE client_id=$1 AND sequence=2', [clientId]);
+      await db.query('ALTER TABLE drivy.platform_commercial_terms ENABLE TRIGGER USER');
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    } finally { db.release(); }
+    expect((await billing(clientId)).billable).toBe(false);
+    expectProblem(await bill(clientId, '/invoices', { kind: 'PERIOD', periodStart: nextPeriod }), 409, 'TERMS_INCOMPLETE');
+    await runAt(nextPeriod);
+    expect(await count('platform_invoice', 'period_index=1')).toBe(0);
+  });
+
   it('seule une fiche facturable s’active, aujourd’hui ou plus tard, une fois ; l’arrêt exige un motif', async () => {
     const pilot = await schoolClient(true, id.schoolB);
     expectProblem(await bill(pilot, '/billing/activation', { startsOn: today(), confirm: true }), 409, 'BILLING_NOT_READY');
@@ -377,6 +414,20 @@ describe('activation et préparation planifiée', () => {
     const system = (await journal('ISSUE_INVOICE')).filter(entry => entry.actor_kind === 'SYSTEM');
     expect(system).toHaveLength(2);
     expect(system[0].actor_name).toBe('Facturation planifiée');
+  });
+
+  it('la résiliation confirmée exclut la période qui commencerait à sa date et conserve les factures émises', async () => {
+    await setIssuer();
+    const clientId = await billableClient();
+    await bill(clientId, '/billing/activation', { startsOn: today(), confirm: true });
+    expect(await runAt()).toMatchObject({ issued: 2, failed: 0 });
+    const request = await commercial(clientId, '/requests', { kind: 'TERMINATION', requestedOn: today() });
+    const effectiveOn = periodStart(today(), 1);
+    expect((await billing(clientId)).periods.some((period: { startsOn: string }) => period.startsOn === effectiveOn)).toBe(true);
+    await commercial(clientId, `/requests/${request.requests[0].id}/decision`, { status: 'ACCEPTED', effectiveOn });
+    expect(await runAt(effectiveOn)).toMatchObject({ prepared: 0, issued: 0, failed: 0 });
+    expect(await count('platform_invoice', "status='ISSUED'")).toBe(2);
+    expect((await billing(clientId)).periods.every((period: { startsOn: string }) => period.startsOn < effectiveOn)).toBe(true);
   });
 
   it('sans émetteur, les brouillons attendent ; le passage suivant les émet sans les préparer à nouveau ; un brouillon d’opérateur n’est jamais touché', async () => {
