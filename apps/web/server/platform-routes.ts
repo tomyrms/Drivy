@@ -84,7 +84,7 @@ const instantRule: QueryRule = value => value.length <= 40 && z.iso.datetime().s
 const previewRules: Record<string, QueryRule> = { offerId: uuidRule, effectiveAt: instantRule };
 const dayRule: QueryRule = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && z.iso.date().safeParse(value).success;
 const invoiceListRules: Record<string, QueryRule> = { clientId: uuidRule, status: oneOf(invoiceStatuses), kind: oneOf(invoiceKinds), sendStatus: oneOf(sendStatuses),
-  settlement: oneOf(settlementStates), from: dayRule, to: dayRule, dueBefore: dayRule, overdue: oneOf(['true']), limit: limitUpTo(100), offset: value => /^(0|[1-9][0-9]{0,5})$/.test(value) && Number(value) <= 100_000 };
+  settlement: oneOf(settlementStates), from: dayRule, to: dayRule, dueBefore: dayRule, dueFrom: dayRule, dueTo: dayRule, overdue: oneOf(['true']), limit: limitUpTo(100), offset: value => /^(0|[1-9][0-9]{0,5})$/.test(value) && Number(value) <= 100_000 };
 
 const dashboardRules: Record<string, QueryRule> = { from: dayRule, to: dayRule };
 
@@ -506,7 +506,7 @@ const correctPaymentCommand = z.object({ ...paymentFields, reason: commercialRea
 const regularizeCommand = z.object({ operationId: uuid, version: versionField, amount: paymentAmount, kind: z.enum(['REFUND_RECORDED', 'OTHER']), reason: commercialReason }).strict();
 const optionalDay = z.preprocess(value => (value === '' ? undefined : value), day.optional());
 const invoiceListParams = z.object({ clientId: uuid.optional(), status: z.enum(invoiceStatuses).optional(), kind: z.enum(invoiceKinds).optional(),
-  sendStatus: z.enum(sendStatuses).optional(), settlement: z.enum(settlementStates).optional(), from: optionalDay, to: optionalDay, dueBefore: optionalDay, overdue: z.enum(['true']).optional(),
+  sendStatus: z.enum(sendStatuses).optional(), settlement: z.enum(settlementStates).optional(), from: optionalDay, to: optionalDay, dueBefore: optionalDay, dueFrom: optionalDay, dueTo: optionalDay, overdue: z.enum(['true']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).max(100_000).optional() }).strict();
 const searchOf = (parameters: Record<string, string | number | undefined>) => {
   const search = new URLSearchParams();

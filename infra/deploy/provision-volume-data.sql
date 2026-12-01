@@ -4,7 +4,8 @@
 -- Additif : 80 élèves, 5 moniteurs sans compte, offres A et BE, environ 1 200 leçons avec bilans,
 -- observations, objectifs, contrôles de permis, disponibilités et fermetures.
 -- Aucun compte de connexion, aucun e-mail, aucune capture GPS ni position. Refuse une seconde exécution.
--- Seule ligne préexistante complétée : les champs vides du dossier de l'élève d'essai « Léa Morel · exemple ».
+-- Seule ligne préexistante complétée : les champs vides de la personne de l'élève d'essai « Léa Morel · exemple »
+-- (depuis la migration 041, l'identité de l'élève vit sur drivy.person, plus sur le dossier).
 -- Essai sans écriture : psql -v dry_run=1 (la transaction est annulée après les contrôles).
 \set ON_ERROR_STOP on
 SET client_encoding = 'UTF8';
@@ -79,8 +80,9 @@ BEGIN
   SELECT m.id, m.person_id INTO STRICT v_alex, v_alex_person FROM drivy.membership m JOIN drivy.person p ON p.id = m.person_id
     WHERE m.school_id = v_school AND p.display_name = 'Alex Martin · exemple' AND m.status = 'ACTIVE' AND 'INSTRUCTOR' = ANY(m.roles);
   SELECT lp.id, lp.person_id, t.id, t.started_on INTO STRICT v_lea, v_lea_person, v_lea_training, v_lea_started
-    FROM drivy.learner_profile lp JOIN drivy.training t ON t.school_id = lp.school_id AND t.learner_id = lp.id
-    WHERE lp.school_id = v_school AND lp.display_name = 'Léa Morel · exemple' AND lp.archived_at IS NULL
+    FROM drivy.learner_profile lp JOIN drivy.person p ON p.id = lp.person_id
+      JOIN drivy.training t ON t.school_id = lp.school_id AND t.learner_id = lp.id
+    WHERE lp.school_id = v_school AND p.display_name = 'Léa Morel · exemple' AND lp.archived_at IS NULL
       AND t.offering_key = 'example-category-b' AND t.status = 'ACTIVE';
 
   IF EXISTS (SELECT 1 FROM drivy.operation o WHERE o.operation_id = v_op) THEN RAISE EXCEPTION 'volume seed: already provisioned'; END IF;
@@ -110,7 +112,7 @@ BEGIN
     FROM drivy.service_product_version s JOIN drivy.commercial_terms_version c ON c.id = s.terms_version_id
     WHERE s.school_id = v_school AND s.product_key = 'lecon-b-50' AND s.enabled AND s.duration_minutes = 50 AND c.approved
     ORDER BY s.version DESC LIMIT 1;
-  INSERT INTO seed_ctx VALUES ('school', v_school), ('luc', v_luc), ('lucPerson', v_luc_person), ('operation', v_op), ('lea', v_lea);
+  INSERT INTO seed_ctx VALUES ('school', v_school), ('luc', v_luc), ('lucPerson', v_luc_person), ('operation', v_op), ('lea', v_lea), ('leaPerson', v_lea_person);
   INSERT INTO seed_cat SELECT 'B', v_offering_b, 'example-category-b', v_curriculum_b, v_policy_b, v_product_b, v_terms, v_price_b,
     (SELECT count(*) FROM drivy.competency_definition d WHERE d.curriculum_version_id = v_curriculum_b);
   IF (SELECT ncomp FROM seed_cat WHERE category = 'B') < 7 THEN RAISE EXCEPTION 'volume seed: category B curriculum too small'; END IF;
@@ -240,11 +242,9 @@ BEGIN
            CASE WHEN i >= 78 THEN (max(t.we) + 5)::timestamptz + interval '9 hours' END
       INTO v_created, v_archived FROM seed_training t WHERE t.learner_idx = i;
     v_created := least(v_created, now() - interval '2 hours');
-    INSERT INTO drivy.person(id, display_name) VALUES (v_person, v_display);
-    INSERT INTO drivy.membership(id, school_id, person_id, roles, created_at) VALUES (v_member, v_school, v_person, ARRAY['LEARNER'], v_created);
-    INSERT INTO drivy.learner_profile(id, school_id, person_id, display_name, first_name, last_name, birth_date, postal_address,
-      contact_email, contact_phone, profile_readiness, entry_source, created_at, profile_updated_at, archived_at)
-    VALUES (v_learner, v_school, v_person, v_display, v_first, v_last,
+    -- Migration 041 : nom, naissance, adresse et contacts sur la personne ; l'état du dossier se calcule à la lecture.
+    INSERT INTO drivy.person(id, display_name, first_name, last_name, birth_date, postal_address, contact_email, contact_phone)
+    VALUES (v_person, v_display, v_first, v_last,
       CASE WHEN i % 17 <> 3 THEN make_date(1986 + pg_temp.h('birth/y/' || i) % 23, 1 + pg_temp.h('birth/m/' || i) % 12, 1 + pg_temp.h('birth/d/' || i) % 28) END,
       CASE WHEN i % 13 <> 5 THEN jsonb_build_object(
         'line1', pg_temp.pick(v_streets, 'street/' || i) || ' ' || (1 + pg_temp.h('number/' || i) % 48),
@@ -252,22 +252,24 @@ BEGIN
         'postalCode', split_part(pg_temp.pick(v_places, 'place/' || i), '|', 1),
         'locality', split_part(pg_temp.pick(v_places, 'place/' || i), '|', 2), 'countryCode', 'CH') END,
       'volume.eleve' || lpad(i::text, 3, '0') || '@example.invalid',
-      CASE WHEN i % 10 <> 7 THEN '+41000000' || lpad(i::text, 3, '0') END,
-      CASE WHEN i % 19 = 4 THEN 'ACTION_REQUIRED' ELSE 'READY' END, 'STAFF_ASSISTED', v_created, v_created, v_archived);
+      CASE WHEN i % 10 <> 7 THEN '+41000000' || lpad(i::text, 3, '0') END);
+    INSERT INTO drivy.membership(id, school_id, person_id, roles, created_at) VALUES (v_member, v_school, v_person, ARRAY['LEARNER'], v_created);
+    INSERT INTO drivy.learner_profile(id, school_id, person_id, entry_source, created_at, profile_updated_at, archived_at)
+    VALUES (v_learner, v_school, v_person, 'STAFF_ASSISTED', v_created, v_created, v_archived);
     INSERT INTO seed_learner VALUES (i, v_learner, v_person);
   END LOOP;
   IF (SELECT count(DISTINCT p.display_name) FROM seed_learner s JOIN drivy.person p ON p.id = s.person) <> 81 THEN
     RAISE EXCEPTION 'volume seed: learner names must be distinct';
   END IF;
 
-  -- Dossier de l'élève d'essai : seuls les champs vides sont complétés, rien de saisi n'est remplacé.
-  UPDATE drivy.learner_profile l SET
-    birth_date = coalesce(l.birth_date, date '2004-03-18'),
-    postal_address = coalesce(l.postal_address, jsonb_build_object('line1', 'Rue de l’Exemple 12', 'line2', NULL,
+  -- Personne de l'élève d'essai : seuls les champs vides sont complétés, rien de saisi n'est remplacé.
+  UPDATE drivy.person p SET
+    birth_date = coalesce(p.birth_date, date '2004-03-18'),
+    postal_address = coalesce(p.postal_address, jsonb_build_object('line1', 'Rue de l’Exemple 12', 'line2', NULL,
       'postalCode', '2053', 'locality', 'Cernier', 'countryCode', 'CH')),
-    contact_phone = coalesce(l.contact_phone, '+41000000999'),
-    profile_updated_at = now(), version = l.version + 1
-  WHERE l.id = v_lea AND (l.birth_date IS NULL OR l.postal_address IS NULL OR l.contact_phone IS NULL);
+    contact_phone = coalesce(p.contact_phone, '+41000000999'),
+    version = p.version + 1
+  WHERE p.id = v_lea_person AND (p.birth_date IS NULL OR p.postal_address IS NULL OR p.contact_phone IS NULL);
 
   -- Formations, affectations, souhaits et contrôles de permis.
   FOR rec IN SELECT t.*, l.id AS learner_id, c.offering, c.offering_key FROM seed_training t
@@ -653,10 +655,12 @@ BEGIN
      OR EXISTS (SELECT 1 FROM drivy.geo_observation o JOIN seed_lesson s ON s.id = o.lesson_id WHERE o.capture_id IS NOT NULL) THEN
     RAISE EXCEPTION 'volume seed: no capture or position may be created';
   END IF;
-  -- Hors lot : chaque ligne existante est restée identique, sauf le dossier complété de l'élève d'essai.
+  -- Hors lot : chaque ligne existante est restée identique, sauf la personne complétée de l'élève d'essai
+  -- et la version de son dossier, que le déclencheur person_identity_bumps_profiles incrémente.
   FOREACH v_table IN ARRAY ARRAY(SELECT DISTINCT tbl FROM seed_before) LOOP
-    EXECUTE format('SELECT count(*) FROM seed_before b LEFT JOIN drivy.%I x ON x.id = b.id WHERE b.tbl = %L AND (x.id IS NULL OR md5(x::text) <> b.sig) AND NOT (b.tbl = %L AND b.id = $1)',
-      v_table, v_table, 'learner_profile') INTO v_changed USING pg_temp.ctx('lea');
+    EXECUTE format('SELECT count(*) FROM seed_before b LEFT JOIN drivy.%I x ON x.id = b.id WHERE b.tbl = %L AND (x.id IS NULL OR md5(x::text) <> b.sig)
+        AND NOT ((b.tbl = %L AND b.id = $1) OR (b.tbl = %L AND b.id = $2))',
+      v_table, v_table, 'person', 'learner_profile') INTO v_changed USING pg_temp.ctx('leaPerson'), pg_temp.ctx('lea');
     IF v_changed <> 0 THEN RAISE EXCEPTION 'volume seed: % pre-existing rows changed in %', v_changed, v_table; END IF;
   END LOOP;
 END $finish$;

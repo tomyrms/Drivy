@@ -2,9 +2,12 @@
 /**
  * Bootstrap opérateur, CT114 uniquement ; aucune API publique ni fixture.
  * Node24, pg de la release apps/api. Lire les fichiers privés, jamais les sourcer.
- * Usage root : node provision-school.mjs --apply --username luc
+ * Usage root : node provision-school.mjs --apply --username luc --email <e-mail de connexion>
  *   --school-name 'Luc auto école' --contact-email <contact réel>
  *   --operator <opérateur> --authorization-reference <demande autorisée>
+ *
+ * Le realm `drivy` se connecte par e-mail (registrationEmailAsUsername, infra/deploy/drivy-realm.json) : le compte
+ * fournisseur a l'e-mail pour identifiant. `--username` reste le nom affiché de la personne et le nom des fichiers privés.
  *
  * État de reprise et journal opérationnel : /root/drivy-refonte-provision-<username>.json
  * Accès initial : /root/drivy-refonte-<username>-initial-password.txt, root0600.
@@ -23,7 +26,7 @@ export const issuer = 'https://drivy.shulker.ch/identity/realms/drivy';
 const adminBase = 'http://127.0.0.1:8081/identity';
 const databaseName = 'drivy_refonte';
 const ownerName = 'drivy_refonte_owner';
-const marker = 'drivyProvisioningOperationId';
+export const marker = 'drivyProvisioningOperationId';
 const tableNames = ['identity_link', 'membership', 'person', 'school'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const require = createRequire(new URL('../../apps/api/package.json', import.meta.url));
@@ -33,18 +36,23 @@ function text(value, max = 200) {
   demand(typeof value === 'string' && value.length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/u.test(value), 'Paramètre texte invalide.');
   return value;
 }
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 export function parseArguments(args) {
-  demand(args[0] === '--apply' && args.length === 11, 'Usage : --apply --username … --school-name … --contact-email … --operator … --authorization-reference …');
+  demand(args[0] === '--apply' && args.length === 13,
+    'Usage : --apply --username … --email … --school-name … --contact-email … --operator … --authorization-reference …');
   const fields = {};
   for (let index = 1; index < args.length; index += 2) {
     const key = args[index];
-    demand(['--username', '--school-name', '--contact-email', '--operator', '--authorization-reference'].includes(key) && !(key in fields), 'Paramètre inconnu ou répété.');
+    demand(['--username', '--email', '--school-name', '--contact-email', '--operator', '--authorization-reference'].includes(key) && !(key in fields),
+      'Paramètre inconnu ou répété.');
     fields[key] = text(args[index + 1], key === '--authorization-reference' ? 500 : 200);
   }
   demand(/^[a-z][a-z0-9-]{1,31}$/.test(fields['--username'] ?? ''), 'Identifiant invalide.');
-  demand(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(fields['--contact-email'] ?? ''), 'Un contact email réel de l’école est requis.');
-  return { username: fields['--username'], schoolName: fields['--school-name'], contactEmail: fields['--contact-email'],
-    operator: fields['--operator'], authorizationReference: fields['--authorization-reference'] };
+  demand(emailPattern.test(fields['--email'] ?? ''), 'L’e-mail de connexion du compte est requis.');
+  demand(emailPattern.test(fields['--contact-email'] ?? ''), 'Un contact email réel de l’école est requis.');
+  // Keycloak range l'identifiant en minuscules : l'e-mail de connexion est conservé et comparé sous cette forme.
+  return { username: fields['--username'], email: fields['--email'].toLowerCase(), schoolName: fields['--school-name'],
+    contactEmail: fields['--contact-email'], operator: fields['--operator'], authorizationReference: fields['--authorization-reference'] };
 }
 export function validateDatabaseURL(value) {
   const target = new URL(value);
@@ -54,7 +62,7 @@ export function validateDatabaseURL(value) {
   'Le bootstrap exige la base drivy_refonte, son propriétaire et TLS verify-full vers la base privée attendue.');
   return value;
 }
-async function readPrivate(path) {
+export async function readPrivate(path) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const info = await handle.stat();
@@ -62,7 +70,7 @@ async function readPrivate(path) {
     return await handle.readFile('utf8');
   } finally { await handle.close(); }
 }
-async function atomicPrivate(path, value, exclusive = false) {
+export async function atomicPrivate(path, value, exclusive = false) {
   const directory = dirname(path);
   const parent = await lstat(directory);
   demand(parent.isDirectory() && !parent.isSymbolicLink() && parent.uid === 0 && (parent.mode & 0o077) === 0, 'Répertoire privé inattendu.');
@@ -81,11 +89,12 @@ async function atomicPrivate(path, value, exclusive = false) {
   try { await folder.sync(); } finally { await folder.close(); }
 }
 export function newOperation(input) {
-  return { schemaVersion: 1, operationId: randomUUID(), issuer, ...input, personId: randomUUID(), schoolId: randomUUID(), membershipId: randomUUID(),
+  return { schemaVersion: 2, operationId: randomUUID(), issuer, ...input, personId: randomUUID(), schoolId: randomUUID(), membershipId: randomUUID(),
     subject: null, initialPassword: null, createdAt: new Date().toISOString(), phase: 'PREPARED', journal: [] };
 }
 export function validateOperation(state, input) {
-  demand(state?.schemaVersion === 1 && state.issuer === issuer && ['operationId', 'personId', 'schoolId', 'membershipId'].every(key => uuid.test(state[key])) &&
+  // Version 2 : e-mail de connexion enregistré. Un état de version 1 (compte sans e-mail, refusé par le realm) n'est pas repris.
+  demand(state?.schemaVersion === 2 && state.issuer === issuer && emailPattern.test(state.email ?? '') && ['operationId', 'personId', 'schoolId', 'membershipId'].every(key => uuid.test(state[key])) &&
     (state.subject === null || uuid.test(state.subject)) && (state.initialPassword === null || /^[A-Za-z0-9_-]{43}$/.test(state.initialPassword)) &&
     ['PREPARED', 'PROFILE_READY', 'PASSWORD_SAVED', 'IDENTITY_READY', 'DATABASE_COMMITTED', 'ACCESS_FILE_READY'].includes(state.phase) && Array.isArray(state.journal),
   'État de reprise invalide.');
@@ -113,6 +122,17 @@ export function keycloakAdmin(base, username, password, realm = 'drivy', expecte
     return response;
   }
   const prefix = `/admin/realms/${encodeURIComponent(realm)}`;
+  /** Compte du realm : e-mail pour identifiant (le realm l'exige), attributs réservés à l'administration, mot de passe fixé. */
+  async function createAccount({ email, firstName, lastName, attributes, password, temporary }) {
+    const response = await request(`${prefix}/users`, { method: 'POST', body: JSON.stringify({ username: email, email, emailVerified: false,
+      enabled: true, ...(firstName ? { firstName } : {}), ...(lastName ? { lastName } : {}),
+      requiredActions: temporary ? ['UPDATE_PASSWORD'] : [], attributes,
+      credentials: [{ type: 'password', value: password, temporary }] }) });
+    demand(response.status === 201, 'Création du compte non confirmée ; relancer avec le même état, sans réinitialiser de mot de passe.');
+    const id = response.headers.get('location')?.split('/').at(-1);
+    demand(uuid.test(id ?? ''), 'Identifiant fournisseur absent ; état de reprise conservé.');
+    return id;
+  }
   return {
     async connect() {
       const discovery = await request(`/realms/${encodeURIComponent(realm)}/.well-known/openid-configuration`, {}, false);
@@ -131,10 +151,10 @@ export function keycloakAdmin(base, username, password, realm = 'drivy', expecte
       demand(Array.isArray(profile.attributes), 'Profil fournisseur invalide.');
       const email = profile.attributes.find(attribute => attribute.name === 'email');
       demand(email, 'Attribut email attendu absent ; revue du profil nécessaire.');
-      // Compte minimal demandé : username et mot de passe. Aucun nom/adresse inventé,
-      // ni formulaire UPDATE_PROFILE imposé par les valeurs par défaut de Keycloak.
+      // Compte minimal demandé : e-mail de connexion et mot de passe. Aucun nom inventé, ni formulaire UPDATE_PROFILE
+      // imposé par les valeurs par défaut de Keycloak. L'e-mail, identifiant du realm, garde ses propres règles.
       for (const attribute of profile.attributes) {
-        if (['email', 'firstName', 'lastName'].includes(attribute.name)) delete attribute.required;
+        if (['firstName', 'lastName'].includes(attribute.name)) delete attribute.required;
       }
       const current = profile.attributes.find(attribute => attribute.name === marker);
       if (current) {
@@ -149,34 +169,35 @@ export function keycloakAdmin(base, username, password, realm = 'drivy', expecte
       demand(verifiedResponse.ok, 'Vérification du profil refusée.');
       const verified = await verifiedResponse.json();
       const verifiedMarker = verified.attributes?.find(attribute => attribute.name === marker);
-      demand(['email', 'firstName', 'lastName'].every(name => !verified.attributes?.find(attribute => attribute.name === name)?.required) &&
+      demand(['firstName', 'lastName'].every(name => !verified.attributes?.find(attribute => attribute.name === name)?.required) &&
         JSON.stringify(verifiedMarker?.permissions?.view) === '["admin"]' && JSON.stringify(verifiedMarker?.permissions?.edit) === '["admin"]',
       'Profil fournisseur non conforme après mise à jour.');
     },
-    async find(usernameToFind) {
-      const response = await request(`${prefix}/users?username=${encodeURIComponent(usernameToFind)}&exact=true&briefRepresentation=false`);
-      demand(response.ok, 'Recherche du compte refusée.');
-      const users = await response.json();
-      demand(Array.isArray(users) && users.length <= 1, 'Résultat de recherche ambigu.');
-      return users[0] ?? null;
+    /** Compte dont l'identifiant ou l'e-mail est cette adresse ; deux comptes distincts rendent la recherche ambiguë. */
+    async find(email) {
+      const found = [];
+      for (const field of ['username', 'email']) {
+        const response = await request(`${prefix}/users?${field}=${encodeURIComponent(email)}&exact=true&briefRepresentation=false`);
+        demand(response.ok, 'Recherche du compte refusée.');
+        const users = await response.json();
+        demand(Array.isArray(users), 'Résultat de recherche invalide.');
+        for (const user of users) if (!found.some(known => known.id === user.id)) found.push(user);
+      }
+      demand(found.length <= 1, 'Résultat de recherche ambigu.');
+      return found[0] ?? null;
     },
+    createAccount,
     async create(state) {
-      const response = await request(`${prefix}/users`, { method: 'POST', body: JSON.stringify({ username: state.username, enabled: true,
-        requiredActions: ['UPDATE_PASSWORD'], attributes: { [marker]: [state.operationId] },
-        credentials: [{ type: 'password', value: state.initialPassword, temporary: true }] }) });
-      demand(response.status === 201, 'Création du compte non confirmée ; relancer avec le même état, sans réinitialiser de mot de passe.');
-      const id = response.headers.get('location')?.split('/').at(-1);
-      demand(uuid.test(id ?? ''), 'Identifiant fournisseur absent ; état de reprise conservé.');
-      return id;
+      return createAccount({ email: state.email, attributes: { [marker]: [state.operationId] }, password: state.initialPassword, temporary: true });
     }
   };
 }
 export async function ensureIdentity(state, admin, save) {
   await admin.connect();
   // Refuser un compte inconnu AVANT toute génération ou modification de mot de passe.
-  let user = await admin.find(state.username);
+  let user = await admin.find(state.email);
   if (user) {
-    demand(uuid.test(user.id) && user.username === state.username && user.attributes?.[marker]?.length === 1 &&
+    demand(uuid.test(user.id) && user.username === state.email && user.attributes?.[marker]?.length === 1 &&
       user.attributes[marker][0] === state.operationId && (state.subject === null || state.subject === user.id),
     'Compte préexistant non attribuable à cette opération ; aucun lien ni mot de passe modifié.');
     demand(state.initialPassword !== null && user.enabled === true, 'Compte de reprise incomplet ou désactivé ; revue opérateur nécessaire.');
@@ -189,8 +210,8 @@ export async function ensureIdentity(state, admin, save) {
       await checkpoint(state, 'PASSWORD_SAVED', save);
     }
     const createdId = await admin.create(state);
-    user = await admin.find(state.username);
-    demand(user?.id === createdId && user.enabled === true && user.username === state.username && user.attributes?.[marker]?.[0] === state.operationId &&
+    user = await admin.find(state.email);
+    demand(user?.id === createdId && user.enabled === true && user.username === state.email && user.email === state.email && user.attributes?.[marker]?.[0] === state.operationId &&
       user.requiredActions?.includes('UPDATE_PASSWORD'), 'Création fournisseur non vérifiable ; état conservé, aucun lien métier créé.');
   }
   state.subject = user.id;
@@ -285,7 +306,7 @@ async function main() {
     pool.on('error', () => {});
     try { await provisionDatabase(pool, state); } finally { await pool.end(); }
     await checkpoint(state, 'DATABASE_COMMITTED', save);
-    const credentialText = `Drivy · accès initial\nIdentifiant : ${state.username}\nMot de passe temporaire : ${state.initialPassword}\nChangement obligatoire à la première connexion.\nCe fichier ne reflète pas les changements de mot de passe ultérieurs.\n`;
+    const credentialText = `Drivy · accès initial\nIdentifiant : ${state.email}\nMot de passe temporaire : ${state.initialPassword}\nChangement obligatoire à la première connexion.\nCe fichier ne reflète pas les changements de mot de passe ultérieurs.\n`;
     try { demand(await readPrivate(accessPath) === credentialText, 'Fichier d’accès existant différent ; aucune réécriture.'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; await atomicPrivate(accessPath, credentialText, true); }
     await checkpoint(state, 'ACCESS_FILE_READY', save);
