@@ -91,8 +91,8 @@ async function offerInForce(clientId: string, modules = ['MESSAGING', 'COLLECTIV
   return offer;
 }
 /** Fiche payante : offre en vigueur, conditions complètes, début payant aujourd'hui. */
-async function paidClient() {
-  const clientId = await schoolClient();
+async function paidClient(schoolId: string = id.schoolA) {
+  const clientId = await schoolClient(schoolId);
   await offerInForce(clientId);
   expect((await command(clientId, '/terms', complete)).statusCode).toBe(201);
   expect((await command(clientId, '/paid-start', { startsOn: today(), confirm: true })).statusCode).toBe(201);
@@ -341,6 +341,32 @@ describe('factures et règlements', () => {
     expectProblem(await school('demo-alice', 'GET', documentUrl(invoice.id)), 403, 'COMMERCIAL_ACCESS_REQUIRED');
     expectProblem(await school('demo-instructor', 'GET', documentUrl(invoice.id), {}, id.schoolB), 404, 'NOT_FOUND');
     expectProblem(await school('demo-admin', 'GET', documentUrl(randomUUID())), 404, 'NOT_FOUND');
+  });
+
+  it('deux écoles facturées : chacune ne lit et ne télécharge que ses propres factures (#457)', async () => {
+    const { clientId, invoice } = await initialInvoice();
+    const clientB = await paidClient(id.schoolB);
+    const preparedB = await bill(clientB, '/invoices', { kind: 'INITIAL' });
+    expect(preparedB.statusCode, preparedB.body).toBe(201);
+    const draftB = (preparedB.json().data.invoices as any[]).find(item => item.status === 'DRAFT');
+    const emittedB = await bill(clientB, `/invoices/${draftB.id}/issue`, { confirm: true });
+    expect(emittedB.statusCode, emittedB.body).toBe(200);
+    const invoiceB = (emittedB.json().data.invoices as any[]).find(item => item.id === draftB.id);
+    await storedDocument(clientId, invoice.id);
+    await storedDocument(clientB, invoiceB.id);
+
+    const seenA = await subscription(), seenB = await subscription('demo-instructor', id.schoolB);
+    expect(seenA.invoices.map((item: { id: string }) => item.id)).toEqual([invoice.id]);
+    expect(seenB.invoices.map((item: { id: string }) => item.id)).toEqual([invoiceB.id]);
+    expect(JSON.stringify(seenB)).not.toContain(invoice.number);
+    expect(JSON.stringify(seenA)).not.toContain(invoiceB.number);
+    // L'identifiant de l'autre école, connu ou deviné, ne sert à rien : ni sous son école, ni sous l'école d'à côté.
+    expectProblem(await school('demo-instructor', 'GET', documentUrl(invoice.id), {}, id.schoolB), 404, 'NOT_FOUND');
+    expectProblem(await school('demo-admin', 'GET', documentUrl(invoiceB.id)), 404, 'NOT_FOUND');
+    expectProblem(await school('demo-instructor', 'GET', documentUrl(invoice.id)), 403, 'COMMERCIAL_ACCESS_REQUIRED');
+    expectProblem(await school('demo-admin', 'GET', '/subscription', {}, id.schoolB), 403, 'ACCESS_DENIED');
+    expectProblem(await school('demo-admin', 'GET', documentUrl(invoiceB.id), {}, id.schoolB), 403, 'ACCESS_DENIED');
+    expect((await school('demo-instructor', 'GET', documentUrl(invoiceB.id), {}, id.schoolB)).statusCode).toBe(200);
   });
 
   it('une école archivée garde factures, contact et demande de régularisation, sans se réactiver', async () => {

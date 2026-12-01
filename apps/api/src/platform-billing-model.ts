@@ -114,6 +114,7 @@ const queryText = (schema: z.ZodType) => z.preprocess(value => (value === '' ? u
 export const invoiceListQuery = z.object({
   clientId: queryText(z.uuid()), status: queryText(z.enum(invoiceStatuses)), kind: queryText(z.enum(invoiceKinds)),
   sendStatus: queryText(z.enum(sendStatuses)), from: queryText(day), to: queryText(day), dueBefore: queryText(day),
+  dueFrom: queryText(day), dueTo: queryText(day),
   overdue: queryText(z.enum(['true'])), settlement: queryText(z.enum(settlementStates)),
   limit: z.coerce.number().int().min(1).max(invoicePageMax).default(50), offset: z.coerce.number().int().min(0).max(100_000).default(0),
 }).strict();

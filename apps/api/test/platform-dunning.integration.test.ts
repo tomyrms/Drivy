@@ -528,6 +528,30 @@ describe('suspension', () => {
     expect(await paused(other)).toBe(false);
   });
 
+  it('pause : le passage planifié saute la période suspendue, annule son brouillon planifié avec motif, puis la reprend après la levée (#457)', async () => {
+    const billingRun = async () => (await pool.query<{ result: any }>('SELECT drivy.platform_billing_run_at($1::date) AS result', [today()])).rows[0]!.result;
+    const clientId = await billableClient({ terms: { ...complete, suspensionBilling: 'PAUSE' } });
+    expect((await bill(clientId, '/billing/activation', { startsOn: today(), confirm: true })).statusCode).toBe(201);
+    // Sans émetteur, les deux documents dus attendent en brouillon planifié.
+    expect(await billingRun()).toMatchObject({ prepared: 2, issued: 0, waiting: 2, failed: 0 });
+    const manual = await suspended(clientId, 'MANUAL');
+    expect(await paused(clientId)).toBe(true);
+    expect(await billingRun()).toMatchObject({ prepared: 0, issued: 0, failed: 0 });
+    expect((await invoices(clientId)).filter(row => row.kind === 'PERIOD')).toEqual([expect.objectContaining({ status: 'CANCELLED', origin: 'SCHEDULED', number: null })]);
+    expect(await count('platform_invoice', `client_id='${clientId}' AND reason='Facturation en pause pendant la suspension'`)).toBe(1);
+    expect((await succeeded('CANCEL_INVOICE_DRAFT')).map(entry => entry.changes.reason)).toEqual(['SUSPENSION_PAUSE']);
+    // L'émetteur arrive pendant la pause : le montant initial part, la période suspendue reste non due.
+    expect((await setIssuer()).statusCode).toBe(201);
+    expect(await billingRun()).toMatchObject({ prepared: 0, issued: 1, failed: 0 });
+    expect(await count('platform_invoice', `client_id='${clientId}' AND kind='PERIOD' AND status<>'CANCELLED'`)).toBe(0);
+    expect(await billingRun()).toMatchObject({ prepared: 0, issued: 0 });
+    // Levée : la période redevient due et part une seule fois, sous le premier numéro libre.
+    expect((await lift(clientId, manual)).statusCode).toBe(200);
+    expect(await billingRun()).toMatchObject({ prepared: 1, issued: 1, failed: 0 });
+    const rows = await invoices(clientId);
+    expect(rows.filter(row => row.status === 'ISSUED').map(row => [row.kind, row.number])).toEqual([['INITIAL', `F-${today().slice(0, 4)}-00001`], ['PERIOD', `F-${today().slice(0, 4)}-00002`]]);
+  });
+
   it('suspendue, l’école ne prend aucun engagement nouveau mais consulte et termine ce qui est pris', async () => {
     const setup = await prepareCommercial(schoolCall);
     const clientId = await billableClient();

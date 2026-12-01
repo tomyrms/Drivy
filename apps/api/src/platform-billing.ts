@@ -196,6 +196,9 @@ function invoiceFilters(query: InvoiceListQuery, today: string) {
   if (query.from) add(index => `coalesce(i.period_start, i.issued_on, (i.prepared_at AT TIME ZONE 'Europe/Zurich')::date) >= ${index}::date`, query.from);
   if (query.to) add(index => `coalesce(i.period_start, i.issued_on, (i.prepared_at AT TIME ZONE 'Europe/Zurich')::date) <= ${index}::date`, query.to);
   if (query.dueBefore) add(index => `i.due_on < ${index}::date`, query.dueBefore);
+  // Échéance comprise entre deux jours inclus ; un avoir ou un brouillon sans échéance n'y entre jamais.
+  if (query.dueFrom) add(index => `i.due_on >= ${index}::date`, query.dueFrom);
+  if (query.dueTo) add(index => `i.due_on <= ${index}::date`, query.dueTo);
   // Retard et état de règlement : le calcul de la base, le même que celui de la fiche et de la suspension.
   if (query.overdue) add(index => `coalesce((drivy.platform_invoice_settlement(i.id, ${index}::date)->>'overdue')::boolean, false)`, today);
   if (query.settlement) add(index => `drivy.platform_invoice_settlement(i.id)->>'state' = ${index}`, query.settlement);

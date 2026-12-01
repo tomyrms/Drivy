@@ -1,3 +1,11 @@
+## 1er décembre 2026 — R01-T05 : factures initiales et mensuelles, échéancier fiable (#457)
+
+- Le socle des factures (brouillon, émission figée, numérotation sans trou, avoir total, passage planifié) est déjà sur `master`. Ce lot qualifie chaque critère d'acceptation sur PostgreSQL et complète la vue des factures. [Règles, politique de rattrapage et preuves](factures-20261117.md#qualification-du-1er-décembre-2026-457).
+- L'API et l'onglet Factures filtrent par école, période facturée et échéance (`clientId`, `from`/`to`, `dueFrom`/`dueTo`), en plus de l'état. Le relais web les ajoute à sa liste fermée et refuse une borne invalide sans appeler l'API.
+- Nouvelles preuves : tarif modifié pendant l'émission, réponse perdue et rejeu, passage interrompu avant validation, passage planifié face à l'opérateur, essai seul jamais facturé, taxe SQL contre TypeScript sur environ 48 000 cas, TVA comprise, pause appliquée par le passage planifié, isolement de deux écoles facturées.
+- Exécuté sur le poste avec PostgreSQL 17 et Node 24 : suites facturation, relances et abonnement de l'école, suite API complète, typage et builds API/web, suite web complète.
+- Restent à la mise en service de l'épic : la qualification sur le homelab, le rôle de connexion du service planifié, l'émetteur et le régime fiscal fournis par le porteur. L'envoi par courriel dépend d'un SMTP absent. Aucun traitement facturant réel n'est activé.
+
 ## 1er décembre 2026 — R01-T04 : conditions commerciales, essai et dates d’effet (#456)
 
 - Le socle du contrat par école et de l’espace Abonnement est déjà sur `master`. Ce lot complète le contrôle des conditions programmées, le calendrier des changements d’offre et les preuves de bout en bout.
