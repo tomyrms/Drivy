@@ -11,7 +11,7 @@ import { useConsole } from '../../console/context';
 import { PortalSelect } from '../components/portal-select';
 import { trainingStatusLabels, useLearnerController, type LearnerController } from './learner-controller';
 import { markLabels } from './learner-projection';
-import { ReadFeedback, RequestFeedback } from './learner-feedback';
+import { CommandFeedback, ReadFeedback } from '../components/feedback';
 import { LearnerFollowUp } from './learner-follow-up';
 import { LearnerFormations, LearnerConfirmation } from './learner-management';
 import { LearnerInformation } from './learner-information';
@@ -41,7 +41,7 @@ export function LearnerPilot() {
       {current.archivedAt ? <Badge variant="secondary">Dossier archivé</Badge> : <Button disabled={dossierMark === 'archiving' || state.school.status !== 'ACTIVE'} onClick={() => state.navigate('agenda', { view: 'nouvelle', learner: current.id })}><CalendarPlus />Planifier une leçon</Button>}
     </header>
     {(state.routeQuery?.from === 'agenda' || state.routeQuery?.lesson) && <Button className="student-back-context" variant="ghost" onClick={() => state.navigate('agenda', { week: state.routeQuery?.week, day: state.routeQuery?.day, instructor: state.routeQuery?.instructor, lesson: state.routeQuery?.lesson })}><ArrowLeft />Retour à l’agenda</Button>}
-    <RequestFeedback outcome={state.confirmation} />
+    <CommandFeedback outcome={state.confirmation} />
     <LearnerRefusals state={state} refusals={mine} onResume={refusal => { state.resume(refusal); if (refusal.intention.kind === 'training-create' || refusal.intention.kind === 'assignment-create') setSection('formations'); }} />
     <ReadFeedback loaded={state.resources} />
     {state.resources.data?.truncated && <Alert><AlertTitle>Références partiellement chargées</AlertTitle><AlertDescription>Les modifications attendent la lecture complète des formations, des moniteurs et des programmes.</AlertDescription></Alert>}
@@ -80,7 +80,7 @@ function LearnerDirectory({ state }: { state: LearnerController }) {
       <PortalSelect id="directory-readiness" label="Profil" value={state.readinessFilter} onValueChange={value => { if (value === 'all' || value === 'incomplete') state.setReadinessFilter(value); state.setPage(1); }} options={[{ value: 'all', label: 'Tous les profils' }, { value: 'incomplete', label: 'À compléter' }]} />
       <PortalSelect id="directory-sort" label="Trier" value={state.sort} onValueChange={value => { if (value === 'name-asc' || value === 'name-desc') state.setSort(value); }} options={[{ value: 'name-asc', label: 'Nom A–Z' }, { value: 'name-desc', label: 'Nom Z–A' }]} />
     </div>
-    <RequestFeedback outcome={state.confirmation} />
+    <CommandFeedback outcome={state.confirmation} />
     <LearnerRefusals state={state} refusals={state.refusals} onResume={refusal => state.setSelected(refusal.intention.learnerId)} resumeLabel="Ouvrir le dossier" named />
     <PendingLessonRequests state={state} />
     <PendingExamResults state={state} />

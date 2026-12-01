@@ -10,7 +10,7 @@
 .agenda-period h2 { font-size: 16px; text-transform: capitalize; }
 .agenda-actions { flex-wrap: wrap; }
 .agenda-toolbar [data-slot=toggle-group] { margin-left: 4px; }
-.agenda-filters { display: grid; grid-template-columns: 180px minmax(200px, 1fr) minmax(220px, 1fr) auto; align-items: end; padding: 20px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; gap: 20px; }
+.agenda-filters { display: grid; grid-template-columns: 180px minmax(200px, 1fr) minmax(220px, 1fr) auto; align-items: end; padding: 20px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); gap: 20px; }
 .agenda-search { position: relative; }
 .agenda-search > svg { position: absolute; width: 16px; height: 16px; inset: 12px auto auto 12px; color: var(--muted-foreground); pointer-events: none; }
 .agenda-search input { padding-left: 36px; }
@@ -20,7 +20,7 @@
 .agenda-loading { display: grid; gap: 12px; }
 /* Période jamais lue : un squelette à la place de la grille, jamais une semaine vide. */
 .agenda-period-loading { display: grid; gap: 12px; padding: 8px 0; }
-.agenda-week { border: 1px solid var(--border); background: var(--card); border-radius: 12px; overflow: clip; min-width: 0; }
+.agenda-week { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius-xl); overflow: clip; min-width: 0; }
 .agenda-week-head { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--border); align-items: stretch; background: var(--card); }
 .agenda-week-head > button { border-radius: 0; display: flex; flex-direction: column; gap: 4px; height: 78px; border-left: 1px solid var(--border); }
 .agenda-week-head > button span { color: var(--muted-foreground); font-size: 12px; text-transform: capitalize; }
@@ -34,7 +34,7 @@
 .agenda-day-column { position: relative; border-left: 1px solid var(--border); min-width: 0; background: repeating-linear-gradient(to bottom, transparent 0, transparent 59px, var(--border) 59px, var(--border) 60px); }
 .agenda-day-column[data-today=true] { background-color: color-mix(in srgb, var(--accent) 25%, var(--card)); }
 .agenda-positioned-event { position: absolute; min-width: 0; }
-.agenda-event { display: flex; flex-direction: column; gap: 5px; width: 100%; height: 100%; align-items: flex-start; text-align: left; padding: 9px 10px; background: var(--accent); border: 1px solid color-mix(in srgb, var(--accent-foreground) 18%, var(--border)); border-left: 3px solid var(--primary); border-radius: 6px; color: var(--foreground); cursor: pointer; overflow: hidden; font: inherit; min-width: 0; transition: box-shadow 120ms ease; }
+.agenda-event { display: flex; flex-direction: column; gap: 5px; width: 100%; height: 100%; align-items: flex-start; text-align: left; padding: 9px 10px; background: var(--accent); border: 1px solid color-mix(in srgb, var(--accent-foreground) 18%, var(--border)); border-left: 3px solid var(--primary); border-radius: var(--radius-sm); color: var(--foreground); cursor: pointer; overflow: hidden; font: inherit; min-width: 0; transition: box-shadow 120ms ease; }
 .agenda-event:hover { box-shadow: var(--portal-shadow); border-color: var(--primary); }
 .agenda-event:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .agenda-event[data-kind=course] { background: var(--muted); border-left-color: var(--muted-foreground); }
@@ -76,7 +76,7 @@
 .agenda-event-warning { color: var(--portal-warning); }
 .agenda-week-empty { border-top: 1px solid var(--border); padding: 16px 20px; margin: 0; color: var(--muted-foreground); font-size: 14px; }
 .agenda-read-time { display: flex; justify-content: space-between; gap: 16px; color: var(--muted-foreground); font-size: 11px; }
-.agenda-day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); gap: 4px; }
+.agenda-day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); gap: 4px; }
 .agenda-day-strip > button { display: flex; flex-direction: column; gap: 4px; height: auto; padding: 8px 4px; min-width: 0; }
 .agenda-day-strip > button > span:first-child { font-size: 11px; color: var(--muted-foreground); text-transform: capitalize; }
 .agenda-day-strip > button > strong { font-size: 18px; line-height: 28px; font-weight: 600; }
@@ -98,7 +98,7 @@
 .agenda-detail-main { display: grid; gap: 32px; min-width: 0; }
 .agenda-detail-main > section { border-bottom: 1px solid var(--border); padding-bottom: 32px; }
 .agenda-appointment-read { display: flex; align-items: center; gap: 20px; padding-top: 24px; }
-.agenda-calendar-mark { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 52px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--accent-foreground); }
+.agenda-calendar-mark { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 52px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); color: var(--accent-foreground); }
 .agenda-calendar-mark svg { width: 24px; height: 24px; }
 .agenda-appointment-read h2 { text-transform: capitalize; font-size: 22px; }
 .agenda-appointment-read p { margin: 8px 0 0; font-size: 18px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
@@ -107,7 +107,7 @@
 .agenda-detail-facts dt { display: flex; align-items: center; gap: 10px; color: var(--muted-foreground); }
 .agenda-detail-facts dt svg { width: 16px; height: 16px; }
 .agenda-detail-facts dd, .agenda-facts dd { margin: 0; overflow-wrap: anywhere; }
-.agenda-context { padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 20px; }
+.agenda-context { padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); display: grid; gap: 20px; }
 .agenda-context > svg { width: 24px; height: 24px; color: var(--muted-foreground); }
 .agenda-context > .agenda-eyebrow { margin: 0; }
 .agenda-price { font-size: 28px; font-weight: 600; margin: -8px 0 0; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
@@ -115,7 +115,7 @@
 .agenda-facts dt { color: var(--muted-foreground); margin-bottom: 6px; }
 .agenda-context [data-slot=badge] { justify-self: start; }
 .agenda-occurrences { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
-.agenda-occurrences li { display: flex; align-items: start; gap: 16px; padding: 16px; border-radius: 8px; font-size: 14px; }
+.agenda-occurrences li { display: flex; align-items: start; gap: 16px; padding: 16px; border-radius: var(--radius-md); font-size: 14px; }
 .agenda-occurrences li[data-selected=true] { background: var(--accent); }
 .agenda-occurrence-index { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border: 1px solid var(--border); border-radius: 50%; font-size: 12px; }
 .agenda-occurrences p { color: var(--muted-foreground); margin: 8px 0; }
@@ -131,7 +131,7 @@
 .agenda-step-context { margin: 32px 12px 0; padding-top: 24px; border-top: 1px solid var(--border); display: grid; gap: 12px; font-size: 12px; color: var(--muted-foreground); }
 .agenda-step-context svg { width: 20px; height: 20px; }
 .agenda-step-context strong { color: var(--foreground); font-weight: 550; }
-.agenda-editor-body { min-width: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: clip; }
+.agenda-editor-body { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); overflow: clip; }
 .agenda-step-content { padding: 32px; display: grid; gap: 24px; min-height: 420px; }
 .agenda-step-content h2 { font-size: 22px; }
 .agenda-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -200,7 +200,7 @@
 @media (prefers-reduced-motion: reduce) { .agenda-event { transition: none; } }
 
 /* Demande de l'élève sur sa leçon (#52) : au-dessus du détail, la leçon reste planifiée tant que le personnel n'a pas répondu. */
-.agenda-request { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--muted, transparent); }
+.agenda-request { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--muted, transparent); }
 .agenda-request-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .agenda-request h2 { margin: 0; font-size: 1.0625rem; }
 .agenda-request-meta { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; }

@@ -25,7 +25,7 @@
 .student-search { position: relative; }
 .student-search > svg { position: absolute; left: 12px; top: 11px; width: 17px; height: 17px; color: var(--muted-foreground); pointer-events: none; }
 .student-search input { padding-left: 38px; }
-.student-directory { border: 1px solid var(--border); background: var(--card); border-radius: 12px; overflow: hidden; }
+.student-directory { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius-xl); overflow: hidden; }
 .student-directory:empty { display: none; }
 .student-directory-row { width: 100%; display: grid; grid-template-columns: 40px minmax(170px, 1fr) minmax(140px, .65fr) 150px 18px; gap: 16px; padding: 20px; align-items: center; text-align: left; cursor: pointer; transition: background-color 120ms; }
 .student-directory-row + .student-directory-row { border-top: 1px solid var(--border); }
@@ -47,11 +47,11 @@
 .student-training-picker { width: min(100%, 360px); }
 .student-follow-grid, .student-management-grid, .student-information-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 28px; }
 .student-follow-main, .student-management-grid > main, .student-information-grid > main { display: grid; gap: 24px; }
-.student-section { padding: 25px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 20px; min-width: 0; }
+.student-section { padding: 25px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); display: grid; gap: 20px; min-width: 0; }
 .student-section-heading > div { min-width: 0; }
 .student-section-heading > [data-slot="button"] { flex-shrink: 0; }
 .student-next-lesson { display: flex; gap: 16px; align-items: start; padding-block: 4px; }
-.student-date-icon { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--border); border-radius: 10px; flex-shrink: 0; background: var(--muted); }
+.student-date-icon { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--border); border-radius: var(--radius-lg); flex-shrink: 0; background: var(--muted); }
 .student-date-icon svg { width: 21px; color: var(--muted-foreground); }
 .student-next-lesson > div { display: grid; gap: 6px; }
 .student-next-lesson p, .student-next-lesson > div > span { font-size: .8rem; color: var(--muted-foreground); }
@@ -83,12 +83,11 @@
 .student-empty { padding: 48px 24px; display: grid; gap: 14px; justify-items: center; text-align: center; }
 .student-empty > svg { width: 32px; height: 32px; color: var(--muted-foreground); }
 .student-empty p { color: var(--muted-foreground); font-size: .84rem; }
-.student-loading { display: grid; gap: 12px; padding-block: 16px; }
 .student-subpage { display: grid; gap: 24px; }
 .student-subpage > [data-slot="button"] { justify-self: start; }
 .student-subpage > .student-section-heading { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .student-subpage > .student-section-heading h2 { font-size: 1.35rem; letter-spacing: -.03em; }
-.student-editor { max-width: 700px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 32px; }
+.student-editor { max-width: 700px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 32px; }
 .student-editor > [data-slot="field-group"] { gap: 26px; }
 .student-form-footer { display: flex; gap: 20px; justify-content: space-between; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
 .student-training-list { display: grid; }
@@ -103,7 +102,7 @@
 .student-training-list strong { font-size: .9rem; }
 .student-training-list > button > span:nth-child(2) > span { color: var(--muted-foreground); font-size: .78rem; line-height: 1.5; }
 .student-training-list > button:hover strong { color: var(--accent-foreground); }
-.student-training-symbol { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 10px; display: grid; place-items: center; background: var(--muted); }
+.student-training-symbol { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--radius-lg); display: grid; place-items: center; background: var(--muted); }
 .student-training-symbol svg { width: 23px; }
 .student-training-status { color: var(--muted-foreground); font-size: .78rem; }
 .student-training-list > button > svg { width: 17px; color: var(--muted-foreground); }
@@ -151,7 +150,7 @@
 .student-lesson-context { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; font-size: .8rem; color: var(--muted-foreground); }
 .student-lesson-context > span { display: flex; gap: 6px; align-items: center; }
 .student-lesson-context svg { width: 14px; }
-.student-report { display: grid; gap: 26px; padding: 28px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.student-report { display: grid; gap: 26px; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
 .student-report > section { display: grid; gap: 10px; }
 .student-report-meta { font-size: .75rem; color: var(--muted-foreground); }
 .student-report-observation { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding-block: 14px; border-top: 1px solid var(--border); font-size: .85rem; }
@@ -216,7 +215,7 @@
 .exam-side { display: grid; justify-items: end; gap: 8px; }
 .exam-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .exam-escort-toggle { display: flex; align-items: center; gap: 8px; }
-.exam-next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; }
+.exam-next-step { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-xl); }
 .exam-next-step p { margin: 0; }
 .exam-pending { margin-bottom: 16px; }
 .exam-pending .exam-row { padding: 0; }

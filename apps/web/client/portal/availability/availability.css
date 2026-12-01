@@ -10,23 +10,23 @@
 .schedule-instructor > strong { font-size: 16px; font-weight: 600; }
 .schedule-instructor .schedule-eyebrow { margin-bottom: 4px; }
 .schedule-section { display: grid; gap: 12px; }
-.schedule-empty { padding: 56px 24px; border: 1px dashed var(--border); border-radius: 12px; }
+.schedule-empty { padding: 56px 24px; border: 1px dashed var(--border); border-radius: var(--radius-xl); }
 .schedule-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 
 /* Ordinary week: day, ranges as text, and a proportional bar when there is room for it. */
 .schedule-week { display: grid; gap: 12px; }
-.schedule-week-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: clip; }
+.schedule-week-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); overflow: clip; }
 .schedule-week-row, .schedule-week-scale { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 4px 16px; padding: 14px 20px; }
 .schedule-week-row + .schedule-week-row { border-top: 1px solid var(--border); }
 .schedule-week-scale { display: none; }
 .schedule-week-day { font-weight: 550; font-size: 14px; }
 .schedule-week-row[data-empty=true] .schedule-week-day { color: var(--muted-foreground); font-weight: 450; }
 .schedule-week-ranges { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.schedule-range { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 6px; background: var(--accent); color: var(--accent-foreground); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.schedule-range { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-foreground); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .schedule-bar { display: none; }
 
 /* Hours and absences, one divided list, no card per row. */
-.schedule-rules { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: clip; }
+.schedule-rules { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); overflow: clip; }
 .schedule-rule { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
 .schedule-rule + .schedule-rule { border-top: 1px solid var(--border); }
 .schedule-rule-main { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }

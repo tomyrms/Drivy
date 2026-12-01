@@ -11,7 +11,8 @@ import { Textarea } from '../../components/ui/textarea';
 import type { CatalogueReference } from '../../formation-api';
 import { useConsole } from '../../console/context';
 import { PortalSelect } from '../components/portal-select';
-import { BackButton, ReadFeedback, ReviewDialog, StateBadge } from '../formations/catalogue-ui';
+import { ReadFeedback } from '../components/feedback';
+import { BackButton, ReviewDialog, StateBadge } from '../formations/catalogue-ui';
 import { plural, shortDate, validity } from '../formations/formation-format';
 import { useTermsLane } from './pricing-commands';
 import { LaneFeedback, quietRunner, RefusalBanner } from './pricing-feedback';
@@ -56,7 +57,7 @@ function TermsList({ onOpen }: { onOpen: (id: string) => void }) {
           : <ul className="cat-list" aria-label="Versions des conditions">{state.items.map(item => <li key={item.id}>
             <button type="button" className="cat-row cat-terms-row" onClick={() => onOpen(item.id)} aria-label={`Ouvrir ${item.label}, version ${item.version}`}>
               <span className="cat-row-main"><strong>{item.label}</strong><span className="cat-row-meta">Version {item.version} · {validity(item.validFrom, item.validUntil)}</span></span>
-              <span className="cat-row-state">{item.currentTariffs === 0 && <Badge variant="secondary" className="cat-badge" data-tone="neutral">Sans tarif actuel</Badge>}</span>
+              <span className="cat-row-state">{item.currentTariffs === 0 && <Badge variant="secondary" className="cat-badge">Sans tarif actuel</Badge>}</span>
               <span className="cat-row-count">{plural(item.currentTariffs, 'tarif actuel', 'tarifs actuels')}</span>
               <ChevronRight aria-hidden="true" className="cat-chevron" />
             </button></li>)}</ul>}
@@ -129,7 +130,7 @@ function TermsReader({ reference, onRevised, read }: { reference: Extract<Catalo
     <header className="cat-detail-head">
       <div><h1 id="terms-title" ref={title} tabIndex={-1}>{reference.terms.label}</h1><p className="cat-muted">Version {reference.terms.version} · {validity(reference.terms.validFrom, reference.terms.validUntil)}</p></div>
       {lane.pending?.mark && <StateBadge badge={{ tone: 'neutral', label: termsMarkLabels[lane.pending.mark] }} />}
-      {!reference.current && <Badge variant="secondary" className="cat-badge" data-tone="neutral">Plus utilisées par un tarif actuel</Badge>}
+      {!reference.current && <Badge variant="secondary" className="cat-badge">Plus utilisées par un tarif actuel</Badge>}
     </header>
     {feedback}
     {canConfigureCatalog && revision.canRevise && <div className="cat-detail-actions"><Button variant="outline" disabled={revision.blocked} onClick={revision.open}>Réviser les conditions communes</Button></div>}

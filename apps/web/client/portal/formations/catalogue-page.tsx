@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty';
 import { useConsole } from '../../console/context';
 import type { SectionKey } from '../../console/sections';
-import { ReadFeedback } from './catalogue-ui';
+import { ReadFeedback } from '../components/feedback';
 import { useLegacyReference } from './formation-controllers';
 import { PermitList } from './permit-list';
 import { PermitSheet } from './permit-sheet';

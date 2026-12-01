@@ -6,7 +6,7 @@ import { Field, FieldLabel } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
 import { roleNames } from '../access/access-controller';
 import { PortalSelect } from '../components/portal-select';
-import { ReadFeedback } from '../team/feedback';
+import { ReadFeedback } from '../components/feedback';
 import { expiryLead, formatDateTime, invitationStatuses, invitationStatusLabels, type InvitationStatusFilter } from './invitations-model';
 import type { InvitationsState } from './use-invitations';
 

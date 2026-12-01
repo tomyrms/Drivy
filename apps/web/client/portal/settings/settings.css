@@ -1,7 +1,7 @@
 .settings-page { width: min(100%, 880px); margin-inline: auto; display: grid; gap: 22px; }
 .settings-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .settings-heading h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-.settings-card { display: grid; gap: 18px; padding: 22px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.settings-card { display: grid; gap: 18px; padding: 22px 24px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
 .settings-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .settings-card-heading h2 { font-size: 1.05rem; font-weight: 650; }
 .settings-values { display: grid; margin: 0; }
@@ -13,7 +13,7 @@
 .settings-school-name svg { width: 18px; height: 18px; color: var(--primary); flex-shrink: 0; }
 .settings-muted { color: var(--muted-foreground); font-weight: 400; }
 .settings-form { display: grid; gap: 18px; }
-.settings-readonly { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--muted); font-size: .9rem; }
+.settings-readonly { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--muted); font-size: .9rem; }
 .settings-readonly span { color: var(--muted-foreground); }
 .settings-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .settings-card-title { display: grid; gap: 4px; }
@@ -25,12 +25,12 @@
 .settings-disclosure-trigger svg { transition: transform 150ms ease; }
 .settings-disclosure-trigger[data-panel-open] svg { transform: rotate(90deg); }
 .settings-fields { display: grid; gap: 14px; }
-.settings-field-row { display: grid; gap: 10px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.settings-field-row { display: grid; gap: 10px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
 .settings-field-row legend { padding: 0 4px; font-weight: 650; }
 .settings-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.settings-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; font-weight: 500; }
+.settings-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); cursor: pointer; font-weight: 500; }
 .settings-choice:has([data-checked]) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
-.settings-preview { display: grid; gap: 14px; padding: 16px; border-radius: 10px; background: var(--muted); }
+.settings-preview { display: grid; gap: 14px; padding: 16px; border-radius: var(--radius-lg); background: var(--muted); }
 .settings-preview-field { display: grid; gap: 6px; }
 .settings-preview-field > p:first-child { display: flex; justify-content: space-between; gap: 8px; }
 .settings-preview-photo { width: 72px; height: 72px; border-radius: 999px; border: 1px dashed var(--border); background: var(--card); }
