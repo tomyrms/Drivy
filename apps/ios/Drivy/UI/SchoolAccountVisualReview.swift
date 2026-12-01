@@ -4,7 +4,7 @@ import SwiftUI
 /// Les vrais écrans, des transports et journaux exclusivement en mémoire.
 /// Aucune connexion OIDC, requête réseau ou permission GPS n'est demandée.
 struct SchoolAccountVisualReview: View {
-    static let screenNames: Set<String> = ["sign-in", "sign-in-error", "sign-in-network-error", "sign-in-attempts", "sign-in-loading", "sign-in-unconfigured", "sign-in-recovery-ready", "sign-in-recovery-error", "account", "app-lock", "app-privacy",
+    static let screenNames: Set<String> = ["sign-in", "sign-in-error", "sign-in-setup", "sign-in-network-error", "sign-in-attempts", "sign-in-loading", "sign-in-unconfigured", "sign-in-recovery-ready", "sign-in-recovery-error", "account", "app-lock", "app-privacy",
         "access-code", "access-register", "access-register-long", "access-register-narrow", "access-opening", "school-opening",
         "join-code", "join-code-preview", "join-code-error", "join-code-pending", "join-code-confirmed",
         "join-link", "join-link-preview", "profile", "profile-error", "profile-instructor", "onboarding-welcome", "onboarding-information",
@@ -24,6 +24,7 @@ struct SchoolAccountVisualReview: View {
         self.screen = screen
         let failure: IdentityFailure? = switch screen {
         case "sign-in-error": .invalidCredentials
+        case "sign-in-setup": .accountSetupRequired
         case "sign-in-network-error": .unavailable
         case "sign-in-attempts": .attempts
         default: nil
@@ -38,7 +39,8 @@ struct SchoolAccountVisualReview: View {
                     SchoolSignInLanding(isConfigured: screen != "sign-in-unconfigured", isWorking: screen == "sign-in-loading",
                         errorMessage: signInFailure?.localizedDescription,
                         signIn: { _, _ in }, joinWithCode: {}, clearError: { signInFailure = nil },
-                        recoveryClient: recoveryClient, credentialsRejected: signInFailure == .invalidCredentials)
+                        recoveryClient: recoveryClient, credentialsRejected: signInFailure == .invalidCredentials,
+                        accountSetupRequired: signInFailure == .accountSetupRequired)
                         .navigationTitle("Drivy")
                 }
             } else if screen == "app-lock" {

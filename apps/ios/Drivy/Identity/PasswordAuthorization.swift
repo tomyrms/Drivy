@@ -64,8 +64,8 @@ final class AppAuthPasswordAuthorization: PasswordAuthorizing {
         return response
     }
 
-    /// Seuls les codes structurés du fournisseur sont lus, jamais sa description ni son corps brut.
-    /// AppAuth peut envelopper un HTTP 429 dans une erreur OAuth : le transport garde la priorité.
+    /// Seuls les champs structurés de la réponse OAuth sont lus, jamais le message localisé de l’erreur ni le corps brut ;
+    /// rien n’est montré tel quel. AppAuth peut envelopper un HTTP 429 dans une erreur OAuth : le transport garde la priorité.
     nonisolated static func failure(_ error: (any Error)?) -> IdentityFailure {
         guard let error = error as NSError? else { return .unavailable }
         var underlying: NSError? = error
@@ -81,9 +81,19 @@ final class AppAuthPasswordAuthorization: PasswordAuthorizing {
               let response = error.userInfo[OIDOAuthErrorResponseErrorKey] as? [String: Any],
               let code = response[OIDOAuthErrorFieldError] as? String else { return .unavailable }
         switch code {
-        case "invalid_grant": return .invalidCredentials
+        case "invalid_grant":
+            return accountSetupRequired(response[OIDOAuthErrorFieldErrorDescription]) ? .accountSetupRequired : .invalidCredentials
         case "invalid_client", "unauthorized_client", "unsupported_grant_type", "invalid_scope": return .invalidProvider
         default: return .unavailable
         }
+    }
+
+    /// Refus du password grant par Keycloak pour un compte qui porte une action requise (mot de passe temporaire, profil,
+    /// e-mail à vérifier) : `invalid_grant` avec ce libellé fixe, comme le web (`apps/web/server/oidc.ts`, #501).
+    /// Keycloak ne le dit qu’après avoir vérifié le mot de passe : un inconnu n’en apprend rien. Le password grant ne peut
+    /// pas lever l’action ; seule la page de connexion du fournisseur le peut.
+    nonisolated static func accountSetupRequired(_ description: Any?) -> Bool {
+        guard let description = description as? String else { return false }
+        return description.range(of: "account is not fully set up", options: .caseInsensitive) != nil
     }
 }

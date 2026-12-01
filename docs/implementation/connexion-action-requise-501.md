@@ -23,4 +23,4 @@ Le formulaire de `/app` se connecte par le password grant (`/app/bff/password-lo
 ## Restes
 
 - Déployer le web et le thème identity (non fait, homelab non touché). Le libellé surchargé du thème n'a pas été revu dans un conteneur.
-- L'app iOS a le même défaut (`apps/ios/Drivy/Identity/PasswordAuthorization.swift`, `invalid_grant` → identifiants invalides) : hors périmètre de cette issue web.
+- L'app iOS avait le même défaut : traité par #505, note `connexion-ios-action-requise-505.md`.

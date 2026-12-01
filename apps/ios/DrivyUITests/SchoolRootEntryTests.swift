@@ -149,6 +149,46 @@ import XCTest
         capture(name: "root-entry-opening-new-account")
     }
 
+    /// #505 : un mauvais mot de passe reste « incorrect » ; le mot de passe temporaire, reconnu mais à remplacer, montre
+    /// l’étape à finir et « Continuer », qui ouvre la page de l’école (synthétique, préremplie avec l’e-mail) et revient
+    /// connecté. La valeur temporaire est celle du run, aléatoire ; aucun secret n’est écrit dans le dépôt.
+    func testAccountWithAPendingStepIsNotRefusedAsIncorrectAndContinuesToTheSchool() {
+        let provisional = UUID().uuidString
+        let app = launch("account-setup", run: provisional)
+        defer { app.terminate() }
+        let email = app.textFields["school-sign-in-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 25), app.debugDescription)
+        email.tap(); email.typeText("responsable@example.invalid
+")
+        let field = app.secureTextFields["school-sign-in-password"]
+        field.typeText(UUID().uuidString + "
+")
+
+        let error = app.descendants(matching: .any)["school-sign-in-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(error.label.contains("E-mail ou mot de passe incorrect."), error.label)
+        XCTAssertFalse(app.buttons["school-sign-in-continue"].exists)
+
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+        field.typeText(provisional + "
+")
+        let setup = app.descendants(matching: .any)["school-sign-in-setup"]
+        XCTAssertTrue(setup.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(setup.label.contains("Finalise ton compte"), setup.label)
+        XCTAssertFalse(error.exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "incorrect")).firstMatch.exists)
+        let next = app.buttons["school-sign-in-continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(next.isHittable)
+        XCTAssertFalse(app.buttons["school-sign-in"].exists)
+        capture(name: "root-entry-account-setup")
+
+        next.tap()
+        assertDraft(app)
+        capture(name: "root-entry-account-setup-signed-in")
+    }
+
     private static let createdSchoolName = "Auto-école du test"
     /// Le code d’ouverture que la fixture reconnaît (`SchoolRootEntryFixture.code`), tel que le champ l’affiche.
     private static let displayedOpeningCode = "K7PQ-M2XR"

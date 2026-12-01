@@ -52,6 +52,139 @@ struct NativeAccountTests {
         #expect(AppAuthPasswordAuthorization.failure(oauthError("unauthorized_client", status: 400)) == .invalidProvider)
     }
 
+    /// #505 : Keycloak refuse le password grant d’un compte à finaliser par `invalid_grant` + « Account is not fully set up »,
+    /// après avoir vérifié le mot de passe ; tout autre `invalid_grant` reste « incorrect », comme sur le web (#501).
+    @Test func anAccountWithAPendingStepIsNotPresentedAsRefusedCredentials() {
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 400, description: "Account is not fully set up"))
+            == .accountSetupRequired)
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 400, description: "ACCOUNT IS NOT FULLY SET UP"))
+            == .accountSetupRequired)
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 400, description: "Invalid user credentials"))
+            == .invalidCredentials)
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 400, description: nil)) == .invalidCredentials)
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 400, description: "Account disabled"))
+            == .invalidCredentials)
+        // Le transport garde la priorité, et le libellé ne compte que pour `invalid_grant`.
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 429, description: "Account is not fully set up"))
+            == .attempts)
+        #expect(AppAuthPasswordAuthorization.failure(oauthError("server_error", status: 400, description: "Account is not fully set up"))
+            == .unavailable)
+        #expect(IdentityFailure.accountSetupRequired.localizedDescription
+            == "Finalise ton compte : une étape t’attend, par exemple choisir ton propre mot de passe.")
+        #expect(!IdentityFailure.accountSetupRequired.localizedDescription.contains("incorrect"))
+    }
+
+    @Test func anAccountWithAPendingStepKeepsNothingAndSaysWhatRemains() async {
+        let vault = MemoryVault()
+        let session = IdentitySession(configuration: configuration, vault: vault, authorizer: UnusedAuthorizer(),
+            passwordAuthorizer: PasswordStub(state: nil, failure: IdentityFailure.accountSetupRequired))
+        let connected = await session.signIn(email: "camille@example.test", password: UUID().uuidString)
+        #expect(!connected && !session.isAuthenticated)
+        #expect(vault.data == nil)
+        #expect(session.signInFailure == .accountSetupRequired)
+        #expect(session.errorMessage == IdentityFailure.accountSetupRequired.localizedDescription)
+    }
+
+    /// La page du fournisseur reçoit l’e-mail seul ; la session n’est annoncée connectée qu’une fois rangée.
+    @Test func continuingTheAccountSetupSignsInThroughTheProviderPageWithTheEmailOnly() async throws {
+        let vault = MemoryVault()
+        let hosted = HostedStub(result: .success(try passwordState(configuration)))
+        let session = IdentitySession(configuration: configuration, vault: vault, authorizer: hosted,
+            passwordAuthorizer: PasswordStub(state: nil, failure: IdentityFailure.accountSetupRequired))
+        _ = await session.signIn(email: "camille@example.test", password: UUID().uuidString)
+        let connected = await session.continueAccountSetup(presenting: UIViewController(), email: " camille@example.test ")
+        #expect(connected && session.isAuthenticated)
+        #expect(vault.data != nil)
+        #expect(hosted.hints == ["camille@example.test"])
+        #expect(session.errorMessage == nil && session.signInFailure == nil)
+    }
+
+    /// Page fermée avant la fin : l’étape reste à finir, « Continuer » reste proposé. La connexion par navigateur
+    /// ordinaire, elle, ne dit rien d’une page fermée.
+    @Test func closingTheProviderPageKeepsTheStepToFinish() async {
+        let vault = MemoryVault()
+        let session = IdentitySession(configuration: configuration, vault: vault,
+                                      authorizer: HostedStub(result: .failure(CancellationError())))
+        let connected = await session.continueAccountSetup(presenting: UIViewController(), email: "camille@example.test")
+        #expect(!connected && !session.isAuthenticated && vault.data == nil)
+        #expect(session.signInFailure == .accountSetupRequired)
+        #expect(session.errorMessage == IdentityFailure.accountSetupRequired.localizedDescription)
+
+        session.clearError()
+        await session.signIn(presenting: UIViewController())
+        #expect(session.signInFailure == nil && session.errorMessage == nil)
+
+        let failing = IdentitySession(configuration: configuration, vault: MemoryVault(),
+                                      authorizer: HostedStub(result: .failure(IdentityFailure.unavailable)))
+        let failed = await failing.continueAccountSetup(presenting: UIViewController(), email: "camille@example.test")
+        #expect(!failed)
+        #expect(failing.signInFailure == .unavailable)
+        #expect(failing.errorMessage == IdentityFailure.unavailable.localizedDescription)
+    }
+
+    @Test func theProviderPageIsHintedWithTheEmailAndNeverReceivesAPassword() {
+        let service = OIDServiceConfiguration(authorizationEndpoint: URL(string: "https://drivy.example.test/identity/realms/drivy/auth")!,
+            tokenEndpoint: URL(string: "https://drivy.example.test/identity/realms/drivy/token")!, issuer: configuration.issuer)
+        let hinted = OIDCPolicy.request(service: service, configuration: configuration, loginHint: " camille@example.test ")
+        #expect(hinted.additionalParameters == ["login_hint": "camille@example.test"])
+        #expect(hinted.codeChallengeMethod == OIDOAuthorizationRequestCodeChallengeMethodS256)
+        #expect(OIDCPolicy.request(service: service, configuration: configuration).additionalParameters == nil)
+        #expect(OIDCPolicy.request(service: service, configuration: configuration, loginHint: "  ").additionalParameters == nil)
+        let tooLong = String(repeating: "a", count: 321)
+        #expect(OIDCPolicy.request(service: service, configuration: configuration, loginHint: tooLong).additionalParameters == nil)
+        let fresh = OIDCPolicy.request(service: service, configuration: configuration, reauthentication: true)
+        #expect(fresh.additionalParameters == ["prompt": "login", "max_age": "0"])
+    }
+
+    /// Avec un code : l’étape à finir garde le code et la destination ; « Continuer » ouvre la page de l’école,
+    /// efface le mot de passe saisi et poursuit comme une connexion par le formulaire.
+    @Test(arguments: [SchoolAccessKind.learnerInvitation, .schoolOpening])
+    func anAccountWithAPendingStepKeepsTheCodeAndContinuesAfterTheProviderPage(kind: SchoolAccessKind) async throws {
+        let transport = AccessPreviewTransport(kind: kind)
+        let hosted = HostedStub(result: .success(try passwordState(configuration)))
+        let identity = IdentitySession(configuration: configuration, vault: MemoryVault(), authorizer: hosted,
+            passwordAuthorizer: PasswordStub(state: nil, failure: IdentityFailure.accountSetupRequired))
+        let model = SchoolAccessWorkspace(client: SchoolAccountClient(configuration: configuration, transport: transport), identity: identity)
+        model.codeText = "K7Q4-MX2P"
+        await model.continueWithExistingAccount()
+        model.email = " camille@example.test "
+        model.password = UUID().uuidString
+        await model.signIn()
+        #expect(model.accountSetupRequired && !model.credentialsRejected)
+        #expect(model.errorMessage == IdentityFailure.accountSetupRequired.localizedDescription)
+        #expect(!model.isFinished && model.outcome == nil)
+        #expect(model.step == .signIn && model.input == .code("K7Q4-MX2P"))
+        #expect(identity.errorMessage == nil && identity.signInFailure == nil)
+
+        await model.continueAccountSetup(presenting: UIViewController())
+        #expect(hosted.hints == ["camille@example.test"])
+        #expect(model.isFinished && model.password.isEmpty && !model.accountSetupRequired)
+        #expect(model.outcome == SchoolAccessOutcome(input: .code("K7Q4-MX2P"), kind: kind,
+            displayName: nil, email: "camille@example.test"))
+    }
+
+    @Test func editingTheCredentialsOrClosingTheProviderPageAfterAPendingStep() async throws {
+        let hosted = HostedStub(result: .failure(CancellationError()))
+        let identity = IdentitySession(configuration: configuration, vault: MemoryVault(), authorizer: hosted,
+            passwordAuthorizer: PasswordStub(state: nil, failure: IdentityFailure.accountSetupRequired))
+        let model = SchoolAccessWorkspace(client: SchoolAccountClient(configuration: configuration), identity: identity)
+        model.show(.signIn); model.email = "camille@example.test"; model.password = UUID().uuidString
+        await model.signIn()
+        #expect(model.accountSetupRequired)
+
+        // Page fermée : l’étape reste à finir, sans mot de passe gardé.
+        await model.continueAccountSetup(presenting: UIViewController())
+        #expect(model.accountSetupRequired && !model.isFinished && model.password.isEmpty)
+        #expect(model.errorMessage == IdentityFailure.accountSetupRequired.localizedDescription)
+
+        // Une autre saisie redemande la connexion.
+        model.email = "new@example.test"
+        model.credentialsDidChange()
+        #expect(!model.accountSetupRequired && model.errorMessage == nil)
+        await model.continueAccountSetup(presenting: UIViewController())
+        #expect(hosted.hints.count == 1)
+    }
+
     @Test func rateLimitsAndServerFailuresTakePrecedenceOverAnOAuthBody() {
         #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 429)) == .attempts)
         #expect(AppAuthPasswordAuthorization.failure(oauthError("invalid_grant", status: 408)) == .unavailable)
@@ -365,10 +498,11 @@ struct NativeAccountTests {
         return SchoolAccessWorkspace(client: SchoolAccountClient(configuration: configuration, transport: transport), identity: identity)
     }
 
-    private func oauthError(_ code: String, status: Int) -> NSError {
-        NSError(domain: OIDOAuthTokenErrorDomain, code: -10, userInfo: [
-            OIDOAuthErrorResponseErrorKey: [OIDOAuthErrorFieldError: code,
-                                          OIDOAuthErrorFieldErrorDescription: "private-provider-detail"],
+    private func oauthError(_ code: String, status: Int, description: String? = "private-provider-detail") -> NSError {
+        var body: [String: Any] = [OIDOAuthErrorFieldError: code]
+        if let description { body[OIDOAuthErrorFieldErrorDescription] = description }
+        return NSError(domain: OIDOAuthTokenErrorDomain, code: -10, userInfo: [
+            OIDOAuthErrorResponseErrorKey: body,
             NSUnderlyingErrorKey: NSError(domain: OIDHTTPErrorDomain, code: status)
         ])
     }
@@ -464,6 +598,23 @@ private func passwordState(_ configuration: AppConfiguration, idToken: String? =
         guard let state else { throw IdentityFailure.unavailable }
         return state
     }
+}
+
+/// La page du fournisseur, simulée : elle note l’e-mail qui la préremplit et rend le résultat prévu.
+@MainActor private final class HostedStub: IdentityAuthorizing {
+    let result: Result<OIDAuthState, Error>
+    private(set) var hints: [String?] = []
+    init(result: Result<OIDAuthState, Error>) { self.result = result }
+    func authorize(configuration: AppConfiguration, presenting: UIViewController) async throws -> OIDAuthState {
+        try await authorize(configuration: configuration, presenting: presenting, loginHint: nil)
+    }
+    func authorize(configuration: AppConfiguration, presenting: UIViewController, loginHint: String?) async throws -> OIDAuthState {
+        hints.append(loginHint)
+        return try result.get()
+    }
+    func freshToken(for state: OIDAuthState) async throws -> String { "synthetic-test-access" }
+    func cancel() {}
+    func handleRedirect(_ url: URL) -> Bool { false }
 }
 
 @MainActor private final class UnusedAuthorizer: IdentityAuthorizing {

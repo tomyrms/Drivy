@@ -22,18 +22,26 @@ enum OIDCPolicy {
     /// au lieu de 2 heures ; le jeton reste dans le Trousseau et Face ID protège l'ouverture de l'app.
     static let scopes = [OIDScopeOpenID, OIDScopeProfile, "email", "offline_access"]
 
-    static func request(service: OIDServiceConfiguration, configuration: AppConfiguration, reauthentication: Bool = false) -> OIDAuthorizationRequest {
+    /// `loginHint` préremplit seulement l’e-mail sur la page du fournisseur ; aucun mot de passe ne l’accompagne.
+    static func request(service: OIDServiceConfiguration, configuration: AppConfiguration, reauthentication: Bool = false,
+                        loginHint: String? = nil) -> OIDAuthorizationRequest {
+        var parameters: [String: String] = reauthentication ? ["prompt": "login", "max_age": "0"] : [:]
+        if let loginHint = loginHint?.trimmingCharacters(in: .whitespacesAndNewlines), !loginHint.isEmpty, loginHint.count <= 320 {
+            parameters["login_hint"] = loginHint
+        }
         // AppAuth génère un state, un nonce et un vérificateur PKCE aléatoires, puis S256.
-        OIDAuthorizationRequest(configuration: service, clientId: configuration.clientID, clientSecret: nil,
-                                scopes: scopes,
-                                redirectURL: configuration.redirectURL, responseType: OIDResponseTypeCode,
-                                additionalParameters: reauthentication ? ["prompt": "login", "max_age": "0"] : nil)
+        return OIDAuthorizationRequest(configuration: service, clientId: configuration.clientID, clientSecret: nil,
+                                       scopes: scopes,
+                                       redirectURL: configuration.redirectURL, responseType: OIDResponseTypeCode,
+                                       additionalParameters: parameters.isEmpty ? nil : parameters)
     }
 }
 
 @MainActor
 protocol IdentityAuthorizing: AnyObject {
     func authorize(configuration: AppConfiguration, presenting: UIViewController) async throws -> OIDAuthState
+    /// Connexion par la page du fournisseur, l’e-mail déjà saisi dans l’app prérempli (#505).
+    func authorize(configuration: AppConfiguration, presenting: UIViewController, loginHint: String?) async throws -> OIDAuthState
     func reauthorize(configuration: AppConfiguration, presenting: UIViewController) async throws -> OIDAuthState
     func freshToken(for state: OIDAuthState) async throws -> String
     func cancel()
@@ -41,6 +49,10 @@ protocol IdentityAuthorizing: AnyObject {
 }
 
 extension IdentityAuthorizing {
+    func authorize(configuration: AppConfiguration, presenting: UIViewController, loginHint: String?) async throws -> OIDAuthState {
+        try await authorize(configuration: configuration, presenting: presenting)
+    }
+
     func reauthorize(configuration: AppConfiguration, presenting: UIViewController) async throws -> OIDAuthState {
         // An implementation without a real fresh-login flow cannot claim reauthentication.
         throw IdentityFailure.reauthentication
@@ -60,11 +72,16 @@ final class AppAuthAuthorization: IdentityAuthorizing {
         try await authorize(configuration: configuration, presenting: presenting, reauthentication: false)
     }
 
+    func authorize(configuration: AppConfiguration, presenting: UIViewController, loginHint: String?) async throws -> OIDAuthState {
+        try await authorize(configuration: configuration, presenting: presenting, reauthentication: false, loginHint: loginHint)
+    }
+
     func reauthorize(configuration: AppConfiguration, presenting: UIViewController) async throws -> OIDAuthState {
         try await authorize(configuration: configuration, presenting: presenting, reauthentication: true)
     }
 
-    private func authorize(configuration: AppConfiguration, presenting: UIViewController, reauthentication: Bool) async throws -> OIDAuthState {
+    private func authorize(configuration: AppConfiguration, presenting: UIViewController, reauthentication: Bool,
+                           loginHint: String? = nil) async throws -> OIDAuthState {
         cancel()
         let id = UUID()
         operationID = id
@@ -88,7 +105,8 @@ final class AppAuthAuthorization: IdentityAuthorizing {
                     guard let agent = OIDExternalUserAgentIOS(presenting: presenting, prefersEphemeralSession: true) else {
                         self.finishAuthorization(error: IdentityFailure.unavailable); return
                     }
-                    let request = OIDCPolicy.request(service: service, configuration: configuration, reauthentication: reauthentication)
+                    let request = OIDCPolicy.request(service: service, configuration: configuration, reauthentication: reauthentication,
+                                                     loginHint: loginHint)
                     self.flow = OIDAuthState.authState(byPresenting: request, externalUserAgent: agent) { [weak self] state, error in
                         let stateArchive = state.flatMap {
                             try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true)
