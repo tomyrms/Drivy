@@ -82,22 +82,24 @@ enum MessagingFailure: Error, LocalizedError, Sendable, Equatable {
     /// L'offre de l'école n'inclut plus la messagerie (#455) : un usage nouveau est refusé (`403 MODULE_NOT_ENTITLED`),
     /// l'historique reste lisible et le message en attente reste conservé sur l'appareil.
     case moduleNotEntitled
-    var errorDescription: String? {
+    var errorDescription: String? { message }
+    /// Texte montré à l’écran, toujours écrit ici : une vue n’affiche jamais le `localizedDescription` d’une erreur.
+    var message: String {
         switch self {
-        case .protectionUnavailable: "La protection des messages est indisponible. Aucun envoi en clair n'a été effectué."
-        case .accessChanged: "L'accès à cette conversation a changé."
-        case .conversationUnavailable: "Cette conversation n'est plus accessible. Les autres messages en attente sont conservés."
+        case .protectionUnavailable: "La protection des messages est indisponible. Aucun envoi en clair n’a été effectué."
+        case .accessChanged: "L’accès à cette conversation a changé."
+        case .conversationUnavailable: "Cette conversation n’est plus accessible. Les autres messages en attente sont conservés."
         case .unavailable: "Messages est momentanément indisponible. Réessaie plus tard."
         case .invalidResponse: "La réponse de Messages est invalide."
-        case .contextChanged: "Le compte ou l'école a changé. Recharge Messages."
+        case .contextChanged: "Le compte ou l’école a changé. Recharge Messages."
         case .stateConflict: "Cette conversation a changé sur un autre appareil. Actualise avant de réessayer."
-        case .deviceLimitReached: "Trop d'appareils utilisent Messages sur ce compte. Retire un appareil puis réessaie. Rien n'a été envoyé."
-        case .membersChanged: "Les participants ont changé. Ce message n'a pas été envoyé et reste conservé sur cet appareil."
-        case .recoveryKeyRefused: "Clé de récupération refusée. Rien n'a été modifié."
+        case .deviceLimitReached: "Trop d’appareils utilisent Messages sur ce compte. Retire un appareil puis réessaie. Rien n’a été envoyé."
+        case .membersChanged: "Les participants ont changé. Ce message n’a pas été envoyé et reste conservé sur cet appareil."
+        case .recoveryKeyRefused: "Clé de récupération refusée. Rien n’a été modifié."
         case .mutationReceiptUnavailable: "Le service doit être mis à jour pour confirmer ces modifications. Tes choix restent conservés."
-        case .noReportRecipient: "Aucun administrateur de l'école n'est joignable pour recevoir ce signalement. Rien n'a été envoyé."
+        case .noReportRecipient: "Aucun administrateur de l’école n’est joignable pour recevoir ce signalement. Rien n’a été envoyé."
         case .reportRateLimited: "Trop de signalements envoyés récemment. Réessaie plus tard : le tien reste conservé sur cet appareil."
-        case .moduleNotEntitled: "La messagerie n'est pas incluse dans l'offre de cette école. Tes conversations restent lisibles."
+        case .moduleNotEntitled: "La messagerie n’est pas incluse dans l’offre de cette école. Tes conversations restent lisibles."
         }
     }
 }

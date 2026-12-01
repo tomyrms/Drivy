@@ -35,13 +35,10 @@ struct MessagingReportInboxView: View {
         List {
             if let failure = model.failure {
                 Section {
-                    VStack(alignment: .leading, spacing: DrivySpacing.s) {
-                        Label(failure.localizedDescription, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(DrivyTheme.text)
-                        Button("Réessayer") { Task { await model.load() } }
-                            .frame(minHeight: DrivyLayout.tapTarget)
-                    }
-                    .accessibilityIdentifier("messaging.reports.error")
+                    SchoolErrorNotice(message: failure.message, retry: { Task { await model.load() } },
+                                      retryIdentifier: "messaging.reports.retry")
+                        .accessibilityIdentifier("messaging.reports.error")
+                        .drivyClearRow()
                 }
             }
             if model.reports.isEmpty && !model.loading && model.failure == nil {
@@ -127,7 +124,7 @@ struct MessagingReportDetailView: View {
         List {
             if let report {
                 Section {
-                    labeled("Signalé par", report.reporterName ?? "Personne de l'école")
+                    labeled("Signalé par", report.reporterName ?? "Personne de l’école")
                     labeled("Conversation", sentence(kindTitle(report.conversationKind)))
                     labeled("Date", report.createdAt.formatted(date: .abbreviated, time: .shortened))
                 }
@@ -145,9 +142,9 @@ struct MessagingReportDetailView: View {
                     labeled("Statut actuel", report.status.title)
                         .accessibilityIdentifier("messaging.reports.status")
                     if let failure = model.statusFailures[report.id] {
-                        Text(failure == .stateConflict ? "Le statut a changé sur un autre appareil. La liste est actualisée."
-                                                        : failure.localizedDescription)
-                            .foregroundStyle(DrivyTheme.danger)
+                        DrivyInlineMessage(text: failure == .stateConflict ? "Le statut a changé sur un autre appareil. La liste est actualisée."
+                                                                          : failure.message,
+                                           tone: .danger)
                             .accessibilityIdentifier("messaging.reports.status.error")
                     }
                     ForEach(MessagingReportStatus.allCases.filter { $0 != report.status }, id: \.self) { status in

@@ -23,7 +23,7 @@ struct MessagingDeviceAliasEditor: View {
                 if !isValid {
                     DrivyFormMessage(text: "Choisis un nom de 64 caractères au maximum, sur une seule ligne.")
                 }
-                if let error = model.aliasError { SchoolErrorNotice(message: error) }
+                if let error = model.aliasError { DrivyInlineMessage(text: error, tone: .danger) }
             } header: {
                 Text("Nom local")
             } footer: {

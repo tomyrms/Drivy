@@ -199,9 +199,7 @@ private struct MessagingViewerUnavailable: View {
         VStack(spacing: DrivySpacing.m) {
             ContentUnavailableView("Aperçu indisponible", systemImage: "doc", description: message.map { Text($0) })
             if let retry {
-                Button("Réessayer", action: retry)
-                    .buttonStyle(.bordered)
-                    .frame(minHeight: DrivyLayout.tapTarget)
+                DrivyRetryButton(action: retry)
                     .accessibilityIdentifier("messaging.media.retry-open")
             }
         }

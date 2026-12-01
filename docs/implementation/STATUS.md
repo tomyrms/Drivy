@@ -1,3 +1,14 @@
+## 2 décembre 2026 — Messages iOS : fin du chantier (audit de cohérence n° 2, P1-P3, C1-C6)
+
+- Branche `tomyrms/drivy-ui2-messages-ios`, issue de `master` (1e46fc42). Rien déployé, homelab non touché. Source : audit de cohérence UI/UX iOS du 02/12, constats P1, P2, P3, C1 à C6.
+- P1 : plus aucun `localizedDescription` dans Messages ; `MessagingFailure.message` porte le texte affiché. Erreurs de liste (boîte, notifications, signalements, appareils, bandeau de conversation) en `SchoolErrorNotice` avec relance ; échecs près d'une action (statut d'un signalement, composeur, lecture seule, profil du membre, alias) en `DrivyInlineMessage(tone: .danger)` ; échecs sous une bulle (ouverture d'un média, modification non conservée, envoi en échec) en `DrivyActionNote` + `DrivyRetryButton`. L'envoi « non confirmé » garde une relance neutre (#104 : ce n'est pas un échec) ; les menus d'explication des refus (#177) restent des menus, avec le symbole commun.
+- P2 : aux tailles AX, la boîte, les membres, les retirés et la recherche retirent l'avatar et empilent date ou état sous le nom ; titres non tronqués ; aperçu, citation, barre de réponse et épingle relâchent leur limite de lignes.
+- P3 : la feuille Profil d'un membre porte « Nommer administrateur » / « Retirer des administrateurs » et « Retirer du général » (avec confirmation) ; balayage et menu deviennent des raccourcis aux mêmes libellés. « Administrateur » en entier ; VoiceOver lit « référence », pas « Réf. ». Le rapport proposait « Retirer du groupe » et « référent » : écartés, le dialogue et l'état disent « général », et « référent » serait un contresens.
+- C1 apostrophes, C2 « Fermer », C3 `drivyShadow` (épingle, « Nouveaux messages »), C4 `accentSoft` (sélection, avatar du Général), C5 jetons (bulle, champ, citation, réponse, badge), C6 styles Drivy (barre de signalement, taille `regular` : `.field` est réservé au terrain).
+- Écarté : C4 sur la citation de mes bulles (`accentSoft` est déjà le fond de la bulle, la citation y disparaîtrait) ; C5 sur les écarts de 1-2 pt et la pastille de réaction (6), liés à la géométrie Exyte.
+- Tests UI : « OK » → « Fermer », balayage « Retirer du général », échec de livraison lu sans type d'élément, nouveau `testAdminManagesMemberFromProfile`.
+- **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad, notées dans la PR) ; rendu clair/sombre et AX1-AX5 à l'œil ; VoiceOver sur appareil.
+
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
 - Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (45e28c67, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.

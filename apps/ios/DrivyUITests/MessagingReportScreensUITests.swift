@@ -383,7 +383,7 @@ final class MessagingReportScreensUITests: XCTestCase {
         let acknowledgement = app.alerts["Signalement transmis"]
         XCTAssertTrue(acknowledgement.waitForExistence(timeout: 15))
         capture(largeText ? "report-mixed-ack-large" : "report-mixed-ack")
-        acknowledgement.buttons["OK"].tap()
+        acknowledgement.buttons["Fermer"].tap()
         assertReportWitness("prepared=1;post=1;ack=1;removed=1;files=0;selection=21,23,24", in: app)
         XCTAssertFalse(send.exists)
         capture(largeText ? "report-mixed-result-large" : "report-mixed-result")

@@ -10,7 +10,7 @@ final class MessagingOwnDevicesModel {
             switch self {
             case .loadFailed: "Les appareils n’ont pas pu être chargés. Réessaie."
             case .verificationFailed: "La vérification n’a pas abouti. Réessaie après avoir comparé les empreintes."
-            case .contextChanged: MessagingFailure.contextChanged.localizedDescription
+            case .contextChanged: MessagingFailure.contextChanged.message
             }
         }
     }

@@ -125,7 +125,7 @@ private struct MessagingDevelopmentContainer: View {
                 }
             } else if let failure {
                 ContentUnavailableView("Messages indisponibles", systemImage: "lock.shield",
-                    description: Text(failure.localizedDescription))
+                    description: Text(failure.message))
             } else {
                 ProgressView("Ouverture de Messages")
             }

@@ -157,7 +157,7 @@ enum MessagingMediaCryptographyFailure: Error, Equatable, Sendable, LocalizedErr
         switch self {
         case .invalidSize: "Ce fichier est trop volumineux pour être joint."
         case .invalidEncryptionInfo: "Les informations de chiffrement de cette pièce jointe sont invalides."
-        case .integrityMismatch: "Ce fichier est illisible : son intégrité n'a pas pu être vérifiée."
+        case .integrityMismatch: "Ce fichier est illisible : son intégrité n’a pas pu être vérifiée."
         case .randomnessUnavailable, .cipherUnavailable: "Le chiffrement de cette pièce jointe est indisponible sur cet appareil."
         }
     }

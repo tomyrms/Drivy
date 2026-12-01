@@ -270,21 +270,12 @@ struct MessagingThreadMediaAttachmentView: View {
             .accessibilityIdentifier("messaging.media.opening")
         case .failed(let failure)?:
             VStack(alignment: mine ? .trailing : .leading, spacing: DrivySpacing.xxs) {
-                Text(failure.message).font(.footnote).foregroundStyle(DrivyTheme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Échec sous la pièce : note d'erreur et relance communes (DESIGN, États).
+                DrivyActionNote(text: failure.message, isError: true)
+                    .frame(maxWidth: MessagingMediaBubbleGeometry.maximumWidth)
                     .accessibilityIdentifier("messaging.media.open.error")
                 if failure.canRetry {
-                    Button {
-                        Task { await thread.openMedia(wire) }
-                    } label: {
-                        Text("Réessayer")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, DrivySpacing.s)
-                            .frame(minHeight: DrivyLayout.tapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(DrivyTheme.accent)
+                    DrivyRetryButton { Task { await thread.openMedia(wire) } }
                         .accessibilityLabel(MessagingMediaActionText.openRetry)
                         .accessibilityIdentifier("messaging.media.open.retry")
                 }

@@ -415,8 +415,9 @@ final class MessagingFeatureCheckUITests: XCTestCase {
         let row = list.buttons["Léa Fixture"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.swipeLeft()
-        let remove = app.buttons["Retirer"]
-        XCTAssertTrue(remove.waitForExistence(timeout: 3), "Action de balayage Retirer")
+        // Même libellé au balayage, au menu et dans le profil (audit du 02/12, P3).
+        let remove = app.buttons["Retirer du général"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 3), "Action de balayage Retirer du général")
         remove.tap()
         let confirm = app.buttons.matching(identifier: "messaging.members.confirmRemove").firstMatch
         let byLabel = app.buttons["Retirer Léa Fixture"]

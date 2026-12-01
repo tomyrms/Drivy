@@ -143,20 +143,17 @@ struct MessagingInboxView: View {
             .listRowBackground(DrivyTheme.surface)
             if let error = workspace.error {
                 Section {
-                    VStack(alignment: .leading, spacing: DrivySpacing.s) {
-                        Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(DrivyTheme.text)
-                        Button("Réessayer") { Task { await reload() } }
-                            .frame(minHeight: DrivyLayout.tapTarget)
-                    }
-                    .accessibilityIdentifier("messaging.error")
+                    SchoolErrorNotice(message: error.message, retry: { Task { await reload() } },
+                                      retryIdentifier: "messaging.error.retry")
+                        .accessibilityIdentifier("messaging.error")
+                        .drivyClearRow()
                 }
             }
             if let failure = notificationFailure {
                 Section {
-                    Label(failure, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(DrivyTheme.text)
+                    SchoolErrorNotice(message: failure)
                         .accessibilityIdentifier("messaging.notification.refused")
+                        .drivyClearRow()
                 }
             }
             if reports.availability == .available {
@@ -281,8 +278,7 @@ struct MessagingInboxView: View {
                 if let peer = item.peerPersonID { await workspace.loadPhoto(peer) }
             }
             .buttonStyle(.plain)
-            .listRowBackground(route?.id == item.id && horizontalSizeClass == .regular
-                ? DrivyTheme.accent.opacity(0.12) : DrivyTheme.surface)
+            .drivyPlainRows(isSelected: route?.id == item.id && horizontalSizeClass == .regular)
             .accessibilityIdentifier(item.kind == .schoolGeneral ? "messaging.general.open" : "messaging.conversation.\(item.id)")
         }
     }
@@ -426,14 +422,19 @@ private struct MessagingInboxRow: View {
     let muted: Bool
     let photo: Data?
     let isGeneral: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Aux tailles d’accessibilité : sans avatar, date sous le nom, texte non tronqué (DESIGN, Layout).
+        let large = typeSize.isAccessibilitySize
+        let header = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: DrivySpacing.xxs))
+                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: DrivySpacing.xs))
         HStack(alignment: .center, spacing: DrivySpacing.m) {
-            avatar
+            if !large { avatar }
             VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
-                HStack(alignment: .firstTextBaseline, spacing: DrivySpacing.xs) {
-                    Text(title).font(.headline).foregroundStyle(DrivyTheme.text).lineLimit(1)
-                    Spacer(minLength: DrivySpacing.xs)
+                header {
+                    Text(title).font(.headline).foregroundStyle(DrivyTheme.text).lineLimit(large ? nil : 1)
+                    if !large { Spacer(minLength: DrivySpacing.xs) }
                     if let date = preview?.date {
                         Text(MessagingInboxDate.compact(date))
                             .font(.caption)
@@ -444,7 +445,7 @@ private struct MessagingInboxRow: View {
                     Text(previewText)
                         .font(.subheadline)
                         .foregroundStyle(DrivyTheme.muted)
-                        .lineLimit(2)
+                        .lineLimit(large ? 4 : 2)
                     Spacer(minLength: DrivySpacing.xs)
                     if muted {
                         Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(DrivyTheme.muted)
@@ -454,7 +455,7 @@ private struct MessagingInboxRow: View {
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
                             .foregroundStyle(muted ? DrivyTheme.text : DrivyTheme.onAccent)
-                            .padding(.horizontal, 6)
+                            .padding(.horizontal, DrivySpacing.xs)
                             .frame(minWidth: 20, minHeight: 20)
                             .background(muted ? DrivyTheme.surfaceMuted : DrivyTheme.accentFill, in: Capsule())
                     } else if unread == nil {
@@ -478,7 +479,7 @@ private struct MessagingInboxRow: View {
                 .font(.subheadline)
                 .foregroundStyle(DrivyTheme.accent)
                 .frame(width: 48, height: 48)
-                .background(DrivyTheme.accent.opacity(0.14), in: Circle())
+                .background(DrivyTheme.accentSoft, in: Circle())
         } else {
             DrivyAvatar(name: title, size: 48, photo: photo)
         }
@@ -578,7 +579,7 @@ private struct MessagingContactPicker: View {
                 if !loaded {
                     DrivyLoadingState(title: "Chargement des contacts…")
                 } else if workspace.contacts.isEmpty, let error = workspace.error {
-                    SchoolErrorNotice(message: error.localizedDescription, retry: { loaded = false; Task { await load() } })
+                    SchoolErrorNotice(message: error.message, retry: { loaded = false; Task { await load() } })
                 } else if query.isEmpty {
                     DrivyEmptyState(title: "Aucun contact", symbol: "person.crop.circle.badge.questionmark")
                 } else {
