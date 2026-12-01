@@ -1,3 +1,14 @@
+## 1er décembre 2026 — R01-T06 : règlements manuels et soldes par école (#458)
+
+- La saisie, l'affectation, la correction et la régularisation des règlements étaient déjà sur `master`. Ce lot qualifie chaque critère sur PostgreSQL et corrige un écart : un règlement qui solde ferme aussitôt les alertes de retard de la facture, sans attendre le passage planifié (migration `20261201_platform_payment_settlement_alerts.sql`). [Preuves par critère](reglements-20261118.md#qualification-du-1er-décembre-2026-458).
+- Qualifiés :
+  - double clic, réponse perdue rejouée et deux opérateurs sur le même virement ;
+  - ni le PDF, ni le QR, ni l'envoi, ni une déclaration de l'école ne règle une facture ;
+  - règlement et passage de relance simultanés, dans les deux ordres, sans suspension tardive ;
+  - mêmes chiffres dans la console, l'espace de l'école et le tableau de bord.
+- Exécuté sur le poste avec PostgreSQL 17 : suites concernées 108 sur 108 (cinq passes), suite API complète, typage et builds API et web, suite web. Restent 6 échecs d'environnement côté API (Mailpit, `psql`, Node 24) et un côté web (`playwright-core`), que la CI fournit.
+- Reste : aucun encaissement ni rapprochement bancaire réel, et l'interface n'a pas été ouverte dans un navigateur. Une annulation qui remet une facture en retard rouvre ses alertes au passage suivant. Rien n'est déployé.
+
 ## 1er décembre 2026 — Connexion iOS d'un compte à finaliser (#505)
 
 - Branche `tomyrms/drivy-505-ios-mdp-temporaire`, issue de `master` (0fd00950). Rien déployé, homelab non touché, aucun envoi d'e-mail. Note : `docs/implementation/connexion-ios-action-requise-505.md`.

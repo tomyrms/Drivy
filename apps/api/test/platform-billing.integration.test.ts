@@ -751,7 +751,7 @@ describe('garde-fous de la base', () => {
   });
 });
 
-// --- Règlements (R01-T06, #458). Écrit sans être exécuté. Références et notes synthétiques. ---------------------------------------
+// --- Règlements (R01-T06, #458). Exécutés sur PostgreSQL ; qualification en fin de fichier. Références et notes synthétiques. ------
 const paymentInput = (patch: Record<string, unknown> = {}) => ({
   amount: 10_000, currency: 'CHF', receivedOn: today(), method: 'BANK_TRANSFER', reference: null, note: null, allocations: [], spread: false, confirmDuplicate: false, ...patch,
 });
@@ -1362,5 +1362,86 @@ describe('documents et envois : garde-fous', () => {
       const row = (await pool.query<{ value: string }>('SELECT drivy.platform_qr_text($1) AS value', [value])).rows[0]!;
       expect(row.value, value).toBe(qrText(value));
     }
+  });
+});
+
+// --- Qualification #458 (R01-T06) : double clic, réponse perdue, et ce qui ne règle jamais une facture. -----------------------------
+describe('règlements : qualification #458', () => {
+  const paymentIds = (reply: Reply) => reply.json().data.payments.map((item: { id: string }) => item.id).sort();
+
+  it('double clic, réponse perdue puis rejouée, deux opérateurs à jour : un seul règlement confirmé', async () => {
+    await setIssuer();
+    const { clientId, initial, period } = await invoicedClient();
+    const url = `/v1/platform/clients/${clientId}/payments`;
+    const body = { operationId: randomUUID(), ...paymentInput({ amount: 15_000, reference: 'VIR-458-001', allocations: [{ invoiceId: initial.id, amount: 15_000 }] }) };
+    const version = (await billing(clientId)).version;
+
+    // Double clic : la même opération part deux fois au même instant ; la seconde attend la première puis rend son reçu.
+    const clicks = await Promise.all([call(A, 'POST', url, { body, version }), call(A, 'POST', url, { body, version })]);
+    expect(clicks.map(reply => reply.statusCode), clicks.map(reply => reply.body).join('\n')).toEqual([201, 201]);
+    expect(paymentIds(clicks[1]!)).toEqual(paymentIds(clicks[0]!));
+    expect(await count('platform_payment')).toBe(1);
+    expect(await count('platform_payment_allocation')).toBe(1);
+    expect(await journal('RECORD_PAYMENT')).toHaveLength(1);
+
+    // Réseau interrompu : la réponse n'arrive pas, la fiche change entre-temps, puis l'interface renvoie la même opération sous l'ancienne version.
+    await paid(clientId, { amount: 2_000 }, B);
+    const retried = await call(A, 'POST', url, { body, version });
+    expect(retried.statusCode, retried.body).toBe(201);
+    expect(paymentIds(retried)).toEqual(paymentIds(clicks[0]!));
+    expect(await count('platform_payment', 'amount=15000')).toBe(1);
+    expectProblem(await call(A, 'POST', url, { body: { ...body, amount: 16_000, allocations: [] }, version }), 409, 'IDEMPOTENCY_MISMATCH');
+    expect(await count('platform_payment')).toBe(2);
+
+    // Deux opérateurs saisissent le même virement, chacun sur une fiche à jour : le second voit le doublon probable et rien n'est écrit.
+    const transfer = { amount: 9_900, reference: 'VIR-458-002', allocations: [{ invoiceId: period.id, amount: 9_900 }] };
+    await paid(clientId, transfer, A);
+    expectProblem(await bill(clientId, '/payments', paymentInput(transfer), undefined, B), 409, 'PAYMENT_POSSIBLE_DUPLICATE');
+    expect(await count('platform_payment', 'amount=9900')).toBe(1);
+    expect(await journal('RECORD_PAYMENT')).toHaveLength(3);
+    const view = await billing(clientId);
+    expect(invoiceOf(view, initial.id).settlement).toMatchObject({ allocated: 15_000, balance: 25_000, state: 'PARTIAL' });
+    expect(invoiceOf(view, period.id).settlement).toMatchObject({ allocated: 9_900, balance: 0, state: 'PAID' });
+    expect(view.debt).toMatchObject({ outstanding: 25_000, unallocated: 2_000 });
+  });
+
+  it('PDF et QR téléchargés, envoi accepté, déclaration de l’école acceptée : la facture reste due, aucun règlement', async () => {
+    await setIssuer({ ...issuerFields, iban: 'CH44 3199 9123 0008 8901 2' });
+    const { clientId, initial } = await invoicedClient();
+    expect((await generated(clientId, initial.id)).documents[0]).toMatchObject({ paymentMode: 'QR', amount: 40_000 });
+    expect((await download(clientId, initial.id)).statusCode).toBe(200);
+    const schoolCopy = await call('demo-admin', 'GET', `/v1/schools/${id.schoolA}/subscription/invoices/${initial.id}/document`);
+    expect(schoolCopy.statusCode, schoolCopy.body.slice(0, 200)).toBe(200);
+    await queued(clientId, initial.id);
+    expect(await deliverOneInvoice(pool, billingMail, smtp().factory)).toBe(true);
+
+    const declared = await call('demo-admin', 'POST', `/v1/schools/${id.schoolA}/subscription/requests`,
+      { body: { operationId: randomUUID(), kind: 'REGULARIZATION', details: 'Nous avons payé cette facture par virement.' } });
+    expect(declared.statusCode, declared.body).toBe(201);
+    await commercial(clientId, `/requests/${declared.json().data.id}/decision`, { status: 'ACCEPTED', effectiveOn: today(), response: 'Virement à rapprocher.' });
+
+    const view = await billing(clientId);
+    expect(invoiceOf(view, initial.id)).toMatchObject({ balance: 40_000, settlement: { state: 'UNPAID', allocated: 0 }, allocations: [] });
+    expect(view.debt).toMatchObject({ outstanding: 49_900, unallocated: 0 });
+    expect(view.payments).toEqual([]);
+    expect(await count('platform_payment')).toBe(0);
+    expect(await count('platform_payment_allocation')).toBe(0);
+    expect(await count('platform_payment_regularization')).toBe(0);
+    const school = (await call('demo-admin', 'GET', `/v1/schools/${id.schoolA}/subscription`)).json().data;
+    expect(school.invoices.find((item: { id: string }) => item.id === initial.id).settlement).toMatchObject({ state: 'UNPAID', balance: 40_000 });
+    expect(school.payments).toEqual([]);
+    expect(school.debt).toMatchObject({ outstanding: 49_900 });
+
+    // Seul un opérateur de plateforme confirme un règlement : ni l'école par l'API, ni l'application sans opérateur dans la base.
+    expectProblem(await call('demo-admin', 'POST', `/v1/platform/clients/${clientId}/payments`,
+      { body: { operationId: randomUUID(), ...paymentInput({ amount: 40_000 }) }, version: view.version }), 403, 'PLATFORM_OPERATOR_REQUIRED');
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN'); await db.query('SET LOCAL ROLE drivy_app');
+      await db.query("SELECT set_config('app.issuer',$1,true), set_config('app.subject',$2,true)", [issuer, 'demo-admin']);
+      await expect(db.query(`SELECT drivy.platform_payment_record($1,$2,40000,'CHF',$3::date,'BANK_TRANSFER',null,null,'[]'::jsonb,false,false)`,
+        [randomUUID(), clientId, today()])).rejects.toThrow(/platform_operator_required/);
+    } finally { await db.query('ROLLBACK'); db.release(); }
+    expect(await count('platform_payment')).toBe(0);
   });
 });
