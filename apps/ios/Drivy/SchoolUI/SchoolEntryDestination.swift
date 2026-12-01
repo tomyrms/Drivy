@@ -18,6 +18,9 @@ enum SchoolEntryDestination: Equatable {
         }
     }
 
+    /// L’abonnement et les factures (#460) : l’administration seule, quel que soit l’état de l’école. Le serveur relit le même droit.
+    static func showsSubscription(roles: [String]) -> Bool { roles.contains("ADMIN") }
+
     static func allowsPersonalOnboarding(schoolStatus: String?, roles: [String]) -> Bool {
         personalOnboardingKind(schoolStatus: schoolStatus, roles: roles) != nil
     }

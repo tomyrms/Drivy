@@ -12,7 +12,7 @@ import { freshDatabase, issuer, prepareSchool, seedPlatformOperator } from './su
 
 /**
  * R01-T08 (#460) sur PostgreSQL réelle : espace abonnement de l'école, demandes et résiliation, révision opérateur, documents, avis.
- * Écrit sans être exécuté (règle du porteur : aucun test avant la fin de l'epic). Jeu d'essai synthétique, aucun montant ni identité réels.
+ * Exécuté sur PostgreSQL réelle le 1er décembre 2026 (#460). Jeu d’essai synthétique, aucun montant ni identité réels.
  * Jeton de recette : `Bearer <sujet>`. `demo-admin` est responsable de l'école A ; `demo-instructor` est moniteur en A et responsable en B.
  */
 let pool: Pool, app: ReturnType<typeof buildApp>;
@@ -451,5 +451,73 @@ describe('garde-fous', () => {
       { ...invoice, id: randomUUID(), dueOn: '2026-12-05', settlement: { ...settlement, state: 'PAID', balance: 0, overdue: false } },
     ] });
     expect(view.nextDueOn).toBe('2026-12-10');
+  });
+});
+
+describe('droits conservés', () => {
+  it('une école suspendue consulte et télécharge ses factures, joint Drivy et demande une régularisation sans lever la suspension', async () => {
+    const { clientId, invoice } = await initialInvoice();
+    const content = await storedDocument(clientId, invoice.id);
+    const version = (await call(A, 'GET', `/v1/platform/clients/${clientId}/dunning`)).json().data.version as number;
+    const suspended = await call(A, 'POST', `/v1/platform/clients/${clientId}/dunning/suspensions`,
+      { body: { operationId: randomUUID(), cause: 'MANUAL', reason: 'Décision de recette' }, version });
+    expect(suspended.statusCode, suspended.body).toBe(201);
+
+    const seen = await subscription();
+    expect(seen.restriction).toMatchObject({ reason: 'SUSPENDED' });
+    expect(seen.dunning).toMatchObject({ suspended: true, causes: ['MANUAL'] });
+    expect(seen.invoices.map((item: { id: string }) => item.id)).toEqual([invoice.id]);
+    expect(seen.contact).toMatchObject({ email: 'facturation@example.invalid' });
+    expect((await school('demo-admin', 'GET', documentUrl(invoice.id))).rawPayload.equals(content)).toBe(true);
+
+    const request = await sent({ kind: 'REGULARIZATION', details: 'Reprendre le paiement' });
+    expect(request.status).toBe('RECEIVED');
+    expect((await withdraw(request.id, 1)).statusCode).toBe(200);
+    expect((await school('demo-admin', 'POST', '/subscription/notices/read', { body: { operationId: randomUUID() } })).statusCode).toBe(200);
+    // Aucune de ces actions de l'école ne lève la suspension : seule une décision opérateur ou un règlement confirmé le fait.
+    expect(await count('platform_commercial_suspension', `client_id='${clientId}' AND status='ACTIVE'`)).toBe(1);
+    expect((await subscription()).restriction).toMatchObject({ reason: 'SUSPENDED' });
+    expectProblem(await school('demo-alice', 'GET', documentUrl(invoice.id)), 403, 'COMMERCIAL_ACCESS_REQUIRED');
+  });
+
+  it('un essai terminé garde le contact et les demandes, sans se rouvrir', async () => {
+    const clientId = await schoolClient();
+    await offerInForce(clientId);
+    const started = await command(clientId, '/trial/start', { startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 10 * 86_400_000).toISOString() });
+    expect(started.statusCode, started.body).toBe(201);
+    expect((await command(clientId, '/trial/end', { reason: 'Fin convenue' })).statusCode).toBe(201);
+    const ended = await subscription();
+    expect(ended).toMatchObject({ lifecycle: 'TRIAL_EXPIRED', trial: { endsAt: expect.any(String) } });
+    expect(ended.restriction).not.toBeNull();
+    const request = await sent({ kind: 'REGULARIZATION', details: 'Souscrire après l’essai' });
+    expect((await sent({ kind: 'OFFER_CHANGE', modules: ['MESSAGING'] })).status).toBe('RECEIVED');
+    const after = await subscription();
+    expect(after).toMatchObject({ lifecycle: 'TRIAL_EXPIRED', paidStartsOn: null });
+    expect(after.restriction).toEqual(ended.restriction);
+    expect(after.requests.map((item: { id: string }) => item.id)).toContain(request.id);
+    expect(await count('platform_paid_start', `client_id='${clientId}'`)).toBe(0);
+  });
+});
+
+describe('réponse perdue', () => {
+  it('le reçu de la commande se relit par son auteur et désigne la demande créée ; le rejeu ne crée rien de plus', async () => {
+    await schoolClient();
+    const operationId = randomUUID();
+    const body = { kind: 'TERMINATION', desiredOn: addDays(today(), 30) };
+    const created = await ask(body, 'demo-admin', operationId);
+    expect(created.statusCode, created.body).toBe(201);
+    const receipt = await school('demo-admin', 'GET', `/operations/${operationId}`);
+    expect(receipt.statusCode, receipt.body).toBe(200);
+    expect(receipt.json().data).toMatchObject({ operationId, commandType: 'CREATE_SUBSCRIPTION_REQUEST', resourceType: 'SubscriptionRequest',
+      resourceId: created.json().data.id, resourceVersion: 1 });
+    expect((await ask(body, 'demo-admin', operationId)).json().data.id).toBe(created.json().data.id);
+    expect(await count('platform_commercial_request')).toBe(1);
+
+    const withdrawal = randomUUID();
+    expect((await withdraw(created.json().data.id, 1, withdrawal)).statusCode).toBe(200);
+    expect((await school('demo-admin', 'GET', `/operations/${withdrawal}`)).json().data).toMatchObject({ commandType: 'WITHDRAW_SUBSCRIPTION_REQUEST', resourceVersion: 2 });
+    // Un reçu n'appartient qu'à son auteur : un autre compte de l'école n'apprend rien.
+    expectProblem(await school('demo-alice', 'GET', `/operations/${operationId}`), 404, 'NOT_FOUND');
+    expectProblem(await school('demo-admin', 'GET', `/operations/${randomUUID()}`), 404, 'NOT_FOUND');
   });
 });

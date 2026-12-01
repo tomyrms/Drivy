@@ -1,7 +1,14 @@
-/** #456 : contrat commercial depuis les écrans réels, BFF, API et PostgreSQL isolés. Données synthétiques uniquement. */
+/**
+ * #456 : contrat commercial depuis les écrans réels, BFF, API et PostgreSQL isolés. #460 : l'espace abonnement de l'école y est vérifié
+ * de bout en bout (facture et téléchargement, échec de téléchargement, demande de l'école refusée, réponse perdue reprise par le reçu, retrait).
+ * Données synthétiques uniquement.
+ */
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Pool } from 'pg';
 import type { Page } from '../../infra/dev/browser.js';
+import { chfAmount, civilLabel, instantDayLabel, invoiceFileName } from '../../apps/web/client/subscription-model.js';
 
 export async function verifyPlatformCommercial(options: {
   origin: string; administration: Pool; operatorPage: Page; schoolPage: Page; schoolId: string; artifactDirectory: string;
@@ -30,12 +37,35 @@ export async function verifyPlatformCommercial(options: {
     await panel.waitFor();
   };
   const operatorState = (expected: string) => panel.locator(':scope > .platform-summary > strong').filter({ hasText: expected }).waitFor();
+  const fact = (label: string) => schoolPage.locator('.subscription-statement > div').filter({ has: schoolPage.getByText(label, { exact: true }) }).locator('dd');
+  let invoiced = false;
   const schoolState = async (expected: string) => {
     await schoolPage.goto(`${origin}/app/gestion/${schoolId}/abonnement`);
     await schoolPage.getByRole('heading', { name: 'Abonnement', exact: true }).waitFor();
     await schoolPage.locator('.subscription-head').getByText(expected, { exact: true }).waitFor();
-    await schoolPage.getByText('Aucune facture', { exact: true }).waitFor();
+    if (!invoiced) await schoolPage.getByText('Aucune facture', { exact: true }).waitFor();
   };
+  /** Commandes de facturation de l'opérateur par son BFF, sous sa session et son jeton anti-CSRF : mêmes routes que la console. */
+  const operator = async (path: string, body?: Record<string, unknown>) => {
+    const request = page.context().request;
+    if (!body) {
+      const read = await request.get(`${origin}/app/bff/${path}`);
+      assert(read.ok(), `Lecture opérateur ${path.replace(/[0-9a-f-]{36}/g, ':id')} acceptée`);
+      return (await read.json()).data;
+    }
+    const session = await (await request.get(`${origin}/app/bff/session`)).json() as { csrfToken: string };
+    const written = await request.post(`${origin}/app/bff/${path}`, { headers: { Origin: origin, 'X-CSRF-Token': session.csrfToken }, data: { operationId: randomUUID(), ...body } });
+    if (!written.ok()) {
+      // Seul le code du problème est rapporté : il ne porte ni identité, ni montant, ni secret.
+      const problem = await written.json().catch(() => null) as { code?: unknown } | null;
+      setStage(`commande opérateur ${path.replace(/[0-9a-f-]{36}/g, ':id')} refusée (${written.status()} ${typeof problem?.code === 'string' ? problem.code : 'sans code'})`);
+      throw new Error('OPERATOR_COMMAND_REFUSED');
+    }
+    return (await written.json()).data;
+  };
+  const compact = (value: string | null) => (value ?? '').replace(/\s+/g, '');
+  const requests = (kind: string) => administration.query('SELECT status,source FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind=$2', [clientId, kind]).then(result => result.rows);
+  const rights = async () => [await count('platform_offer_assignment'), await count('platform_module_adjustment')].join('/');
 
   step('conditions incomplètes puis complètes depuis le formulaire');
   await open();
@@ -63,9 +93,10 @@ export async function verifyPlatformCommercial(options: {
   await submit('Accorder l’essai');
   await operatorState('Essai');
   await schoolState('Essai');
-  const trial = (await administration.query(`SELECT t.starts_at, s.completed_at AS activated_at FROM drivy.platform_trial_change t
+  const trial = (await administration.query(`SELECT t.starts_at, t.ends_at, s.completed_at AS activated_at FROM drivy.platform_trial_change t
     JOIN drivy.platform_client c ON c.id=t.client_id JOIN drivy.school_setup s ON s.school_id=c.school_id WHERE t.client_id=$1 AND t.kind='START'`, [clientId])).rows[0];
   assert(trial.starts_at.getTime() === trial.activated_at.getTime(), 'L’essai reprend exactement l’activation proposée');
+  assert(compact(await fact('Fin de l’essai').textContent()) === compact(instantDayLabel(trial.ends_at.toISOString())), 'L’école lit la date de fin d’essai du contrat');
   await panel.getByRole('button', { name: 'Terminer l’essai', exact: true }).click();
   await dialog.getByLabel('Motif', { exact: true }).fill('Fin convenue pour la recette');
   await submit('Terminer l’essai');
@@ -93,10 +124,105 @@ export async function verifyPlatformCommercial(options: {
   await dialog.getByLabel('Durée de la remise (mois)', { exact: true }).fill('');
   await submit('Enregistrer la version');
   await panel.getByRole('group', { name: 'Conditions prévues', exact: true }).waitFor();
-  assert((await administration.query('SELECT recurring_discount_months FROM drivy.platform_commercial_terms WHERE client_id=$1 ORDER BY sequence DESC LIMIT 1', [clientId])).rows[0].recurring_discount_months === null,
+  const scheduled = (await administration.query('SELECT effective_from::text, recurring_discount_months FROM drivy.platform_commercial_terms WHERE client_id=$1 ORDER BY sequence DESC LIMIT 1', [clientId])).rows[0];
+  assert(scheduled.recurring_discount_months === null,
     'Une remise permanente est configurable depuis la console');
 
+  step('facture émise par l’opérateur, retrouvée et téléchargée par l’école');
+  const fiche = await operator(`platform/clients/${clientId}`);
+  // Une fiche ouverte par un code n'a pas encore de nom de facturation : l'émission l'exige avec l'adresse complète.
+  await operator(`platform/clients/${clientId}/update`, { version: fiche.version, ...(fiche.displayName ? {} : { displayName: 'Auto-école Recette' }),
+    billingStreet: 'Rue de la Recette 1', billingPostalCode: '1200', billingCity: 'Genève', billingCountry: 'CH' });
+  const issuerSettings = await operator('platform/billing/issuer');
+  await operator('platform/billing/issuer', { version: issuerSettings.version, legalName: 'Drivy Recette Sàrl', street: 'Rue de l’Exemple', buildingNumber: '1', accountHolder: null,
+    postalCode: '1000', city: 'Lausanne', country: 'CH', email: 'facturation@example.invalid', iban: 'CH9300762011623852957', taxMode: 'NONE', vatNumber: null,
+    taxRateBp: null, pricesIncludeTax: null, taxNote: 'TVA non applicable' });
+  let billing = await operator(`platform/clients/${clientId}/billing`);
+  billing = await operator(`platform/clients/${clientId}/invoices`, { version: billing.version, kind: 'INITIAL' });
+  const draftId = (billing.invoices as { id: string; status: string }[]).find(item => item.status === 'DRAFT')?.id;
+  assert(draftId, 'L’opérateur prépare la facture du montant initial');
+  billing = await operator(`platform/clients/${clientId}/invoices/${draftId}/issue`, { version: billing.version, confirm: true });
+  await operator(`platform/clients/${clientId}/invoices/${draftId}/document`, { version: billing.version });
+  const issued = (await administration.query('SELECT number,total,kind,due_on::text AS due_on FROM drivy.platform_invoice WHERE id=$1', [draftId])).rows[0] as { number: string; total: number; kind: 'INITIAL'; due_on: string };
+  assert(issued.number && issued.total === 40_000, 'La facture initiale émise porte le montant initial moins sa remise');
+  invoiced = true;
+  await schoolState('Abonnement actif');
+  const invoiceRow = schoolPage.locator('.subscription-invoices > li').filter({ hasText: issued.number });
+  await invoiceRow.waitFor();
+  assert(compact(await invoiceRow.locator('.subscription-invoice-amount strong').textContent()) === compact(chfAmount(issued.total))
+    && compact(await fact('Solde dû').textContent()) === compact(chfAmount(issued.total))
+    && compact(await fact('Prochaine échéance').textContent()) === compact(civilLabel(issued.due_on))
+    && compact(await fact('Montant initial').textContent()).startsWith(compact(chfAmount(40_000))),
+  'L’école lit la facture, le solde dû et l’échéance tels qu’émis');
+  assert(compact(await fact('Mensualité').textContent()) === compact(`${chfAmount(9_900)} ${chfAmount(9_000)} sur les 2 premières périodes`),
+    'La mensualité contractuelle et le tarif des deux premières périodes sont lisibles séparément');
+  await schoolPage.getByText(`Nouvelles conditions dès le ${civilLabel(scheduled.effective_from)}`, { exact: true }).waitFor();
+  const futureMonthly = schoolPage.locator('.subscription-side .subscription-details > div')
+    .filter({ has: schoolPage.getByText('Mensualité', { exact: true }) }).locator('dd');
+  assert(compact(await futureMonthly.textContent()).startsWith(compact(chfAmount(9_000))),
+    'L’école lit le tarif programmé et sa date d’effet');
+  // Un échec du relais ne produit aucun fichier : le message reste sur la ligne, et le même bouton réessaie.
+  const download = schoolPage.getByRole('button', { name: `Télécharger ${invoiceFileName(issued)}`, exact: true });
+  await schoolPage.route('**/subscription/invoices/*/document', route => route.fulfill({ status: 503, contentType: 'application/problem+json',
+    body: JSON.stringify({ status: 503, code: 'API_UNAVAILABLE', title: 'Service indisponible' }) }), { times: 1 });
+  await download.click();
+  await invoiceRow.getByRole('alert').filter({ hasText: 'Le document n’a pas pu être téléchargé. Réessayez.' }).waitFor();
+  const [file] = await Promise.all([schoolPage.waitForEvent('download'), download.click()]);
+  const bytes = await readFile(await file.path());
+  assert(file.suggestedFilename() === invoiceFileName(issued) && bytes.subarray(0, 5).toString('latin1') === '%PDF-'
+    && await invoiceRow.getByRole('alert').count() === 0, 'Après un échec, le même bouton télécharge le PDF conservé de la facture');
+  await schoolPage.screenshot({ path: resolve(artifactDirectory, '22-subscription-desktop-synthetic.png'), fullPage: true });
+
+  step('demande de changement d’offre de l’école, sans effet avant décision, puis refusée');
+  const rightsBefore = await rights();
+  await schoolPage.getByRole('button', { name: 'Changer d’offre', exact: true }).click();
+  await schoolPage.getByRole('dialog').getByText('Cours collectifs', { exact: true }).click();
+  await schoolPage.getByRole('dialog').getByRole('button', { name: 'Envoyer la demande', exact: true }).click();
+  await schoolPage.getByRole('dialog').waitFor({ state: 'hidden' });
+  await schoolPage.getByText('Demande reçue par Drivy.', { exact: true }).waitFor();
+  assert(JSON.stringify(await requests('OFFER_CHANGE')) === JSON.stringify([{ status: 'RECEIVED', source: 'SCHOOL' }]) && await rights() === rightsBefore,
+    'La demande de l’école est reçue une fois, sans attribution d’offre ni ajustement de modules');
+  await open();
+  await panel.getByRole('button', { name: 'Traiter la demande : Changement d’offre', exact: true }).click();
+  await dialog.getByLabel('Décision', { exact: true }).click();
+  await page.getByRole('option', { name: 'Refuser', exact: true }).click();
+  await dialog.getByLabel('Réponse', { exact: true }).fill('Offre inchangée pour la recette.');
+  await submit('Enregistrer la décision');
+  await schoolState('Abonnement actif');
+  await schoolPage.locator('.subscription-history > summary').click();
+  const refusedItem = schoolPage.locator('.subscription-history .subscription-requests > li').filter({ hasText: 'Changement d’offre' });
+  await refusedItem.getByText('Drivy : Offre inchangée pour la recette.', { exact: true }).waitFor();
+  assert(await refusedItem.getByText('Refusée', { exact: true }).count() === 1 && await rights() === rightsBefore,
+    'Le refus et sa réponse sont lus par l’école ; ses droits restent ceux d’avant la demande');
+
+  step('réponse perdue, reprise par le reçu, puis retrait par l’école');
+  // La demande arrive à l'API mais sa réponse ne revient pas au navigateur : seul le reçu peut établir le résultat.
+  await schoolPage.route('**/subscription/requests', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await route.fetch();
+    return route.abort('failed');
+  }, { times: 1 });
+  await schoolPage.getByRole('button', { name: 'Régularisation', exact: true }).click();
+  await schoolPage.getByRole('dialog').getByLabel('Message', { exact: true }).fill('Question de recette sur le solde.');
+  await schoolPage.getByRole('dialog').getByRole('button', { name: 'Envoyer la demande', exact: true }).click();
+  const verify = schoolPage.getByRole('button', { name: 'Vérifier le résultat', exact: true });
+  await verify.waitFor();
+  assert(JSON.stringify(await requests('REGULARIZATION')) === JSON.stringify([{ status: 'RECEIVED', source: 'SCHOOL' }]),
+    'La demande à la réponse perdue est enregistrée une seule fois par l’API');
+  await verify.click();
+  await schoolPage.getByText('Le résultat de la demande est confirmé.', { exact: true }).waitFor();
+  const regularization = schoolPage.locator('.subscription-requests > li').filter({ hasText: 'Question de recette sur le solde.' });
+  await regularization.getByText('Reçue', { exact: true }).waitFor();
+  assert((await requests('REGULARIZATION')).length === 1, 'Le reçu confirme la demande sans la renvoyer');
+  await schoolPage.getByRole('button', { name: 'Retirer la demande : Régularisation', exact: true }).click();
+  await schoolPage.getByRole('dialog').getByRole('button', { name: 'Retirer', exact: true }).click();
+  await schoolPage.getByText('La demande est retirée.', { exact: true }).waitFor();
+  assert(JSON.stringify(await requests('REGULARIZATION')) === JSON.stringify([{ status: 'WITHDRAWN', source: 'SCHOOL' }]),
+    'L’école retire sa demande tant que Drivy ne l’a pas décidée');
+
   step('demande puis confirmation distinctes de résiliation');
+  // Les demandes et le retrait de l'école ont changé la version du dossier : la console relit la fiche avant d'écrire.
+  await open();
   await panel.getByRole('button', { name: 'Enregistrer une demande', exact: true }).click();
   await dialog.getByLabel('Demande', { exact: true }).click();
   await page.getByRole('option', { name: 'Résiliation', exact: true }).click();
@@ -104,6 +230,10 @@ export async function verifyPlatformCommercial(options: {
   assert((await administration.query("SELECT status,decided_at,effective_on FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind='TERMINATION'", [clientId])).rows[0].status === 'RECEIVED',
     'Enregistrer la demande ne confirme pas la résiliation');
   await schoolState('Abonnement actif');
+  const pendingTermination = schoolPage.locator('.subscription-requests > li').filter({ hasText: 'Résiliation' })
+    .getByText('En attente de confirmation', { exact: true });
+  await pendingTermination.waitFor();
+  assert(await pendingTermination.count() === 1, 'L’école voit sa résiliation « En attente de confirmation » tant que Drivy ne l’a pas confirmée');
   await panel.getByRole('button', { name: 'Traiter la demande : Résiliation', exact: true }).click();
   await dialog.getByLabel('Décision', { exact: true }).click();
   await page.getByRole('option', { name: 'Accepter', exact: true }).click();
@@ -117,6 +247,12 @@ export async function verifyPlatformCommercial(options: {
   // Une demande décidée rejoint l'historique replié de l'espace école ; la réponse s'y lit une fois ouvert.
   await schoolPage.locator('.subscription-history > summary').click();
   await schoolPage.locator('.subscription-history').getByText('Drivy : Fin convenue à cette date.', { exact: true }).waitFor();
+  const confirmed = schoolPage.locator('.subscription-history .subscription-requests > li').filter({ hasText: 'Drivy : Fin convenue à cette date.' });
+  await confirmed.getByText('Confirmée', { exact: true }).waitFor();
+  assert(compact(await confirmed.textContent()).includes(compact(civilLabel(day(2)))),
+    'L’école lit la résiliation confirmée et la date d’effet acceptée');
+  assert(await schoolPage.getByText(`Nouvelles conditions dès le ${civilLabel(scheduled.effective_from)}`, { exact: true }).count() === 0,
+    'Les conditions prévues après la fin du service ne sont plus annoncées');
 
   step('rendu du contrat et de l’espace école, bureau et mobile');
   await page.screenshot({ path: resolve(artifactDirectory, '20-commercial-desktop-synthetic.png'), fullPage: true });

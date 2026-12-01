@@ -4,7 +4,7 @@ import {
   type SchoolSubscription, type SubscriptionInvoice, type SubscriptionRequest,
 } from './subscription-model.js';
 
-/** R01-T08 (#460) : ce que l'écran dit d'une demande et d'une facture. Écrit sans être exécuté (règle du porteur). Données synthétiques. */
+/** R01-T08 (#460) : ce que l'écran dit d'une demande et d'une facture. Exécuté le 1er décembre 2026 (#460). Données synthétiques. */
 const today = '2026-11-22';
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const base: SchoolSubscription = {
