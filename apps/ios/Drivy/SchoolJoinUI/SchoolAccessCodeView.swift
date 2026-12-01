@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
 
 /// « J’ai un code » : le code (ou le lien reçu), puis la création du compte ; « J’ai déjà un compte »
 /// connecte un compte existant en gardant le code pour la suite.
 struct SchoolAccessCodeView: View {
     @Bindable var model: SchoolAccessWorkspace
+    /// Contrôleur de la scène d’où s’ouvre la page de connexion de l’école (compte à finaliser, #505).
+    var presenter: () -> UIViewController? = { nil }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focus: SchoolAccountFieldID?
@@ -118,7 +121,7 @@ struct SchoolAccessCodeView: View {
 
     private var registerStep: some View {
         VStack(alignment: .leading, spacing: DrivySpacing.m) {
-            if let message = model.errorMessage { SchoolErrorNotice(message: message) }
+            notice
             // Même sous-arbre de champs et même focus pendant une rotation : seule la disposition change.
             let names = typeSize.isAccessibilitySize || namesWidth < minimumNameWidth * 2 + DrivySpacing.s
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: DrivySpacing.m))
@@ -145,9 +148,7 @@ struct SchoolAccessCodeView: View {
 
     private var signInStep: some View {
         VStack(alignment: .leading, spacing: DrivySpacing.m) {
-            if let message = model.errorMessage {
-                SchoolErrorNotice(message: message).accessibilityIdentifier("access-sign-in-error")
-            }
+            notice
             SchoolAccountField(label: "E-mail", text: $model.email, kind: .email, id: .email, focus: $focus,
                                error: checkedSignInFields.contains(.email) ? SchoolSignInValidation.emailIssue(model.email) : nil,
                                identifier: "access-sign-in-email", onSubmit: { focus = .password })
@@ -163,6 +164,23 @@ struct SchoolAccessCodeView: View {
                 .accessibilityIdentifier("access-create-account")
             editCode
         }
+    }
+
+    /// Un compte à finaliser n’est pas une erreur de la personne : une étape l’attend sur la page suivante.
+    @ViewBuilder private var notice: some View {
+        if let message = model.errorMessage {
+            if model.accountSetupRequired {
+                DrivyInlineMessage(text: message, tone: .accent).accessibilityIdentifier("access-sign-in-setup")
+            } else {
+                SchoolErrorNotice(message: message).accessibilityIdentifier("access-sign-in-error")
+            }
+        }
+    }
+
+    private func continueSetup() {
+        guard let presenter = presenter() else { return }
+        focus = nil
+        wait.run { await model.continueAccountSetup(presenting: presenter) }
     }
 
     private var editCode: some View {
@@ -200,6 +218,11 @@ struct SchoolAccessCodeView: View {
         DrivyFormActionBar {
             SchoolWaitLine(monitor: wait, retry: retryInspect)
             switch model.step {
+            case .register where model.accountSetupRequired && !model.isBusy,
+                 .signIn where model.accountSetupRequired && !model.isBusy:
+                Button(action: continueSetup) { Text("Continuer") }
+                    .accessibilityHint("Ouvre la page de connexion de l’école.")
+                    .accessibilityIdentifier("access-continue-setup")
             case .code:
                 Button { wait.run { await model.inspect() } } label: {
                     DrivyBusyLabel(title: "Continuer", busyTitle: busyTitle, isBusy: model.isBusy)

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// Ce qu’il reste à faire, connecté, avec le code saisi avant la connexion.
 struct SchoolAccessOutcome: Equatable {
@@ -28,6 +29,10 @@ struct SchoolAccessOutcome: Equatable {
     private(set) var errorMessage: String?
     private(set) var codeInputError: String?
     private(set) var credentialsRejected = false
+    /// Bon mot de passe, compte à finaliser (#505) : « Continuer » ouvre la page de connexion de l’école ; le code reste gardé.
+    private(set) var accountSetupRequired = false
+    /// Destination et nom de la connexion interrompue (création du compte comprise), repris après la page de l’école.
+    @ObservationIgnored private var setupContinuation: (kind: SchoolAccessKind?, displayName: String?)?
     /// Connecté : la racine ferme la feuille et poursuit avec ce résultat.
     private(set) var outcome: SchoolAccessOutcome?
     /// Connecté : la feuille peut se fermer (avec ou sans suite à donner).
@@ -81,8 +86,8 @@ struct SchoolAccessOutcome: Equatable {
     }
 
     func credentialsDidChange() {
-        guard credentialsRejected, !isBusy else { return }
-        credentialsRejected = false; errorMessage = nil
+        guard credentialsRejected || accountSetupRequired, !isBusy else { return }
+        credentialsRejected = false; accountSetupRequired = false; errorMessage = nil
     }
 
     /// Titre de l’étape de création : ce que le code ouvre.
@@ -153,24 +158,43 @@ struct SchoolAccessOutcome: Equatable {
 
     func show(_ next: Step) {
         guard !isBusy else { return }
-        errorMessage = nil; codeInputError = nil; credentialsRejected = false; password = ""
+        errorMessage = nil; codeInputError = nil; credentialsRejected = false; accountSetupRequired = false; password = ""
         if next == .code { input = nil; preview = nil }
         step = next == .register && input == nil ? .code : next
     }
 
     func prepareRecovery() {
         guard !isBusy else { return }
-        password = ""; errorMessage = nil; credentialsRejected = false
+        password = ""; errorMessage = nil; credentialsRejected = false; accountSetupRequired = false
+    }
+
+    /// « Continuer » d’un compte à finaliser : la page de connexion de l’école fait faire l’étape demandée, puis revient
+    /// connectée ; le code saisi poursuit comme après une connexion par le formulaire. Le mot de passe saisi ici est
+    /// effacé, il n’accompagne pas la page.
+    func continueAccountSetup(presenting: UIViewController) async {
+        guard accountSetupRequired, !isBusy else { return }
+        let request = begin()
+        password = ""
+        let continuation = setupContinuation
+        let connected = await identity.continueAccountSetup(presenting: presenting, email: email)
+        await finish(connected: connected, kind: continuation?.kind ?? preview?.kind, displayName: continuation?.displayName,
+                     request: request)
     }
 
     func invalidate() { generation = UUID(); isBusy = false; password = "" }
 
     private func connect(kind: SchoolAccessKind?, displayName: String?, request: UUID) async {
         let connected = await identity.signIn(email: email.trimmed, password: password)
+        await finish(connected: connected, kind: kind, displayName: displayName, request: request)
+    }
+
+    private func finish(connected: Bool, kind: SchoolAccessKind?, displayName: String?, request: UUID) async {
         guard request == generation else { return }
         isBusy = false
         guard connected else {
             credentialsRejected = identity.signInFailure == .invalidCredentials
+            accountSetupRequired = identity.signInFailure == .accountSetupRequired
+            setupContinuation = accountSetupRequired ? (kind, displayName) : nil
             errorMessage = identity.errorMessage ?? IdentityFailure.unavailable.localizedDescription
             identity.clearError()
             return
@@ -185,7 +209,7 @@ struct SchoolAccessOutcome: Equatable {
     }
 
     private func begin() -> UUID {
-        generation = UUID(); isBusy = true; errorMessage = nil; credentialsRejected = false
+        generation = UUID(); isBusy = true; errorMessage = nil; credentialsRejected = false; accountSetupRequired = false
         return generation
     }
 

@@ -12,6 +12,9 @@ import UIKit
         case opening = "opening-existing-account"
         /// Same server, an account created with the code and no school yet.
         case openingNewAccount = "opening-new-account"
+        /// #505 : signed out; the account's provisional password is refused by the password grant as « not fully set up »,
+        /// a wrong one stays « incorrect », and the provider's page (synthetic) finishes the step and signs in.
+        case accountSetup = "account-setup"
     }
     static let current: SchoolRootEntryFixture? = {
         guard let value = ProcessInfo.processInfo.environment["DRIVY_ROOT_ENTRY_SCENARIO"] else { return nil }
@@ -29,6 +32,8 @@ import UIKit
     private let scenario: Scenario
     /// The opening scenario survives an app restart within one test run; the other scenarios live in memory only.
     private let openingRun: RootEntryOpeningRun?
+    /// The account-setup scenario's provisional password: the test run's random value, never a value written in the repository.
+    private let provisional: String?
     // A fresh membership avoids the real seven-day welcome deferral from a previous UI test.
     private let membershipID = UUID()
     private let personID = UUID()
@@ -48,6 +53,14 @@ import UIKit
         } else {
             openingRun = nil
         }
+        if scenario == .accountSetup {
+            guard let run = ProcessInfo.processInfo.environment["DRIVY_ROOT_ENTRY_RUN"], UUID(uuidString: run) != nil else {
+                preconditionFailure("The account setup scenario needs its run identifier.")
+            }
+            provisional = run
+        } else {
+            provisional = nil
+        }
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(enteredBackground),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
@@ -64,6 +77,15 @@ import UIKit
     }
 
     func makeIdentity() -> IdentitySession {
+        if let provisional {
+            // Signed out; the provider's page answers only for the e-mail typed in the app (its login hint).
+            return IdentitySession(configuration: configuration, vault: RootEntryIdentityVault(),
+                authorizer: RootEntryIdentityAuthorizer(hosted: { [unowned self] hint in
+                    precondition(hint == RootEntryPasswordAuthorizer.email, "The provider's page must be hinted with the typed e-mail.")
+                    return self.syntheticState()
+                }),
+                passwordAuthorizer: RootEntryPasswordAuthorizer(provisional: provisional) { [unowned self] in self.syntheticState() })
+        }
         if let openingRun {
             // Signed out on the first launch; the password sign-in is stored and restored on the next one.
             return IdentitySession(configuration: configuration, vault: RootEntryIdentityVault(openingRun),
@@ -314,6 +336,7 @@ import UIKit
 @MainActor private final class RootEntryIdentityVault: IdentityVault {
     private var data: Data?
     private let run: RootEntryOpeningRun?
+    init() { data = nil; run = nil }
     init(_ data: Data) { self.data = data; run = nil }
     init(_ run: RootEntryOpeningRun) { data = run.identity; self.run = run }
     func read() throws -> Data? { data }
@@ -322,8 +345,15 @@ import UIKit
 }
 
 @MainActor private final class RootEntryIdentityAuthorizer: IdentityAuthorizing {
+    /// The provider's own page, finished at once: only the account-setup scenario opens it.
+    private let hosted: (@MainActor (String?) -> OIDAuthState)?
+    init(hosted: (@MainActor (String?) -> OIDAuthState)? = nil) { self.hosted = hosted }
     func authorize(configuration: AppConfiguration, presenting: UIViewController) async throws -> OIDAuthState {
         preconditionFailure("The root entry fixture must restore its memory-only identity.")
+    }
+    func authorize(configuration: AppConfiguration, presenting: UIViewController, loginHint: String?) async throws -> OIDAuthState {
+        guard let hosted else { preconditionFailure("Only the account setup scenario opens the provider's page.") }
+        return hosted(loginHint)
     }
     func freshToken(for state: OIDAuthState) async throws -> String { "synthetic-test-access" }
     func cancel() {}
@@ -334,9 +364,15 @@ import UIKit
 @MainActor private final class RootEntryPasswordAuthorizer: PasswordAuthorizing {
     static let email = "responsable@example.invalid"
     private let state: @MainActor () -> OIDAuthState
-    init(state: @escaping @MainActor () -> OIDAuthState) { self.state = state }
+    /// Set for the account-setup scenario: the right password is accepted but the account has a step to do first,
+    /// as Keycloak answers it; any other password is refused.
+    private let provisional: String?
+    init(provisional: String? = nil, state: @escaping @MainActor () -> OIDAuthState) { self.provisional = provisional; self.state = state }
     func signIn(email: String, password: String, configuration: AppConfiguration) async throws -> OIDAuthState {
         guard email.lowercased() == Self.email, !password.isEmpty else { throw IdentityFailure.invalidCredentials }
+        if let provisional {
+            throw password == provisional ? IdentityFailure.accountSetupRequired : IdentityFailure.invalidCredentials
+        }
         return state()
     }
 }

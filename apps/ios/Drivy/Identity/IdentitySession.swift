@@ -93,8 +93,24 @@ final class IdentitySession: AccessTokenSource {
     }
 
     func signIn(presenting: UIViewController) async {
-        guard !isWorking, !isAuthenticated else { return }
-        guard let configuration else { errorMessage = IdentityFailure.notConfigured.localizedDescription; return }
+        await hostedSignIn(presenting: presenting, loginHint: nil, setupOnCancel: false)
+    }
+
+    /// Compte à finaliser (#505) : le password grant a reconnu le mot de passe, mais Keycloak exige d’abord une étape
+    /// (mot de passe temporaire à remplacer, profil, e-mail). Sa page de connexion la fait faire, puis revient connectée
+    /// par le même chemin que la connexion par navigateur. Seul l’e-mail préremplit la page ; le mot de passe saisi
+    /// dans l’app n’y va pas. Page fermée sans aller au bout : l’étape reste à finir, « Continuer » reste proposé.
+    /// Rend `true` une fois connecté.
+    @discardableResult
+    func continueAccountSetup(presenting: UIViewController, email: String) async -> Bool {
+        await hostedSignIn(presenting: presenting, loginHint: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                           setupOnCancel: true)
+    }
+
+    @discardableResult
+    private func hostedSignIn(presenting: UIViewController, loginHint: String?, setupOnCancel: Bool) async -> Bool {
+        guard !isWorking, !isAuthenticated else { return isAuthenticated }
+        guard let configuration else { errorMessage = IdentityFailure.notConfigured.localizedDescription; return false }
         generation = UUID()
         authorizer.cancel()
         refreshTask?.cancel()
@@ -109,7 +125,7 @@ final class IdentitySession: AccessTokenSource {
         do {
             try Task.checkCancellation()
             let newState = try await withTaskCancellationHandler {
-                try await authorizer.authorize(configuration: configuration, presenting: presenting)
+                try await authorizer.authorize(configuration: configuration, presenting: presenting, loginHint: loginHint)
             } onCancel: {
                 Task { @MainActor [weak self] in
                     guard let self, self.generation == expected else { return }
@@ -128,9 +144,17 @@ final class IdentitySession: AccessTokenSource {
                                                                configuration: configuration)
             restored = true
             isAuthenticated = true
+            return true
         } catch {
-            guard generation == expected else { return }
-            if !(error is CancellationError) { errorMessage = message(for: error) }
+            guard generation == expected else { return false }
+            if !(error is CancellationError) {
+                signInFailure = error as? IdentityFailure ?? .unavailable
+                errorMessage = message(for: error)
+            } else if setupOnCancel {
+                signInFailure = .accountSetupRequired
+                errorMessage = IdentityFailure.accountSetupRequired.localizedDescription
+            }
+            return false
         }
     }
 

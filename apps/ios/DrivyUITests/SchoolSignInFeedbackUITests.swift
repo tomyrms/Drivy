@@ -33,6 +33,26 @@ import XCTest
         XCTAssertFalse(app.staticTexts["E-mail ou mot de passe incorrect."].exists)
     }
 
+    /// #505 : un compte à finaliser n’est pas une erreur : pas de triangle ni d’« incorrect », mais l’étape et « Continuer ».
+    /// Une autre saisie redemande la connexion.
+    func testAccountSetupIsAStepToFinishNotAnError() {
+        let app = launch("sign-in-setup")
+        let setup = app.descendants(matching: .any)["school-sign-in-setup"]
+        XCTAssertTrue(setup.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Finalise ton compte")).firstMatch.exists,
+                      app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any)["school-sign-in-error"].exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "incorrect")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["school-sign-in-continue"].exists)
+        XCTAssertFalse(app.buttons["school-sign-in"].exists)
+
+        let password = app.secureTextFields["school-sign-in-password"]
+        password.tap(); password.typeText("x")
+        XCTAssertFalse(setup.exists)
+        XCTAssertFalse(app.buttons["school-sign-in-continue"].exists)
+        XCTAssertTrue(app.buttons["school-sign-in"].waitForExistence(timeout: 5))
+    }
+
     func testIncompleteEmailIsExplainedAfterLeavingItsFieldAndClearsWhenCorrected() {
         let app = launch("sign-in")
         let email = app.textFields["school-sign-in-email"]

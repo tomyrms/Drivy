@@ -4,6 +4,9 @@ import Security
 
 enum IdentityFailure: Error, LocalizedError {
     case notConfigured, unavailable, invalidProvider, reauthentication, storage, invalidArchive, differentAccount, invalidCredentials, attempts
+    /// Bon mot de passe, mais le compte a une étape à finir chez le fournisseur (mot de passe temporaire, profil,
+    /// e-mail à vérifier) : ce n’est pas un refus, la suite se fait sur sa page de connexion (#505).
+    case accountSetupRequired
 
     var errorDescription: String? {
         switch self {
@@ -16,6 +19,7 @@ enum IdentityFailure: Error, LocalizedError {
         case .differentAccount: "La confirmation doit être faite avec le même compte. Ta session actuelle est conservée."
         case .invalidCredentials: "E-mail ou mot de passe incorrect."
         case .attempts: "Trop d’essais de connexion. Patiente quelques minutes avant de réessayer."
+        case .accountSetupRequired: "Finalise ton compte : une étape t’attend, par exemple choisir ton propre mot de passe."
         }
     }
 }

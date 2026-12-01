@@ -250,7 +250,7 @@ struct SchoolRootView: View {
     private var accessLayer: some View {
         profileLayer
             .sheet(item: $accessRoute, onDismiss: accessDismissed) { route in
-                SchoolAccessCodeView(model: route.model)
+                SchoolAccessCodeView(model: route.model, presenter: { presenter })
                     .onChange(of: route.model.isFinished) { _, finished in if finished { accessRoute = nil } }
             }
             .sheet(item: $openingRoute, onDismiss: openingDismissed) { route in
@@ -729,7 +729,14 @@ struct SchoolRootView: View {
             joinWithCode: { openAccessCode() },
             clearError: { identity.clearError() },
             recoveryClient: configuration.map { SchoolAccountRecoveryClient(configuration: $0) },
-            credentialsRejected: identity.signInFailure == .invalidCredentials)
+            credentialsRejected: identity.signInFailure == .invalidCredentials,
+            accountSetupRequired: accessRoute == nil && identity.signInFailure == .accountSetupRequired,
+            continueSetup: { email in
+                guard let presenter else { return }
+                onboardingExit.connectionStarted()
+                joinsByCodeAfterSignIn = false
+                Task { await identity.continueAccountSetup(presenting: presenter, email: email) }
+            })
     }
 
     @ViewBuilder

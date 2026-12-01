@@ -12,6 +12,9 @@ struct SchoolSignInLanding: View {
     var clearError: () -> Void = {}
     var recoveryClient: SchoolAccountRecoveryClient? = nil
     var credentialsRejected = false
+    /// Bon mot de passe, compte à finaliser (#505) : « Continuer » ouvre la page de connexion de l’école.
+    var accountSetupRequired = false
+    var continueSetup: (_ email: String) -> Void = { _ in }
     @State private var email = ""
     @State private var password = ""
     @State private var showsRecovery = false
@@ -55,14 +58,21 @@ struct SchoolSignInLanding: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if isConfigured {
                 DrivyStickyActionBar(maxWidth: DrivyLayout.narrowColumn) {
-                    Button(action: submit) {
-                        DrivyBusyLabel(title: "Se connecter", busyTitle: "Connexion…", isBusy: isWorking)
+                    if accountSetupRequired && !isWorking {
+                        Button { focus = nil; continueSetup(email) } label: { Text("Continuer") }
+                            .buttonStyle(DrivyPrimaryButtonStyle())
+                            .accessibilityHint("Ouvre la page de connexion de l’école.")
+                            .accessibilityIdentifier("school-sign-in-continue")
+                    } else {
+                        Button(action: submit) {
+                            DrivyBusyLabel(title: "Se connecter", busyTitle: "Connexion…", isBusy: isWorking)
+                        }
+                        .buttonStyle(DrivyPrimaryButtonStyle())
+                        .disabled(!canSubmit)
+                        .accessibilityHint(isWorking ? "Connexion en cours." : (SchoolSignInValidation.emailIssue(email)
+                            ?? SchoolSignInValidation.passwordIssue(password) ?? ""))
+                        .accessibilityIdentifier("school-sign-in")
                     }
-                    .buttonStyle(DrivyPrimaryButtonStyle())
-                    .disabled(!canSubmit)
-                    .accessibilityHint(isWorking ? "Connexion en cours." : (SchoolSignInValidation.emailIssue(email)
-                        ?? SchoolSignInValidation.passwordIssue(password) ?? ""))
-                    .accessibilityIdentifier("school-sign-in")
                     Button(action: joinWithCode) { Label("J’ai un code", systemImage: "number") }
                         .buttonStyle(DrivySecondaryButtonStyle())
                         .disabled(isWorking)
@@ -70,8 +80,9 @@ struct SchoolSignInLanding: View {
                 }
             }
         }
-        .onChange(of: email) { _, _ in if credentialsRejected { clearError() } }
-        .onChange(of: password) { _, _ in if credentialsRejected { clearError() } }
+        // Une autre saisie redemande la connexion : le refus ou l’étape à finir concernaient la précédente.
+        .onChange(of: email) { _, _ in if credentialsRejected || accountSetupRequired { clearError() } }
+        .onChange(of: password) { _, _ in if credentialsRejected || accountSetupRequired { clearError() } }
         .onChange(of: focus) { previous, _ in
             if let previous { checkedFields.insert(previous) }
         }
@@ -86,8 +97,14 @@ struct SchoolSignInLanding: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: DrivySpacing.m) {
             if !isWorking, let errorMessage {
-                SchoolErrorNotice(message: errorMessage)
-                    .accessibilityIdentifier("school-sign-in-error")
+                if accountSetupRequired {
+                    // Pas une erreur de la personne : une étape l’attend sur la page suivante.
+                    DrivyInlineMessage(text: errorMessage, tone: .accent)
+                        .accessibilityIdentifier("school-sign-in-setup")
+                } else {
+                    SchoolErrorNotice(message: errorMessage)
+                        .accessibilityIdentifier("school-sign-in-error")
+                }
             }
             SchoolAccountField(label: "E-mail", text: $email, kind: .email, id: .email, focus: $focus,
                                error: checkedFields.contains(.email) ? SchoolSignInValidation.emailIssue(email) : nil,
