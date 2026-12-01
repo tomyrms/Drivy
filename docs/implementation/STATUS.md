@@ -1,3 +1,10 @@
+## 1er décembre 2026 — Connexion web d'un compte à finaliser (#501)
+
+- Branche `tomyrms/drivy-501-mdp-temporaire`, issue de `master` (ac82e17e). Rien déployé, homelab non touché. Note : `docs/implementation/connexion-action-requise-501.md`.
+- Un mot de passe temporaire (ou toute action requise Keycloak) n'est plus refusé comme « incorrect » : le BFF répond `ACCOUNT_SETUP_REQUIRED` sans ouvrir de session, le formulaire de `/app`, la création de compte par code et la reconfirmation de la console proposent « Continuer » vers les pages de Keycloak, qui reviennent connecté. Un mauvais mot de passe reste « incorrect ».
+- **Exécuté en local** : typage et build du web, suite web (dont les 11 tests de `account-setup-501.test.tsx` ; seuls échecs, l'échec attendu et deux tests de `pending-recovery-106` faute de `playwright-core` installé), preuve contre Keycloak 26.7.4 avec le realm de production (mot de passe temporaire et profil à compléter de bout en bout).
+- **À qualifier** : déploiement du web et du thème identity ; vérifier l'e-mail sans SMTP ne peut aboutir (libellé du thème, l'école lève l'action) ; même défaut sur iOS, non traité.
+
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 
 - Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, puis à jour de `master` après la fusion de #491 (50795438). Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).

@@ -86,6 +86,14 @@ export function accountCreationFailure(kind: AccessKind | null, cause: unknown):
     ? new RequestFailure('EMAIL_INVITATION_MISMATCH', 404) : cause;
 }
 
+/**
+ * Where the provider's sign-in page comes back (#501). An opening code waits in the session for its form;
+ * an invitation is found by the BFF itself; otherwise the account page.
+ */
+export function hostedReturnFor(kind: AccessKind | null): '/app/ouvrir' | undefined {
+  return kind === 'SCHOOL_OPENING' ? '/app/ouvrir' : undefined;
+}
+
 export const passwordMinimum = 8;
 export interface SignInDraft { email: string; password: string }
 export interface AccountDraft extends SignInDraft { firstName: string; lastName: string }
