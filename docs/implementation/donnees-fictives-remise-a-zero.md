@@ -2,7 +2,7 @@
 
 Ordre exact pour repartir d'une base `drivy_refonte` vide et recharger l'école d'essai « Luc auto école ». Chaque étape suppose la précédente terminée et vérifiée. Rien ici n'est implicite : la remise à zéro du homelab exige une demande du porteur et une sauvegarde préalable (AGENTS.md).
 
-Les scripts sont ceux d'`infra/deploy/` **de la release déployée** : leur schéma doit être celui des migrations appliquées. Le test `apps/api/test/example-data-provisioning.integration.test.ts` rejoue les étapes 6 et 8 à 14 sur une base neuve à chaque changement du serveur, des migrations ou d'`infra/deploy/` (job « Contrats, droits et PostgreSQL ») : une dérive du schéma ou du realm le fait échouer.
+Les scripts sont ceux d'`infra/deploy/` **de la release déployée** : leur schéma doit être celui des migrations appliquées. Le test `apps/api/test/example-data-provisioning.integration.test.ts` rejoue les étapes 6 et 8 à 13 sur une base neuve à chaque changement du serveur, des migrations ou d'`infra/deploy/` (job « Contrats, droits et PostgreSQL ») : une dérive du schéma ou du realm le fait échouer. L'étape 14 (configuration de l'API) n'y est pas couverte.
 
 ## Ce qui a changé le 1er décembre 2026
 
@@ -42,6 +42,14 @@ Les scripts sont ceux d'`infra/deploy/` **de la release déployée** : leur sch�
 11. **Leçons d'exemple** (CT113, superutilisateur) : `psql -X -v ON_ERROR_STOP=1 -d drivy_refonte -f provision-example-lessons.sql` (21 leçons).
 12. **Volume** : `psql … -v dry_run=1 -f provision-volume-data.sql` (doit finir par `volume seed: dry run, transaction rolled back`), puis sans `dry_run` (80 élèves de plus, environ 1 200 leçons).
 13. **Libellés réalistes** : `psql … -v dry_run=1 -f provision-realistic-labels.sql`, puis sans `dry_run` (plus aucun « exemple » à l'écran).
-14. **Redémarrage des services** puis contrôle par l'API : connexion réelle de luc, du moniteur et de l'élève, liste des élèves, une leçon de Léa Morel lisible par l'élève.
+14. **Messagerie de l'école recréée** (CT114, root). Sur le homelab, `MESSAGING_MODE=qualification` n'ouvre la messagerie qu'aux écoles listées dans `MESSAGING_QUALIFICATION_SCHOOL_IDS` de `/etc/drivy-refonte/api.env`. La liste porte l'identifiant de l'école d'avant la remise à zéro. Sans mise à jour, toute route de messagerie de la nouvelle école répond 503 `MESSAGING_NOT_ENABLED`, avant même l'authentification. C'est arrivé du 30 novembre au 1er décembre 2026.
+    - Copier le fichier en le datant : `cp -p /etc/drivy-refonte/api.env /root/api.env.before-messaging-<horodatage UTC>`.
+    - Remplacer l'ancien identifiant par celui de l'école recréée, donné par `SELECT id FROM drivy.school` sur CT113. Garder `MESSAGING_MODE=qualification`, et les droits `root:root 0600`.
+    - Ne pas ajouter d'autre école : la liste en accepte cent au plus.
+15. **Redémarrage des services** puis contrôle par l'API :
+    - connexion réelle de luc, du moniteur et de l'élève ;
+    - liste des élèves ;
+    - une leçon de Léa Morel lisible par l'élève ;
+    - `GET /v1/schools/<école>/messaging/conversations` : 200 en session luc, avec `x-drivy-expected-person-id` et `x-drivy-expected-access-epoch`, et 401 sans session, jamais 503.
 
 Les scripts SQL refusent une seconde exécution ; seule une nouvelle remise à zéro les rejoue. Aucun d'eux n'écrit de position GPS ni de mot de passe.
