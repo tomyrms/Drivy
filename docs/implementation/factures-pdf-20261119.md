@@ -17,6 +17,7 @@ Les [directives SIX QR-facture v2.4](https://www.six-group.com/dam/download/bank
 - Compte CH ou LI de 21 caractères, adresses structurées, créancier égal au titulaire.
 - QR-IBAN (IID 30000 à 31999) avec référence QRR, IBAN ordinaire avec référence SCOR. Aucun QR-IBAN n'est supposé.
 - Montant et référence du QR identiques à la facture. Ils sont relus en base, sous le verrou de la fiche, au moment de conserver le document.
+- Le jeu latin étendu est validé en NFC dans l’API et en base. Le PDF et la section de paiement embarquent Liberation Sans 2.1.5 (SIL OFL 1.1) pour afficher les mêmes lettres que le QR. [Distribution officielle](https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5).
 - Une donnée absente ou incohérente refuse le document à payer et indique ce qu'il faut corriger.
 
 ## Modèle
@@ -65,7 +66,7 @@ Seul `ACCEPTED` marque la facture envoyée. Aucune issue ne modifie un paiement 
 | Critère | Preuve |
 | --- | --- |
 | PDF lisible, QR décodable | Rendus contrôlés sur ordinateur, à 390 px et à 300 ppp. `platform-invoice-qr.test.ts` rouvre le PDF A4 et décode le QR à 150 et 300 ppp, mesure ses 46 mm et compare toutes les valeurs aux cas IBAN/SCOR et QR-IBAN/QRR dérivés des exemples SIX. |
-| Données invalides refusées | Tests du compte, de la référence et des champs requis. Sur PostgreSQL, une adresse non conforme ou un compte manquant empêchent l’émission et la consommation d’un numéro. |
+| Données invalides refusées | Tests du compte, de la référence et des champs requis. Sur PostgreSQL, une adresse non conforme ou un compte manquant empêchent l’émission et la consommation d’un numéro. Un test émet avec une adresse en latin étendu et un autre compare les lettres du PDF à celles décodées. |
 | Document stable et correction par avoir | Même révision, mêmes octets et même SHA-256 après régénération et après changement de l’émetteur. Avoir séparé sans QR. Original conservé et solde exact après règlement partiel. |
 | Reprise et incertitude | Rejeu, accès concurrent, bail expiré, temporisation et cinq tentatives au plus. Une adresse modifiée impose un nouvel aperçu et révoque les demandes en attente. Un échec ultérieur laisse visible toute incertitude antérieure. |
 | Échec SMTP | Le transport injecté refuse l’envoi. Le test compare l’échéance, le solde et les écritures de paiement avant et après. |

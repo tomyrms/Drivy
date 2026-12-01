@@ -1105,6 +1105,15 @@ describe('documents PDF', () => {
     expect(await issued(clientId, draft.id)).toMatchObject({ number: `F-${year()}-00001` });
   });
 
+  it('émet et génère le PDF pour les adresses du jeu latin étendu SIX', async () => {
+    expect((await setIssuer({ ...issuerFields, legalName: 'Drivy Łąka Șerban Sàrl' })).statusCode).toBe(201);
+    const clientId = await billableClient();
+    await pool.query('UPDATE drivy.platform_client SET billing_city=$2 WHERE id=$1', [clientId, 'Ło\u0301dź']);
+    const draft = await prepared(clientId, { kind: 'INITIAL' });
+    await issued(clientId, draft.id);
+    expect((await generated(clientId, draft.id)).documents[0]).toMatchObject({ paymentMode: 'QR' });
+  });
+
   it('un avoir ne porte aucun ordre de paiement ; le document d’origine reste téléchargeable', async () => {
     await setIssuer();
     const { clientId, initial } = await invoicedClient();

@@ -221,6 +221,20 @@ describe('document et courriel', () => {
     });
   });
 
+  it('conserve le latin étendu et les caractères supplémentaires du jeu SIX dans la facture et le QR', async () => {
+    const extendedRecipient = { ...recipient, name: 'Auto-école Ła\u0328ka Șerban €', street: 'Rue du Crêt Ź 2' };
+    const payment = planOf(snapshot({ recipient: extendedRecipient })).data;
+    const pdf = await renderInvoicePdf(model({ recipient: extendedRecipient, payment }));
+    await inspectPdf(pdf, async document => {
+      const { items } = await (await document.getPage(1)).getTextContent();
+      const printed = items.flatMap(item => 'str' in item ? [item.str] : []);
+      expect(printed).toContain('Auto-école Łąka Șerban €');
+      expect(printed).toContain('Rue du Crêt Ź 2');
+      const qr = await scanPrintedQr(document, 150);
+      expect(qr?.data).toContain('S\nAuto-école Łąka Șerban €\nRue du Crêt Ź 2\n');
+    });
+  });
+
   it.each([
     [150, 'CH5800791123000889012', 'SCOR', 'RF36F202600001'],
     [300, 'CH4431999123000889012', 'QRR', '000000000000000002026000014'],

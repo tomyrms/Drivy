@@ -1,3 +1,13 @@
+-- Le PDF embarque une police couvrant le jeu latin étendu des directives SIX v2.4.
+CREATE OR REPLACE FUNCTION drivy.platform_qr_text(p text) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+  SELECT btrim(regexp_replace(translate(normalize(p, NFC), E'\u2019\u2018\u201C\u201D\u2013\u2014\u00A0', $q$''""-- $q$), '\s+', ' ', 'g'))
+$$;
+
+CREATE OR REPLACE FUNCTION drivy.platform_qr_field_ok(p text, p_max integer) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+  SELECT p IS NOT NULL AND char_length(p) BETWEEN 1 AND p_max
+    AND p COLLATE "C" ~ '^[\u0020-\u007E\u00A0-\u017F\u0218-\u021B\u20AC]*$'
+$$;
+
 -- Un échec ultérieur ne lève pas l'incertitude d'un premier envoi. Chaque nouvelle demande reste un renvoi explicite.
 CREATE OR REPLACE FUNCTION drivy.platform_invoice_delivery_queue(p_id uuid, p_invoice uuid, p_document uuid, p_payload bytea, p_masked text, p_resend boolean) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,drivy AS $$

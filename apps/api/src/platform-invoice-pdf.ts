@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { SwissQRBill } from 'swissqrbill/pdf';
 import type { Data } from 'swissqrbill/types';
@@ -5,7 +6,7 @@ import type { InvoiceKind } from './platform-billing-model.js';
 import { billingCountry, pdfText, type PaymentMode } from './platform-invoice-qr.js';
 
 /**
- * Rendu PDF d'une facture émise ou d'un avoir (R01-T07, #459) : A4, police standard, section de paiement en bas de page.
+ * Rendu PDF d'une facture émise ou d'un avoir (R01-T07, #459) : A4, police embarquée, section de paiement en bas de page.
  * Tout vient de l'instantané figé. Le document produit est conservé : il n'est jamais rendu une seconde fois pour le même mode.
  */
 
@@ -37,6 +38,10 @@ const right = 545;
 /** Haut de la section de paiement : 105 mm avant le bas d'une page A4. */
 const paymentTop = 841.89 - SwissQRBill.height;
 const pageOptions = { size: 'A4' as const, margins: { top: 50, left, right: 50, bottom: 0 } };
+const regular = 'Liberation Sans';
+const bold = 'Liberation Sans-Bold';
+const regularFont = fileURLToPath(new URL('../assets/fonts/LiberationSans-Regular.ttf', import.meta.url));
+const boldFont = fileURLToPath(new URL('../assets/fonts/LiberationSans-Bold.ttf', import.meta.url));
 
 export const pdfDay = (value: string) => { const [year, month, date] = value.split('-'); return `${date}.${month}.${year}`; };
 export function pdfAmount(cents: number) {
@@ -85,6 +90,7 @@ export function renderInvoicePdf(model: InvoicePdfModel): Promise<Buffer> {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     try {
+      doc.registerFont(regular, regularFont).registerFont(bold, boldFont);
       draw(doc, model, title, credit);
       doc.end();
     } catch (error) {
@@ -102,8 +108,8 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   };
 
   // Émetteur.
-  doc.fillColor('#111111').font('Helvetica-Bold').fontSize(12).text(pdfText(model.issuer.legalName ?? ''), left, 50, { width: 260 });
-  doc.font('Helvetica').fontSize(9);
+  doc.fillColor('#111111').font(bold).fontSize(12).text(pdfText(model.issuer.legalName ?? ''), left, 50, { width: 260 });
+  doc.font(regular).fontSize(9);
   const issuerLines = addressLines({ ...model.issuer, contactName: null });
   if (model.issuer.email) issuerLines.push(pdfText(model.issuer.email));
   if (model.issuer.vatNumber) issuerLines.push(pdfText(model.issuer.vatNumber));
@@ -111,12 +117,12 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   const issuerBottom = doc.y;
 
   // Destinataire, à la place d'une fenêtre d'enveloppe à droite.
-  doc.font('Helvetica-Bold').fontSize(10).text(pdfText(model.recipient.name ?? ''), 330, 120, { width: 215 });
-  doc.font('Helvetica').fontSize(10).text(addressLines(model.recipient).join('\n'), 330, doc.y + 1, { width: 215, lineGap: 1 });
+  doc.font(bold).fontSize(10).text(pdfText(model.recipient.name ?? ''), 330, 120, { width: 215 });
+  doc.font(regular).fontSize(10).text(addressLines(model.recipient).join('\n'), 330, doc.y + 1, { width: 215, lineGap: 1 });
 
   // Titre et dates.
   let y = Math.max(issuerBottom, doc.y, 200) + 18;
-  doc.font('Helvetica-Bold').fontSize(16).text(pdfText(title), left, y, { width: right - left });
+  doc.font(bold).fontSize(16).text(pdfText(title), left, y, { width: right - left });
   y = doc.y + 8;
   const facts: [string, string][] = [['Date', pdfDay(model.issuedOn)]];
   if (model.creditedNumber) facts.push(['Facture créditée', pdfText(model.creditedNumber)]);
@@ -125,15 +131,15 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   const factWidth = (right - left) / Math.max(facts.length, 3);
   facts.forEach(([label, value], index) => {
     const x = left + index * factWidth;
-    doc.font('Helvetica').fontSize(8).fillColor('#555555').text(label, x, y, { width: factWidth - 6 });
-    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#111111').text(value, x, y + 11, { width: factWidth - 6 });
+    doc.font(regular).fontSize(8).fillColor('#555555').text(label, x, y, { width: factWidth - 6 });
+    doc.font(bold).fontSize(9.5).fillColor('#111111').text(value, x, y + 11, { width: factWidth - 6 });
   });
   y += 36;
 
   // Lignes.
   const columns = { label: left, amount: 345, discount: 415, net: 485 };
   const header = (top: number) => {
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#111111');
+    doc.font(bold).fontSize(8.5).fillColor('#111111');
     doc.text('Désignation', columns.label, top, { width: 285 });
     doc.text('Montant', columns.amount, top, { width: 60, align: 'right' });
     doc.text('Remise', columns.discount, top, { width: 60, align: 'right' });
@@ -145,7 +151,7 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   for (const line of model.lines) {
     const label = pdfText(line.label);
     const dates = line.periodStart && line.periodEnd ? `${pdfDay(line.periodStart)} au ${pdfDay(line.periodEnd)}` : null;
-    doc.font('Helvetica').fontSize(9.5);
+    doc.font(regular).fontSize(9.5);
     const height = doc.heightOfString(label, { width: 285 }) + (dates ? 11 : 0) + 6;
     const top = ensure(height, y);
     y = top === y ? y : header(top);
@@ -171,11 +177,11 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   doc.moveTo(330, y).lineTo(right, y).lineWidth(0.6).strokeColor('#111111').stroke();
   y += 6;
   for (const [label, value] of totals) {
-    doc.font('Helvetica').fontSize(9.5).fillColor('#111111').text(label, 330, y, { width: 130 });
+    doc.font(regular).fontSize(9.5).fillColor('#111111').text(label, 330, y, { width: 130 });
     doc.text(value, 460, y, { width: 85, align: 'right' });
     y += 14;
   }
-  doc.font('Helvetica-Bold').fontSize(11).text(credit ? 'Total de l’avoir CHF' : 'Total CHF', 330, y + 2, { width: 130 });
+  doc.font(bold).fontSize(11).text(credit ? 'Total de l’avoir CHF' : 'Total CHF', 330, y + 2, { width: 130 });
   doc.text(pdfAmount(model.total), 460, y + 2, { width: 85, align: 'right' });
   y += 26;
 
@@ -185,12 +191,12 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   if (model.payment && model.dueOn) notes.push(`À payer jusqu’au ${pdfDay(model.dueOn)} au moyen de la section de paiement.`);
   if (!model.payment) notes.push('Ce document ne comporte pas d’ordre de paiement.');
   const noteText = notes.join('\n');
-  doc.font('Helvetica').fontSize(9);
+  doc.font(regular).fontSize(9);
   y = ensure(doc.heightOfString(noteText, { width: right - left, lineGap: 1 }) + 4, y);
   doc.fillColor('#111111').text(noteText, left, y, { width: right - left, lineGap: 1 });
 
   if (model.payment) {
     if (doc.y > paymentTop - 2) doc.addPage(pageOptions);
-    new SwissQRBill(model.payment, { language: 'FR' }).attachTo(doc);
+    new SwissQRBill(model.payment, { language: 'FR', fontName: regular }).attachTo(doc);
   }
 }
