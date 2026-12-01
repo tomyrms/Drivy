@@ -87,10 +87,11 @@ import Vision
         password.tap()
         password.typeText(UUID().uuidString)
         app.buttons["school-sign-in"].tap()
-        // Le système peut proposer d’enregistrer le mot de passe synthétique après la connexion.
-        let ignorePassword = app.sheets.buttons.matching(NSPredicate(format: "label IN %@",
-            ["Not Now", "Plus tard", "Pas maintenant"])).firstMatch
-        if ignorePassword.waitForExistence(timeout: 6) { ignorePassword.tap() }
+        // Le système peut proposer d’enregistrer le mot de passe synthétique : feuille sur iPhone, alerte sur iPad.
+        let notNow = NSPredicate(format: "label IN %@", ["Not Now", "Plus tard", "Pas maintenant"])
+        let prompts = [app.sheets.buttons.matching(notNow).firstMatch, app.alerts.buttons.matching(notNow).firstMatch]
+        let prompted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in prompts.contains { $0.exists } }, object: nil)
+        if XCTWaiter.wait(for: [prompted], timeout: 8) == .completed { prompts.first { $0.exists }?.tap() }
         XCTAssertTrue(email.waitForNonExistence(timeout: 15), app.debugDescription)
 
         openPreferences(app)
@@ -462,14 +463,20 @@ import Vision
     }
 
     /// Atteignable ne suffit pas : une rangée coupée par le bord de l’écran l’est déjà. Elle doit tenir dans la liste.
+    /// Aux plus grandes tailles de texte sur iPhone SE, un balayage franchissait la rangée et la liste finissait en bas :
+    /// le défilement avance d’un tiers de liste, sans élan, et revient en arrière si la rangée est déjà passée.
     private func scrollTo(_ element: XCUIElement, in list: XCUIElement) -> Bool {
         guard list.waitForExistence(timeout: 10) else { return false }
         func visible() -> Bool {
             element.exists && element.isHittable && list.frame.insetBy(dx: -1, dy: -1).contains(element.frame)
         }
-        for _ in 0..<12 {
+        for _ in 0..<16 {
             if visible() { return true }
-            list.swipeUp(velocity: .slow)
+            let passed = element.exists && element.frame.midY < list.frame.midY
+            let (from, to): (CGFloat, CGFloat) = passed ? (0.35, 0.65) : (0.65, 0.35)
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from)).press(forDuration: 0.05,
+                thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)),
+                withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         return visible()
     }
@@ -481,9 +488,11 @@ import Vision
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     }
 
+    /// Sur un iPad saturé, une seule lecture de l’arbre a dépassé 10 s : l’attente expirait avant d’avoir évalué la
+    /// condition, alors que l’aperçu montrait déjà la bonne grille.
     private func wait(for predicate: NSPredicate, on element: XCUIElement, file: StaticString, line: UInt) {
         let condition = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 10), .completed, element.debugDescription, file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 30), .completed, element.debugDescription, file: file, line: line)
     }
 
     @discardableResult private func capture(_ app: XCUIApplication, _ name: String) -> XCUIScreenshot {
