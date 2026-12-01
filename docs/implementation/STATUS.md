@@ -1,3 +1,10 @@
+## 1er décembre 2026 — Connexion iOS d'un compte à finaliser (#505)
+
+- Branche `tomyrms/drivy-505-ios-mdp-temporaire`, issue de `master` (0fd00950). Rien déployé, homelab non touché, aucun envoi d'e-mail. Note : `docs/implementation/connexion-ios-action-requise-505.md`.
+- iPhone/iPad : un mot de passe temporaire, ou toute action requise Keycloak, n'est plus refusé comme « incorrect ». L'accueil et « J'ai un code » montrent l'étape à finir et « Continuer ». Ce bouton ouvre la page de connexion de l'école (AppAuth, session éphémère, e-mail seul en `login_hint`), qui revient connectée. Un mauvais mot de passe reste « incorrect ». Page fermée : l'étape reste proposée.
+- **Exécuté** : voir la PR (tests métier et suites UI touchées sur le runner Apple).
+- **À qualifier** : sur appareil, contre le vrai Keycloak, avec un compte au mot de passe temporaire (page préremplie, nouveau mot de passe, retour connecté, VoiceOver). Le thème identity de #502 reste à déployer pour le libellé sans SMTP.
+
 ## 1er décembre 2026 — R01-T04 : conditions commerciales, essai et dates d’effet (#456)
 
 - Le socle du contrat par école et de l’espace Abonnement est déjà sur `master`. Ce lot complète le contrôle des conditions programmées, le calendrier des changements d’offre et les preuves de bout en bout.
