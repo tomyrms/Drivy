@@ -10,7 +10,7 @@ import {createLocalJWKSet,exportJWK,generateKeyPair,SignJWT} from 'jose';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {buildApp} from '../src/app.js';
 import {createTokenVerifier} from '../src/auth.js';
-import {migrate} from '../scripts/migrations.js';
+import {migrate,technicalRolesScript} from '../scripts/migrations.js';
 
 /**
  * Issue #500 : les scripts de données fictives d'infra/deploy rejoués dans l'ordre de la remise à zéro
@@ -97,15 +97,15 @@ describe('données fictives sur base neuve (issue #500)',()=>{
   examples=await import(pathToFileURL(fileURLToPath(new URL('provision-example-data.mjs',deploy))).href) as ExampleModule;
   realm=JSON.parse(await readFile(new URL('drivy-realm.json',deploy),'utf8'));
   operator=new Pool({connectionString:testUrl,max:1});
-  // Rôles de production, sans connexion ni mot de passe : la recette agit par SET ROLE depuis le superutilisateur de test.
-  for(const role of ['drivy_refonte_owner','drivy_app','drivy_invitation_mailer','drivy_course_worker','drivy_billing_worker','drivy_billing_mailer'])
-   await operator.query(`DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='${role}') THEN CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT; END IF; END $$`);
-  await operator.query('GRANT drivy_app,drivy_invitation_mailer,drivy_course_worker,drivy_billing_worker,drivy_billing_mailer TO drivy_refonte_owner WITH ADMIN OPTION');
+  // Propriétaire de production, sans connexion ni mot de passe : la recette agit par SET ROLE depuis le superutilisateur de test.
+  await operator.query(`DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='drivy_refonte_owner') THEN CREATE ROLE drivy_refonte_owner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOINHERIT; END IF; END $$`);
   await operator.query('DROP DATABASE IF EXISTS drivy_refonte WITH (FORCE)');
   await operator.query('CREATE DATABASE drivy_refonte OWNER drivy_refonte_owner');
   const target=new URL(testUrl);target.pathname='/drivy_refonte';refonteUrl=target.toString();
   owner=new Pool({connectionString:refonteUrl,max:1,options:'-c role=drivy_refonte_owner'});
   superuser=new Pool({connectionString:refonteUrl,max:2});
+  // Rôles techniques et ADMIN OPTION du propriétaire de la base : le script de production, exécuté comme sur CT113 (#499).
+  await superuser.query(await readFile(new URL(technicalRolesScript,new URL('../../../',import.meta.url)),'utf8'));
   await migrate(owner);
   adminSecret=randomBytes(32).toString('base64url');
   kc=await fakeKeycloak(realm,school.issuer,adminSecret);

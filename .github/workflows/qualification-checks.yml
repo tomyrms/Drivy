@@ -84,6 +84,13 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      # Cluster encore neuf : rôles techniques préparés par le script de production, migrations sans CREATEROLE (#499).
+      # Avant tout test, qui préparerait ces rôles lui-même ; un seul morceau suffit.
+      - if: matrix.shard == 1
+        name: Rôles techniques sur un cluster neuf
+        run: bash scripts/qualification/fresh-technical-roles.sh
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
       # Typage et compilation ne dépendent pas du morceau : un seul les joue.
       - if: matrix.shard == 1
         run: npm run typecheck
