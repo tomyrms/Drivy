@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billingMailConfig, classifyDeliveryError, decryptBillingMail, encryptBillingMail, maskEmail } from '../src/billing-mail.js';
+import { billingMailConfig, classifyDeliveryError, decryptBillingMail, dunningMailContent, encryptBillingMail, maskEmail } from '../src/billing-mail.js';
 
 /**
  * R01-T07 (#459) : file d'envoi des factures, sans base ni SMTP.
@@ -84,5 +84,30 @@ describe('configuration', () => {
   it('refuse une clé malformée ou un identifiant SMTP sans son secret', () => {
     expect(() => billingMailConfig({ ...env, BILLING_OUTBOX_KEY: 'courte' } as NodeJS.ProcessEnv)).toThrow();
     expect(() => billingMailConfig({ ...env, SMTP_USER: 'factures' } as NodeJS.ProcessEnv)).toThrow();
+  });
+});
+
+describe('rappels d’impayé (#461)', () => {
+  const facts = { kind: 'REMINDER' as const, school: 'Auto-école des Lilas', invoiceNumber: 'F-2026-00001', dueOn: '2026-10-31', balance: 123_450,
+    suspensionOn: null, issuerName: 'Drivy Exemple Sàrl', issuerEmail: 'facturation@example.invalid' };
+  it('rappel : facture, école, échéance et solde, sans donnée de paiement ni date de suspension', () => {
+    const { subject, text } = dunningMailContent(facts);
+    expect(subject).toBe('Rappel – facture F-2026-00001');
+    expect(text).toContain('la facture F-2026-00001 pour Auto-école des Lilas, échue le 31.10.2026, présente un solde de CHF 1 234.50');
+    expect(text).toContain('Pour toute question : facturation@example.invalid.');
+    expect(text.endsWith('Cordialement,\nDrivy Exemple Sàrl')).toBe(true);
+    expect(text).not.toMatch(/IBAN|suspendu/);
+  });
+  it('avertissement : la date de suspension et la conservation des données', () => {
+    const { subject, text } = dunningMailContent({ ...facts, kind: 'WARNING', suspensionOn: '2027-02-28' });
+    expect(subject).toBe('Suspension prévue – facture F-2026-00001');
+    expect(text).toContain('suspendu le 28.02.2027');
+    expect(text).toContain('restent conservés');
+  });
+  it('sans école, sans contact ni émetteur nommé : rien d’inventé', () => {
+    const { text } = dunningMailContent({ ...facts, school: null, issuerName: null, issuerEmail: null });
+    expect(text).toContain('la facture F-2026-00001, échue');
+    expect(text).not.toContain('Pour toute question');
+    expect(text.endsWith('Cordialement,\nDrivy')).toBe(true);
   });
 });

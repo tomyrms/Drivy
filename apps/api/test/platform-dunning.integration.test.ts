@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { buildApp } from '../src/app.js';
+import { deliverOneDunningMail, type BillingMailConfig, type BillingTransport } from '../src/billing-mail.js';
 import type { Identity } from '../src/auth.js';
 import { ApiError } from '../src/errors.js';
 import { addDays, zurichDay } from '../src/platform-commercial-model.js';
@@ -17,7 +18,7 @@ import { freshDatabase, issuer, lessonBody, prepareCommercial, prepareSchool, se
  * doublon, âge de la dette gardé malgré un paiement partiel, avertissement daté avant toute suspension automatique, remise en échec qui exige
  * un opérateur, suspension distincte de l'archivage, causes PAYMENT et MANUAL levées chacune pour elle-même, exceptions motivées, pause de
  * facturation selon le contrat, blocage au serveur des engagements nouveaux, alertes de la console, fin de mois, février et fuseau de Zurich.
- * Écrit sans être exécuté (règle du porteur : aucun test avant la fin de l'epic). Aucun abonnement réel ni suspension réelle n'est activé.
+ * Exécuté sur PostgreSQL 17 ; les envois passent par un transport de recette, jamais par un serveur SMTP. Aucun abonnement réel ni suspension réelle n'est activé.
  * Jeu d'essai synthétique ; aucun montant, IBAN ni identité réels (IBAN : exemple publié de la norme).
  * Jeton de recette : `Bearer <sujet>` ; `demo-*` viennent du jeu d'essai de l'API, `op-a` et `op-b` sont des opérateurs de plateforme.
  * Les passages planifiés sont simulés par `platform_dunning_run_at(jour)` ; les échéances passées sont posées déclencheurs suspendus.
@@ -31,7 +32,7 @@ const verifyToken = async (header: string | undefined): Promise<Identity> => {
 
 const billingTables = 'drivy.platform_billing_issuer, drivy.platform_billing_activation, drivy.platform_invoice, drivy.platform_invoice_counter, '
   + 'drivy.platform_payment, drivy.platform_payment_allocation, drivy.platform_payment_regularization';
-const dunningTables = ['platform_dunning_policy', 'platform_dunning_exception', 'platform_dunning_step', 'platform_commercial_suspension', 'platform_commercial_alert'];
+const dunningTables = ['platform_dunning_policy', 'platform_dunning_exception', 'platform_dunning_step', 'platform_commercial_suspension', 'platform_commercial_alert', 'platform_dunning_mail'];
 beforeAll(async () => {
   pool = await freshDatabase();
   app = buildApp({ pool, verifyToken, cursorSecret: 'platform-dunning-synthetic-secret-32-characters' });
@@ -181,7 +182,7 @@ async function overdueClient(dueOn: string, { terms = complete, schoolId = id.sc
 }
 
 // --- Relances : politique, passages, état recalculé ------------------------------------------------------------------------------------------
-const policyDefaults = { remindersEnabled: false, autoSuspend: false, reminderDays: [3, 15, 30], suspensionMonths: 2, warningDays: 14, trialAlertDays: 7 };
+const policyDefaults = { remindersEnabled: false, mailEnabled: false, autoSuspend: false, reminderDays: [3, 15, 30], suspensionMonths: 2, warningDays: 14, trialAlertDays: 7 };
 async function policy(as = A) {
   const response = await call(as, 'GET', '/v1/platform/dunning/policy');
   expect(response.statusCode, response.body).toBe(200);
@@ -779,6 +780,189 @@ describe('règlements et suspension (#458)', () => {
     await paid(clientId, { amount: 30_900, allocations: [{ invoiceId, amount: 30_900 }] });
     expect(await sameFigures(clientId)).toEqual({ outstanding: 0, overdueAmount: 0, overdueCount: 0, oldestOverdueDueOn: null, unallocated: 0 });
     expect((await subscription()).json().data.dunning).toBeNull();
+  });
+});
+
+// --- Rappels par courriel (billing:mail) ------------------------------------------------------------------------------------------------------
+const billingMail: BillingMailConfig = { encryptionKey: 'd4'.repeat(32), host: '127.0.0.1', port: 1025, secure: false, requireTLS: false, from: 'factures@example.invalid' };
+/** Transport de recette : retient chaque message présenté, puis répond ce que le test demande. Aucun serveur réel n'est contacté. */
+function smtp(outcome: () => { rejected?: unknown[] } = () => ({ rejected: [] }), verify: () => Promise<unknown> = async () => true) {
+  const messages: Record<string, any>[] = [];
+  const factory = (): BillingTransport => ({ verify, sendMail: async message => { messages.push(message); return outcome(); }, close: () => undefined });
+  return { messages, factory };
+}
+const deliver = (transport: ReturnType<typeof smtp>) => deliverOneDunningMail(pool, billingMail, transport.factory);
+async function drain(transport: ReturnType<typeof smtp>) {
+  let rounds = 0;
+  while (await deliver(transport)) if (++rounds > 10) throw new Error('File de courriels sans fin');
+  return rounds;
+}
+const mailsOf = async (clientId: string) => (await pool.query(`SELECT m.status, m.failure_code, m.attempts, m.recipient_masked, s.kind, s.offset_days
+  FROM drivy.platform_dunning_mail m JOIN drivy.platform_dunning_step s ON s.id = m.step_id WHERE m.client_id=$1 ORDER BY s.kind, s.offset_days`, [clientId])).rows;
+const mailing = () => setPolicy({ remindersEnabled: true, mailEnabled: true });
+
+describe('rappels par courriel', () => {
+  it('désactivé par défaut : aucun courriel en file ; le courriel exige les rappels, à l’API comme en base', async () => {
+    expect((await policy()).mailEnabled).toBe(false);
+    await setPolicy({ remindersEnabled: true });
+    const T = today();
+    const { clientId } = await overdueClient(addDays(T, -20));
+    expect(await runAt(T)).toMatchObject({ reminders: 1, mailsExpired: 0 });
+    expect(await count('platform_dunning_mail')).toBe(0);
+    expect(await deliver(smtp())).toBe(false);
+    expect((await dunning(clientId)).steps).toEqual([expect.objectContaining({ status: 'RECORDED', mail: null }), expect.objectContaining({ status: 'SKIPPED', mail: null })]);
+    expectProblem(await updatePolicy({ remindersEnabled: false, mailEnabled: true }, (await policy()).version), 400, 'INVALID_REQUEST');
+    expect((await ownerError('UPDATE drivy.platform_dunning_policy SET mail_enabled=true, reminders_enabled=false'))?.code).toBe('23514');
+  });
+
+  it('un rappel part une fois, au contact de la fiche, sans donnée de paiement ; le dossier montre l’adresse masquée', async () => {
+    expect((await mailing()).mailEnabled).toBe(true);
+    const T = today(), due = addDays(T, -20);
+    const { clientId, number } = await overdueClient(due);
+    expect(await runAt(T)).toMatchObject({ reminders: 1 });
+    expect(await mailsOf(clientId)).toEqual([expect.objectContaining({ kind: 'REMINDER', offset_days: 15, status: 'QUEUED', attempts: 0 })]);
+    const queued = await dunning(clientId);
+    expect(queued.mailRecipient).toBe('ma***@example.invalid');
+    expect(queued.steps.find((step: any) => step.status === 'RECORDED')).toMatchObject({ delivery: 'PENDING', mail: { status: 'QUEUED', attempts: 0, failureCode: null } });
+    const transport = smtp();
+    expect(await drain(transport)).toBe(1);
+    expect(transport.messages).toHaveLength(1);
+    const [message] = transport.messages;
+    expect(message).toMatchObject({ to: 'marie@example.invalid', from: 'factures@example.invalid', subject: `Rappel – facture ${number}` });
+    expect(message!.attachments).toBeUndefined();
+    expect(message!.text).toContain(`facture ${number}`);
+    expect(message!.text).toContain('CHF 400.00');
+    expect(message!.text).toContain(due.split('-').reverse().join('.'));
+    expect(message!.text).not.toMatch(/CH93|IBAN/);
+    // Un passage rejoué ou une seconde prise en charge ne renvoient rien.
+    expect(await runAt(T)).toMatchObject({ reminders: 0 });
+    expect(await drain(transport)).toBe(0);
+    expect(transport.messages).toHaveLength(1);
+    expect(await mailsOf(clientId)).toEqual([expect.objectContaining({ status: 'ACCEPTED', attempts: 1, recipient_masked: 'ma***@example.invalid' })]);
+    expect((await dunning(clientId)).steps.find((step: any) => step.status === 'RECORDED')).toMatchObject({ delivery: 'SENT', mail: { status: 'ACCEPTED' } });
+    const audit = await succeeded('DUNNING_MAIL_ACCEPTED');
+    expect(audit).toHaveLength(1);
+    expect(JSON.stringify(audit)).not.toContain('marie@');
+    // Le service d'envoi ne lit pas la file : il ne passe que par ses fonctions.
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN'); await db.query('SET LOCAL ROLE drivy_billing_mailer');
+      await expect(db.query('SELECT * FROM drivy.platform_dunning_mail')).rejects.toThrow(/permission denied/);
+    } finally { await db.query('ROLLBACK'); db.release(); }
+  });
+
+  it('un avertissement refusé reste visible et retient la suspension jusqu’à une confirmation ; le rappel du même passage ne part pas', async () => {
+    await setPolicy({ remindersEnabled: true, mailEnabled: true, autoSuspend: true });
+    const T = today();
+    const { clientId, number } = await overdueClient(addDays(T, -70));
+    expect(await runAt(T)).toMatchObject({ reminders: 1, warnings: 1 });
+    const transport = smtp(() => ({ rejected: ['marie@example.invalid'] }));
+    expect(await drain(transport)).toBe(1);
+    expect(transport.messages).toEqual([expect.objectContaining({ subject: `Suspension prévue – facture ${number}` })]);
+    expect(transport.messages[0]!.text).toContain(`suspendu le ${addDays(T, 14).split('-').reverse().join('.')}`);
+    expect(await mailsOf(clientId)).toEqual([
+      expect.objectContaining({ kind: 'REMINDER', status: 'CANCELLED', failure_code: 'SUPERSEDED' }),
+      expect.objectContaining({ kind: 'WARNING', status: 'FAILED', failure_code: 'SMTP_REJECTED' }),
+    ]);
+    // La notification de l'application est partie, mais le courriel refusé suffit à retenir la suspension.
+    expect((await stateAt(clientId, addDays(T, 14))).warningDelivery).toBe('FAILED');
+    expect(await kindsOf(clientId)).toContain('DELIVERY_FAILED');
+    expect(await runAt(addDays(T, 14))).toMatchObject({ suspended: 0 });
+    expect(await kindsOf(clientId)).toContain('DELIVERY_FAILED');
+    const warning = (await warningOf(clientId))!;
+    const view = await dunning(clientId);
+    expect(view.steps.find((step: any) => step.id === warning.id)).toMatchObject({ delivery: 'FAILED', mail: { status: 'FAILED', failureCode: 'SMTP_REJECTED' } });
+    const confirmed = await dun(clientId, `/steps/${warning.id}/confirm`, { reason: 'Remise confirmée par téléphone' }, view.version);
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    expect(await runAt(addDays(T, 14))).toMatchObject({ suspended: 1 });
+    expect(transport.messages).toHaveLength(1);
+  });
+
+  it('une issue incertaine n’est jamais rejouée ; un serveur injoignable est repris plus tard ; un bail perdu devient incertain', async () => {
+    await mailing();
+    const T = today();
+    const uncertain = await overdueClient(addDays(T, -20));
+    await runAt(T);
+    const lost = smtp(() => { throw Object.assign(new Error('Connexion coupée après DATA'), { code: 'ECONNRESET' }); });
+    expect(await drain(lost)).toBe(1);
+    expect(lost.messages).toHaveLength(1);
+    expect(await mailsOf(uncertain.clientId)).toEqual([expect.objectContaining({ status: 'UNCERTAIN', failure_code: 'SMTP_UNCERTAIN' })]);
+    expect(await kindsOf(uncertain.clientId)).toContain('DELIVERY_FAILED');
+    expect(await drain(smtp())).toBe(0);
+
+    // Palier suivant : un nouveau courriel, pour une nouvelle étape.
+    expect(await runAt(addDays(T, 10))).toMatchObject({ reminders: 1 });
+    const down = smtp(undefined, async () => { throw new Error('Serveur injoignable'); });
+    expect(await drain(down)).toBe(1);
+    expect(await drain(down)).toBe(0);
+    expect(down.messages).toHaveLength(0);
+    expect((await mailsOf(uncertain.clientId))[1]).toMatchObject({ offset_days: 30, status: 'QUEUED', failure_code: 'SMTP_UNREACHABLE', attempts: 1 });
+    expect(await drain(smtp())).toBe(0); // reprise différée, pas immédiate
+    await pool.query(`UPDATE drivy.platform_dunning_mail SET available_at=now()`);
+    // Le service tombe pendant l'envoi : le bail expire et la reprise ne renvoie pas.
+    const claimed = await pool.connect();
+    try {
+      await claimed.query('BEGIN'); await claimed.query('SET LOCAL ROLE drivy_billing_mailer');
+      expect((await claimed.query('SELECT job_id FROM drivy.platform_dunning_mail_claim()')).rows).toHaveLength(1);
+      await claimed.query('COMMIT');
+    } finally { claimed.release(); }
+    await pool.query(`UPDATE drivy.platform_dunning_mail SET lease_until=now() - interval '1 second' WHERE status='PROCESSING'`);
+    const after = smtp();
+    expect(await drain(after)).toBe(0);
+    expect(after.messages).toHaveLength(0);
+    expect(await mailsOf(uncertain.clientId)).toEqual([
+      expect.objectContaining({ offset_days: 15, status: 'UNCERTAIN', failure_code: 'SMTP_UNCERTAIN', attempts: 1 }),
+      expect.objectContaining({ offset_days: 30, status: 'UNCERTAIN', failure_code: 'LEASE_EXPIRED', attempts: 2 }),
+    ]);
+    expect(await kindsOf(uncertain.clientId)).toContain('DELIVERY_FAILED');
+  });
+
+  it('rien ne part pour une dette soldée ou une adresse changée ; un courriel resté en file devient un échec visible', async () => {
+    await mailing();
+    const T = today();
+    const settled = await overdueClient(addDays(T, -20));
+    await runAt(T);
+    await paid(settled.clientId, { amount: 40_000, allocations: [{ invoiceId: settled.invoiceId, amount: 40_000 }] });
+    const transport = smtp();
+    expect(await drain(transport)).toBe(0);
+    expect(transport.messages).toHaveLength(0);
+    expect(await mailsOf(settled.clientId)).toEqual([expect.objectContaining({ status: 'CANCELLED', failure_code: 'SETTLEMENT_CHANGED' })]);
+    expect(await kindsOf(settled.clientId)).not.toContain('DELIVERY_FAILED');
+
+    const moved = await overdueClient(addDays(T, -20), { schoolId: id.schoolB });
+    await runAt(T);
+    // L'adresse change entre la prise en charge et l'envoi : l'autorisation relue l'arrête.
+    const changing = smtp(undefined, async () => pool.query(`UPDATE drivy.platform_client SET contact_email='nouvelle@example.invalid' WHERE id=$1`, [moved.clientId]));
+    expect(await drain(changing)).toBe(1);
+    expect(changing.messages).toHaveLength(0);
+    expect(await mailsOf(moved.clientId)).toEqual([expect.objectContaining({ status: 'CANCELLED', failure_code: 'CONTACT_CHANGED' })]);
+
+    // Palier suivant, sans service d'envoi pendant deux jours.
+    expect(await runAt(addDays(T, 10))).toMatchObject({ reminders: 1 });
+    await pool.query(`UPDATE drivy.platform_dunning_mail SET expires_at=now() - interval '1 second' WHERE status='QUEUED'`);
+    expect((await dunning(moved.clientId)).steps.find((step: any) => step.status === 'RECORDED' && step.offsetDays === 30))
+      .toMatchObject({ delivery: 'FAILED', mail: { status: 'FAILED', failureCode: 'NOT_SENT' } });
+    expect(await runAt(addDays(T, 10))).toMatchObject({ mailsExpired: 1 });
+    expect((await mailsOf(moved.clientId))[1]).toMatchObject({ offset_days: 30, status: 'FAILED', failure_code: 'NOT_SENT' });
+    expect(await kindsOf(moved.clientId)).toContain('DELIVERY_FAILED');
+    expect(await runAt(addDays(T, 10))).toMatchObject({ mailsExpired: 0 });
+    expect(await drain(smtp())).toBe(0);
+  });
+
+  it('une fiche sans adresse : échec immédiat, visible, et l’avertissement ne suspend pas', async () => {
+    await setPolicy({ remindersEnabled: true, mailEnabled: true, autoSuspend: true });
+    const T = today();
+    const { clientId } = await overdueClient(addDays(T, -70));
+    await pool.query('UPDATE drivy.platform_client SET contact_email=NULL WHERE id=$1', [clientId]);
+    await runAt(T);
+    expect(await mailsOf(clientId)).toEqual([
+      expect.objectContaining({ kind: 'REMINDER', status: 'FAILED', failure_code: 'NO_RECIPIENT' }),
+      expect.objectContaining({ kind: 'WARNING', status: 'FAILED', failure_code: 'NO_RECIPIENT' }),
+    ]);
+    expect((await dunning(clientId)).mailRecipient).toBeNull();
+    expect(await kindsOf(clientId)).toContain('DELIVERY_FAILED');
+    expect(await runAt(addDays(T, 14))).toMatchObject({ suspended: 0 });
+    expect(await drain(smtp())).toBe(0);
   });
 });
 

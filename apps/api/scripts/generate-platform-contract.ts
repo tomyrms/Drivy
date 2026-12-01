@@ -354,6 +354,10 @@ await writeFile(new URL('../contracts/platform-dunning.json', import.meta.url), 
     + 'si bien qu’un passage relancé ne produit aucun double effet. Une suspension pour impayé est levée par le passage dès que la dette est réglée (PAYMENT_CONFIRMED) ; '
     + 'elle ne lève jamais une suspension d’une autre cause. Pendant une suspension, une période dont le contrat prévoit suspension_billing = PAUSE n’est pas facturée ; '
     + 'une facture déjà émise ne change jamais. Une suspension ne modifie pas l’état de l’école (ni archivage, ni fin d’essai, ni résiliation). '
+    + 'Courriel (mailEnabled, créé désactivé, exige les rappels) : chaque rappel et chaque avertissement enregistrés sont mis en file pour le contact de facturation '
+    + 'de la fiche et envoyés par le service billing:mail, qui ne tourne que si BILLING_MAIL_ENABLED=true. Aucun contenu n’est stocké : le texte est rendu à l’envoi. '
+    + 'Un courriel devenu sans objet (dette réglée, arrêt, suspension, rappel plus récent, adresse changée) est annulé ; un courriel refusé, incertain, sans adresse ou '
+    + 'resté plus de deux jours sans service est un échec : alerte DELIVERY_FAILED et remise FAILED, qui retient la suspension automatique jusqu’à une confirmation. '
     + 'Alertes : TRIAL_ENDING, TRIAL_ENDED, NEW_OVERDUE, DELIVERY_FAILED, SUSPENSION_UPCOMING, SUSPENDED ; les prendre en compte ne règle, ne suspend et ne lève rien. '
     + 'Le journal commercial reçoit l’action, la cause et les dates, jamais un motif.',
   $defs: {
