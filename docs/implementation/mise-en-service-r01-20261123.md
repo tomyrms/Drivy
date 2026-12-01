@@ -18,13 +18,13 @@ Aucune de ces valeurs ne va dans le dépôt, la CI ou les journaux.
 | Service de facturation | Hôte | Rôle de connexion membre de `drivy_billing_worker`, `BILLING_WORKER_DATABASE_URL` |
 | Envoi des factures | Hôte | Rôle membre de `drivy_billing_mailer`, `BILLING_MAIL_DATABASE_URL`, `BILLING_OUTBOX_KEY` (64 caractères hexadécimaux), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, identifiants SMTP, `BILLING_MAIL_FROM` |
 
-Le homelab n'a pas de SMTP. Sans lui, les factures restent téléchargeables et l'envoi est refusé (`BILLING_MAIL_NOT_CONFIGURED`). Aucun script ne prépare encore les rôles de connexion de ces deux services, contrairement à `prepare-invitation-mailer.sql`.
+Le homelab n'a pas de SMTP. Sans lui, les factures restent téléchargeables et l'envoi est refusé (`BILLING_MAIL_NOT_CONFIGURED`). Les rôles de groupe `drivy_billing_worker` et `drivy_billing_mailer`, que créent les migrations `20261117` et `20261119`, sont préparés avant les migrations par `infra/deploy/prepare-technical-roles.sql` (#499, étape 1 ci-dessous). Les rôles de connexion de ces deux services, membres de ces groupes, restent à créer à leur mise en service (étapes 6 et 9) : aucun script ne les prépare encore, contrairement à `prepare-invitation-mailer.sql`.
 
 ## Mise en service progressive
 
 Chaque étape attend l'accord du porteur et se contrôle avant la suivante.
 
-1. Sauvegarder la base, relever le SHA déployé et la liste des migrations appliquées.
+1. Sauvegarder la base, relever le SHA déployé et la liste des migrations appliquées. Puis, en superutilisateur sur CT113, préparer les rôles techniques avant toute migration : `runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d drivy_refonte < /root/drivy-deploy/prepare-technical-roles.sql` ([procédure](deploiement-refonte.md#3-installer-une-release-et-ses-migrations)). Sur le homelab, les deux rôles de facturation existent depuis le 30 novembre 2026 : la commande vérifie leurs attributs et ne recrée rien.
 2. Rejouer les migrations sur une copie de la base. Contrôler : aucune facture, aucune fiche créée pour une école existante, `school.status` inchangé, politique de relance désactivée.
 3. Déployer API et web, **sans** `billing:worker` ni `billing:mail`.
 4. Inviter les opérateurs, renseigner l'émetteur, rattacher explicitement les écoles existantes.
