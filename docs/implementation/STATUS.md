@@ -13,6 +13,8 @@
 - **Exécuté sur le poste**, avec PostgreSQL 17 :
   - relances : 28 tests sur 28, dont 6 de courriel ;
   - `billing-mail.test.ts` : 22 sur 22 ;
+  - suite API complète : 1 569 tests réussis et 8 ignorés (130 fichiers). Les 6 échecs viennent de l'environnement, que la CI fournit : `psql` absent pour `example-data-provisioning`, Mailpit absent pour `g1c`, Node 24 requis pour `course-worker-process` ;
+  - `course-upgrade` échouait parce que la nouvelle migration dépend d'une migration que ce test diffère. Elle est désormais différée avec elle, et le test passe ;
   - typage API et web, build web, génération du contrat ;
   - suite web : 1 170 réussites et un échec attendu. Les 2 échecs de `pending-recovery-106` viennent de `playwright-core`, absent d'`infra/dev`.
 - **Reste à essayer à la main** :
