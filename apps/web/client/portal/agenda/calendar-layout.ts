@@ -9,6 +9,13 @@ export function calendarInterval(event: AgendaEvent, timeZone: string) {
   const end = wallMinute(event.kind === 'lesson' ? event.lesson.plannedEnd : event.occurrence.endsAt, timeZone);
   return { start, end: end > start ? end : 1440 };
 }
+/** Narrowest week column that still shows a block's time, a two-line name and its state. The preview's appointments are cut below
+ *  106 px; the margin keeps longer real names whole. */
+export const weekColumnMinWidth = 120;
+/** Hour rail, scrollbar gutter and the grid's two borders, around the seven day columns. */
+const weekChrome = 56 + 16 + 2;
+/** The week grid has fixed-height blocks: below this agenda width it would cut them, so the agenda keeps the day list instead. */
+export const weekFits = (agendaWidth: number) => agendaWidth >= weekChrome + 7 * weekColumnMinWidth;
 /** Collision lanes include the minimum readable event height; no overlap hides another appointment. */
 export function calendarLanes(events: readonly AgendaEvent[], timeZone: string) {
   const result: { event: AgendaEvent; start: number; end: number; lane: number; lanes: number }[] = [];
