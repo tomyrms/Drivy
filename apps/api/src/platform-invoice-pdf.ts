@@ -9,7 +9,7 @@ import { billingCountry, pdfText, type PaymentMode } from './platform-invoice-qr
  * Tout vient de l'instantané figé. Le document produit est conservé : il n'est jamais rendu une seconde fois pour le même mode.
  */
 
-export const invoicePdfGenerator = 'drivy-invoice-pdf/1';
+export const invoicePdfGenerator = 'drivy-invoice-pdf/2';
 
 export interface InvoicePdfLine { label: string; periodStart: string | null; periodEnd: string | null; amount: number; discount: number; net: number }
 export interface InvoicePdfModel {
@@ -45,10 +45,10 @@ export function pdfAmount(cents: number) {
 }
 const rate = (bp: number) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, '')} %`;
 
-function addressLines(party: Record<string, string | null>, name: string | null) {
+function addressLines(party: Record<string, string | null>) {
   const street = [party.street, party.buildingNumber].filter(Boolean).join(' ');
   const country = billingCountry(party.country) ?? party.country ?? '';
-  return [name, party.contactName, street, `${party.postalCode ?? ''} ${party.city ?? ''}`.trim(), country]
+  return [party.contactName, street, `${party.postalCode ?? ''} ${party.city ?? ''}`.trim(), country]
     .filter((line): line is string => Boolean(line)).map(pdfText);
 }
 
@@ -104,17 +104,18 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   // Émetteur.
   doc.fillColor('#111111').font('Helvetica-Bold').fontSize(12).text(pdfText(model.issuer.legalName ?? ''), left, 50, { width: 260 });
   doc.font('Helvetica').fontSize(9);
-  const issuerLines = addressLines({ ...model.issuer, contactName: null }, null);
+  const issuerLines = addressLines({ ...model.issuer, contactName: null });
   if (model.issuer.email) issuerLines.push(pdfText(model.issuer.email));
   if (model.issuer.vatNumber) issuerLines.push(pdfText(model.issuer.vatNumber));
   doc.text(issuerLines.join('\n'), left, doc.y + 2, { width: 260, lineGap: 1 });
+  const issuerBottom = doc.y;
 
   // Destinataire, à la place d'une fenêtre d'enveloppe à droite.
   doc.font('Helvetica-Bold').fontSize(10).text(pdfText(model.recipient.name ?? ''), 330, 120, { width: 215 });
-  doc.font('Helvetica').fontSize(10).text(addressLines(model.recipient, null).slice(1).join('\n'), 330, doc.y + 1, { width: 215, lineGap: 1 });
+  doc.font('Helvetica').fontSize(10).text(addressLines(model.recipient).join('\n'), 330, doc.y + 1, { width: 215, lineGap: 1 });
 
   // Titre et dates.
-  let y = Math.max(doc.y, 200) + 18;
+  let y = Math.max(issuerBottom, doc.y, 200) + 18;
   doc.font('Helvetica-Bold').fontSize(16).text(pdfText(title), left, y, { width: right - left });
   y = doc.y + 8;
   const facts: [string, string][] = [['Date', pdfDay(model.issuedOn)]];

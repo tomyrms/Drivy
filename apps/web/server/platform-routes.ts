@@ -323,7 +323,8 @@ const billingSchema = z.object({
 const billingResult = z.object({ data: billingSchema });
 const invoiceResult = z.object({ data: invoiceSchema });
 const deliveryPreviewResult = z.object({ data: z.object({ to: nullableText(254), subject: text(300), text: text(4000), fileName: text(80), paymentMode: z.enum(['QR', 'NONE']),
-  amount: cents, resend: z.boolean(), ready: z.boolean(), problems: z.array(z.object({ code: token, message: text(300) })).max(10) }) });
+  amount: cents, resend: z.boolean(), uncertain: z.boolean(), ready: z.boolean(), previewToken: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  problems: z.array(z.object({ code: token, message: text(300) })).max(10) }) });
 const invoicePageResult = z.object({ data: z.object({ items: z.array(invoiceSchema).max(100), total: z.number().int().min(0), limit: z.number().int().min(1),
   offset: z.number().int().min(0), today: isoDay }) });
 const billingRunResult = z.object({ data: z.union([z.object({ skipped: z.literal(true) }),
@@ -490,7 +491,7 @@ const cancelDraftCommand = z.object({ operationId: uuid, version: versionField, 
 const creditCommand = z.object({ operationId: uuid, version: versionField, reason: commercialReason, confirm: z.literal(true) }).strict();
 const sentCommand = z.object({ operationId: uuid, version: versionField, sentOn: day }).strict();
 const documentCommand = z.object({ operationId: uuid, version: versionField }).strict();
-const deliveryCommand = z.object({ operationId: uuid, version: versionField, confirm: z.literal(true), resend: z.boolean() }).strict();
+const deliveryCommand = z.object({ operationId: uuid, version: versionField, confirm: z.literal(true), resend: z.boolean(), previewToken: z.string().regex(/^[0-9a-f]{64}$/) }).strict();
 const documentParams = z.object({ revision: z.string().regex(/^[1-9][0-9]?$/).transform(Number).pipe(z.number().max(20)).optional() }).strict();
 // Règlements : mêmes bornes que l'API, qui relit la devise, la date, l'école de chaque facture et le reste disponible.
 const paymentAmount = z.number().int().min(1).max(100_000_000);

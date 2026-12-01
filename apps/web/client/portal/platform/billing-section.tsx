@@ -382,7 +382,7 @@ function SentBody({ state, data, invoice }: { state: PlatformConsoleState; data:
 function DeliveryBody({ state, invoice }: { state: PlatformConsoleState; invoice: PlatformInvoice | null }) {
   const { billing } = state, preview = billing.preview;
   if (!invoice || !preview) return <NotFound />;
-  return <form className="platform-form" noValidate onSubmit={event => { event.preventDefault(); if (preview.ready) void billing.sendInvoice(invoice, preview.resend); }}>
+  return <form className="platform-form" noValidate onSubmit={event => { event.preventDefault(); void billing.sendInvoice(invoice); }}>
     <DialogHeader><DialogTitle>{preview.resend ? 'Renvoyer' : 'Envoyer'} {invoiceTitle(invoice).toLowerCase()} ?</DialogTitle>
       <DialogDescription>{preview.to ?? 'Adresse à renseigner'}</DialogDescription></DialogHeader>
     <dl className="platform-facts">
@@ -391,7 +391,7 @@ function DeliveryBody({ state, invoice }: { state: PlatformConsoleState; invoice
       <Fact label="Montant">{chf(preview.amount)}</Fact>
     </dl>
     <div className="platform-summary" aria-label="Texte du courriel">{preview.text.split(/\n+/).map((line, index) => <span key={index}>{line}</span>)}</div>
-    {invoice.delivery?.status === 'UNCERTAIN' && <Alert><AlertTitle>Envoi précédent incertain</AlertTitle><AlertDescription>L’école l’a peut-être déjà reçu.</AlertDescription></Alert>}
+    {preview.uncertain && <Alert><AlertTitle>Un envoi antérieur est incertain</AlertTitle><AlertDescription>L’école a peut-être déjà reçu la facture.</AlertDescription></Alert>}
     {preview.problems.length > 0 && <Alert variant="destructive"><AlertTitle>Envoi impossible</AlertTitle>
       <AlertDescription>{preview.problems.map(item => item.message).join(' ')}</AlertDescription></Alert>}
     <Failure state={state} title="Envoi non demandé" />

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
@@ -138,7 +138,19 @@ const mailContent = (row: IssuedRow, mode: PaymentMode) => invoiceMailContent({
   kind: row.kind, number: row.number, creditedNumber: row.credited_number, total: row.total ?? 0, dueOn: row.due_on,
   issuerName: row.issuer.legalName ?? '', mode,
 });
-const mayHaveBeenSent = (row: InvoiceRow) => row.send_status === 'SENT' || row.delivery?.status === 'ACCEPTED' || row.delivery?.status === 'UNCERTAIN';
+async function hasUncertainDelivery(db: PoolClient, invoiceId: string) {
+  const { rows: [result] } = await db.query<{ uncertain: boolean }>(`SELECT EXISTS(
+    SELECT 1 FROM drivy.platform_invoice_delivery WHERE invoice_id = $1 AND status = 'UNCERTAIN'
+  ) AS uncertain`, [invoiceId]);
+  return result!.uncertain;
+}
+
+function signDeliveryPreview(mail: BillingMailConfig, row: IssuedRow, to: string, mode: PaymentMode) {
+  return createHmac('sha256', Buffer.from(mail.encryptionKey, 'hex'))
+    .update('drivy-invoice-delivery-preview/v1\0')
+    .update(JSON.stringify([row.id, to, mode, row.settlement?.state, row.send_status, row.delivery?.id, row.delivery?.status]))
+    .digest('hex');
+}
 
 /** Ce qui empêche l'envoi, pour l'aperçu. La base relit les mêmes règles au moment de mettre en file. */
 function deliveryProblems(row: IssuedRow, mode: PaymentMode, to: string | null, configured: boolean): { code: string; message: string }[] {
@@ -160,8 +172,7 @@ function deliveryProblems(row: IssuedRow, mode: PaymentMode, to: string | null, 
 }
 
 /** Rend le document du mode voulu s'il n'existe pas encore. Depuis l'instantané seul, sous le verrou de la fiche ; un document existant est repris tel quel. */
-async function ensureDocument(db: PoolClient, invoiceId: string, clientId: string) {
-  const row = issued(await readInvoice(db, invoiceId, clientId));
+async function ensureDocument(db: PoolClient, row: IssuedRow) {
   const mode = documentMode(row, row.documents);
   const existing = row.documents.find(item => item.payment_mode === mode);
   if (existing) return { row, document: existing, created: false };
@@ -178,9 +189,9 @@ async function ensureDocument(db: PoolClient, invoiceId: string, clientId: strin
     tax: row.tax_mode === null ? null : { mode: row.tax_mode, rateBp: row.tax_rate_bp, pricesIncludeTax: row.prices_include_tax, amount: row.tax_amount ?? 0 },
     total: row.total ?? 0, payment: plan?.data ?? null,
   });
-  const stored = (await db.query<{ id: string }>('SELECT drivy.platform_invoice_document_store($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id', [randomUUID(), invoiceId, mode,
+  const stored = (await db.query<{ id: string }>('SELECT drivy.platform_invoice_document_store($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id', [randomUUID(), row.id, mode,
     plan?.referenceType ?? null, plan?.reference ?? null, plan?.amount ?? 0, content, createHash('sha256').update(content).digest('hex'), invoicePdfGenerator])).rows[0]!.id;
-  const fresh = issued(await readInvoice(db, invoiceId, clientId));
+  const fresh = issued(await readInvoice(db, row.id, row.client_id));
   return { row: fresh, document: fresh.documents.find(item => item.id === stored)!, created: true };
 }
 
@@ -379,7 +390,7 @@ export function registerPlatformBilling(app: FastifyInstance, options: { pool: P
   // --- Documents PDF et envoi (R01-T07, #459) ----------------------------------------------------------------------------------------
   // Générer, télécharger ou envoyer ne change ni le paiement ni l'échéance. Seule une acceptation SMTP marque la facture envoyée.
   command('/invoices/:invoiceId/document', 'GENERATE_INVOICE_DOCUMENT', documentBody, async (db, _actor, _before, _body, { id, invoiceId }) => {
-    const { row, document, created } = await ensureDocument(db, invoiceId!, id);
+    const { row, document, created } = await ensureDocument(db, issued(await readInvoice(db, invoiceId!, id)));
     return { status: created ? 201 : 200, journal: { action: 'GENERATE_INVOICE_DOCUMENT', changes: {
       invoiceId, number: row.number, documentId: document.id, revision: document.revision, paymentMode: document.payment_mode, amount: document.amount, created,
     } } };
@@ -400,16 +411,20 @@ export function registerPlatformBilling(app: FastifyInstance, options: { pool: P
       .header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(file.content);
   });
 
-  app.get(`${base}/invoices/:invoiceId/delivery/preview`, async request => {
+  app.get(`${base}/invoices/:invoiceId/delivery/preview`, async (request, reply) => {
     const identity = await identityOf(request); empty.parse(request.query); const { id, invoiceId } = invoiceParams.parse(request.params);
+    reply.header('cache-control', 'no-store');
     return envelope(await platformRead(options.pool, identity, async db => {
       const row = issued(await readInvoice(db, invoiceId, id));
       const to = await contactEmail(db, id);
       const mode = documentMode(row, row.documents);
-      const problems = deliveryProblems(row, mode, to, options.billingMail !== undefined);
+      const mail = options.billingMail;
+      const problems = deliveryProblems(row, mode, to, mail !== undefined);
+      const uncertain = await hasUncertainDelivery(db, row.id);
       return {
         to, ...mailContent(row, mode), fileName: invoiceFileName(row.kind, row.number), paymentMode: mode, amount: mode === 'QR' ? row.total ?? 0 : 0,
-        resend: mayHaveBeenSent(row), ready: problems.length === 0, problems,
+        resend: row.send_status === 'SENT' || uncertain, uncertain, ready: problems.length === 0, problems,
+        previewToken: mail && to ? signDeliveryPreview(mail, row, to, mode) : null,
       };
     }), request);
   });
@@ -420,7 +435,15 @@ export function registerPlatformBilling(app: FastifyInstance, options: { pool: P
     if (!mail) throw new ApiError(409, 'BILLING_MAIL_NOT_CONFIGURED', mailNotConfigured);
     const email = await contactEmail(db, id);
     if (!email) throw new ApiError(409, 'BILLING_CONTACT_MISSING', contactMissing);
-    const { row, document } = await ensureDocument(db, invoiceId!, id);
+    const invoice = issued(await readInvoice(db, invoiceId!, id));
+    if (invoice.delivery?.status === 'QUEUED' || invoice.delivery?.status === 'PROCESSING') {
+      throw new ApiError(409, 'INVOICE_DELIVERY_ACTIVE', 'Un envoi de cette facture est déjà en cours.');
+    }
+    const expected = signDeliveryPreview(mail, invoice, email, documentMode(invoice, invoice.documents));
+    if (!timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(body.previewToken, 'hex'))) {
+      throw new ApiError(409, 'INVOICE_DELIVERY_PREVIEW_CHANGED', 'L’envoi a changé. Revenez à la facture et ouvrez un nouvel aperçu.');
+    }
+    const { row, document } = await ensureDocument(db, invoice);
     const content = (await db.query<{ content: Buffer }>('SELECT content FROM drivy.platform_invoice_document WHERE id = $1', [document.id])).rows[0]!.content;
     const deliveryId = randomUUID();
     const payload = encryptBillingMail(deliveryId, {

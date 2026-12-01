@@ -107,7 +107,8 @@ export const runBody = z.object({ operationId }).strict();
 export const documentBody = z.object({ operationId }).strict();
 export const documentQuery = z.object({ revision: z.coerce.number().int().min(1).max(20).optional() }).strict();
 /** Envoi après aperçu : `resend` doit être explicite dès qu'un envoi a pu partir. */
-export const deliveryBody = z.object({ operationId, confirm: z.literal(true), resend: z.boolean() }).strict();
+export const deliveryPreviewToken = z.string().regex(/^[0-9a-f]{64}$/);
+export const deliveryBody = z.object({ operationId, confirm: z.literal(true), resend: z.boolean(), previewToken: deliveryPreviewToken }).strict();
 export const deliveryStatuses = ['QUEUED', 'PROCESSING', 'ACCEPTED', 'FAILED', 'UNCERTAIN', 'CANCELLED'] as const;
 
 const queryText = (schema: z.ZodType) => z.preprocess(value => (value === '' ? undefined : value), schema.optional());

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { billingMailConfig, classifyDeliveryError, decryptBillingMail, encryptBillingMail, maskEmail } from '../src/billing-mail.js';
 
 /**
- * R01-T07 (#459) : file d'envoi des factures, sans base ni SMTP. Écrit sans être exécuté (règle du porteur : aucun test avant la fin de l'epic).
+ * R01-T07 (#459) : file d'envoi des factures, sans base ni SMTP.
  * Clés, adresses et contenu synthétiques.
  */
 const key = 'b2'.repeat(32);
@@ -65,10 +65,13 @@ describe('classement des erreurs d’envoi', () => {
 });
 
 describe('configuration', () => {
-  const env = { BILLING_OUTBOX_KEY: key, SMTP_HOST: '127.0.0.1', SMTP_FROM: 'factures@example.invalid' } as NodeJS.ProcessEnv;
+  const env = { BILLING_MAIL_ENABLED: 'true', BILLING_OUTBOX_KEY: key, SMTP_HOST: '127.0.0.1', SMTP_FROM: 'factures@example.invalid' } as NodeJS.ProcessEnv;
 
-  it('sans clé de file, aucun envoi n’est configuré', () => {
-    expect(billingMailConfig({ SMTP_HOST: '127.0.0.1' } as NodeJS.ProcessEnv)).toBeUndefined();
+  it('requiert une activation explicite même avec la clé et le SMTP renseignés', () => {
+    const { BILLING_MAIL_ENABLED: _enabled, ...disabled } = env;
+    expect(billingMailConfig(disabled)).toBeUndefined();
+    expect(billingMailConfig({ ...env, BILLING_MAIL_ENABLED: 'false' })).toBeUndefined();
+    expect(() => billingMailConfig({ ...env, BILLING_OUTBOX_KEY: '' })).toThrow();
   });
 
   it('lit la configuration ; TLS exigé hors boucle locale et en production', () => {

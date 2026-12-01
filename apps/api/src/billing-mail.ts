@@ -16,9 +16,9 @@ export interface BillingMailConfig {
 }
 const loopback = (host: string) => ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
 
-/** `undefined` tant que la clé de la file n'est pas configurée : aucun envoi n'est alors accepté. */
+/** Le transport partagé avec les invitations ne suffit pas à activer les envois commerciaux. */
 export function billingMailConfig(env: NodeJS.ProcessEnv = process.env): BillingMailConfig | undefined {
-  if (!env.BILLING_OUTBOX_KEY) return undefined;
+  if (env.BILLING_MAIL_ENABLED !== 'true') return undefined;
   const host = z.string().min(1).parse(env.SMTP_HOST);
   const secure = z.enum(['true', 'false']).default('false').parse(env.SMTP_SECURE) === 'true';
   const user = env.SMTP_USER; const password = env.SMTP_PASSWORD;
@@ -104,9 +104,10 @@ function createTransport(config: BillingMailConfig): BillingTransport {
   }) as unknown as BillingTransport;
 }
 
-async function attempt(transport: BillingTransport, config: BillingMailConfig, job: Job, payload: BillingMailPayload): Promise<DeliveryOutcome> {
+async function attempt(transport: BillingTransport, config: BillingMailConfig, job: Job, payload: BillingMailPayload, canSend: () => Promise<boolean>): Promise<DeliveryOutcome | null> {
   // Tant que la connexion n'est pas vérifiée, rien de la facture n'a quitté Drivy : la reprise est sûre.
   try { await transport.verify(); } catch { return { outcome: 'RETRY', code: 'SMTP_UNREACHABLE' }; }
+  if (!await canSend()) return null;
   try {
     const info = await transport.sendMail({
       from: config.from, to: payload.email, subject: payload.subject, text: payload.text,
@@ -134,12 +135,15 @@ export async function deliverOneInvoice(pool: Pool, config: BillingMailConfig, t
     return true;
   }
   const transport = transportFactory(config);
-  let result: DeliveryOutcome;
+  let result: DeliveryOutcome | null;
   try {
-    result = await attempt(transport, config, job, payload);
+    result = await attempt(transport, config, job, payload, () => workerTransaction(pool, async db => {
+      const { rows } = await db.query<{ allowed: boolean }>('SELECT drivy.platform_invoice_delivery_can_send($1,$2) AS allowed', [job.job_id, job.job_lease]);
+      return rows[0]!.allowed;
+    }));
   } finally {
     transport.close();
   }
-  await settle(pool, job, result);
+  if (result) await settle(pool, job, result);
   return true;
 }

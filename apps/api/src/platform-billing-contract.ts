@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  activationStatuses, deliveryStatuses, invoiceKinds, invoiceOrigins, invoiceStatuses, periodBillingStates, sendStatuses, taxModes,
+  activationStatuses, deliveryPreviewToken, deliveryStatuses, invoiceKinds, invoiceOrigins, invoiceStatuses, periodBillingStates, sendStatuses, taxModes,
 } from './platform-billing-model.js';
 import {
   allocationReleaseCauses, allocationStatuses, paymentMethods, paymentStatuses, paymentVoidCauses, regularizationKinds, regularizationStatuses,
@@ -55,8 +55,10 @@ export const invoiceDeliverySchema = z.object({
   documentId: z.uuid(), resendOf: z.uuid().nullable(), requestedAt: timestamp, requestedByName: nullableText, acceptedAt: timestamp.nullable(), finishedAt: timestamp.nullable(),
 }).strict();
 export const deliveryPreviewSchema = z.object({
-  to: nullableText, subject: z.string(), text: z.string(), fileName: z.string(), paymentMode: z.enum(paymentModes), amount: cents, resend: z.boolean(), ready: z.boolean(),
+  to: nullableText, subject: z.string(), text: z.string(), fileName: z.string(), paymentMode: z.enum(paymentModes), amount: cents,
+  resend: z.boolean(), uncertain: z.boolean(), ready: z.boolean(),
   problems: z.array(z.object({ code: z.string(), message: z.string() }).strict()).max(10),
+  previewToken: deliveryPreviewToken.nullable(),
 }).strict();
 export const invoiceSchema = z.object({
   id: z.uuid(), clientId: z.uuid(), clientName: nullableText, schoolId: z.uuid().nullable(), kind: z.enum(invoiceKinds),
