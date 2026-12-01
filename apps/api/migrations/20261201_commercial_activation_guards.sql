@@ -47,7 +47,7 @@ CREATE FUNCTION drivy.platform_offer_decision_date_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,drivy AS $$
 DECLARE anchor date;
 BEGIN
-  IF NEW.kind='OFFER_CHANGE' AND NEW.status='ACCEPTED' THEN
+  IF NEW.kind='OFFER_CHANGE' AND NEW.status='ACCEPTED' AND OLD.status IS DISTINCT FROM 'ACCEPTED' THEN
     SELECT starts_on INTO anchor FROM drivy.platform_paid_start WHERE client_id=NEW.client_id AND status='ACTIVE';
     IF drivy.platform_commercial_date_exception(anchor,NEW.effective_on) AND NEW.response IS NULL THEN
       RAISE EXCEPTION 'platform_terms_exception_reason' USING ERRCODE='23514';
