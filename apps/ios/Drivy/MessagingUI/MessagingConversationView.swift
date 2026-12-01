@@ -208,7 +208,7 @@ private enum ExyteBubbleMetrics {
     /// Auteur et extrait du message cité ; « indisponible » ou « supprimé » sont dits, jamais devinés.
     func quote(_ id: UUID) -> (author: String?, summary: String, available: Bool) {
         guard let quoted = workspace.message(id, in: conversationID) else { return (nil, "Message indisponible", false) }
-        let author = quoted.senderID == accountID ? "Vous" : workspace.displayName(quoted.senderID)
+        let author = quoted.senderID == accountID ? "Toi" : workspace.displayName(quoted.senderID)
         if quoted.meta.deletedForEveryone { return (author, "Message supprimé", false) }
         guard let content = workspace.contents[id] else { return (author, "Message", true) }
         return (author, content.summary, true)
@@ -358,13 +358,13 @@ private enum ExyteBubbleMetrics {
 
     /// Une bulle = un élément VoiceOver : auteur, texte, heure, réactions et état réel.
     func accessibilityLabel(_ item: MessagingThreadItem) -> String {
-        var parts = [item.senderID == accountID ? "Vous" : workspace.displayName(item.senderID),
+        var parts = [item.senderID == accountID ? "Toi" : workspace.displayName(item.senderID),
                      String(text(item).characters), item.date.formatted(date: .omitted, time: .shortened)]
         if let wire = item.message {
             if wire.meta.pinned { parts.append("épinglé") }
             let reactions = wire.meta.reactions.map { reaction in
                 "\(MessagingReactionPalette.label(reaction.emoji)) \(reaction.personIDs.count)"
-                    + (reaction.personIDs.contains(accountID) ? ", vous avez réagi" : "")
+                    + (reaction.personIDs.contains(accountID) ? ", tu as réagi" : "")
                     + Self.syncSuffix(workspace.mutation(.reaction(reaction.emoji), on: wire)?.status)
             }
             if !reactions.isEmpty { parts.append("réactions : " + reactions.joined(separator: " ; ")) }
@@ -1192,7 +1192,7 @@ private struct MessagingReplyBubble<Actions: View>: View {
     let topPadding: CGFloat
     @ViewBuilder let actions: () -> Actions
 
-    private static var timeFont: Font { Font(UIFontMetrics.default.scaledFont(for: UIFont.systemFont(ofSize: 10))) }
+    private static var timeFont: Font { .caption2.monospacedDigit() }
     private var reactionSize: CGFloat {
         ("🙃" as NSString).size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .body)]).width + 12
     }
@@ -1888,7 +1888,7 @@ private struct MessagingThreadComposer: View {
     private func replyPreview(_ message: MessagingWireMessage) -> some View {
         let quote = thread.quote(message.id)
         let title = message.senderID == workspace.scope.accountID
-            ? "Répondre à votre message" : "Répondre à \(quote.author ?? "ce message")"
+            ? "Répondre à ton message" : "Répondre à \(quote.author ?? "ce message")"
         return HStack(spacing: DrivySpacing.xs) {
             Image(systemName: "arrowshape.turn.up.left.fill")
                 .font(.footnote.weight(.semibold))

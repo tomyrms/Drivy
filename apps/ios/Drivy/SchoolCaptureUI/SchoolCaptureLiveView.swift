@@ -138,7 +138,7 @@ struct SchoolCaptureLiveView: View {
         .alert("Terminer la leçon ?", isPresented: $confirmsFinish) {
             Button("Terminer") { finishLesson() }
                 .accessibilityIdentifier("capture-confirm-finish")
-            Button("Continuer", role: .cancel) { }
+            Button("Poursuivre la leçon", role: .cancel) { }
         } message: {
             if controller.state == .saved {
                 Text(openLesson == nil ? "Tu pourras terminer la leçon depuis sa fiche." : SchoolLessonCompletionMessage.withoutTrip)

@@ -43,8 +43,7 @@ struct MessagingComposerSelectionSection: View {
                                                 remove: { model.removeSelection() })
             }
             if let message = model.selectionError {
-                Text(message).font(.footnote).foregroundStyle(DrivyTheme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
+                DrivyInlineMessage(text: message, tone: .danger)
                     .accessibilityIdentifier("messaging.media.error")
             }
         }

@@ -325,7 +325,7 @@ struct SchoolPlanningSettingsView: View {
         .interactiveDismissDisabled(model.hasChanges || model.isBusy)
         .alert("Quitter sans enregistrer tes changements ?", isPresented: $confirmsDiscard) {
             Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-            Button("Continuer la modification", role: .cancel) { }
+            Button("Continuer la saisie", role: .cancel) { }
         } message: {
             // Dit seulement quand une demande attend vraiment : sans elle, la question se suffit.
             if model.pending != nil {

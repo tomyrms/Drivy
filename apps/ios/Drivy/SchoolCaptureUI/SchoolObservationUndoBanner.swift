@@ -33,8 +33,10 @@ struct SchoolObservationUndoBanner: View {
                 }
             }
             if let error = recorder.undoErrorMessage {
-                Text(error).font(.footnote).foregroundStyle(DrivyTheme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
+                DrivyInlineMessage(text: error, tone: .danger)
+                    // Le bandeau n’a que 4 pt à droite (le bouton Fermer porte sa propre marge).
+                    .padding(.trailing, DrivySpacing.s)
+                    .padding(.bottom, DrivySpacing.xs)
             }
         }
         .padding(.leading, DrivySpacing.m)

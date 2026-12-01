@@ -1,3 +1,11 @@
+## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
+
+- Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (45e28c67, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.
+- Corrigé : compteur de non-lus (`onAccent` sur `accentFill`, en sourdine `text` sur `surfaceMuted`) ; tutoiement dans Messages, le sondage, l'entrée de l'école et le workspace (« Toi » remplace « Vous » comme auteur) ; « Fermer » en `.cancellationAction` (Profil du membre, Votes, Rechercher, invitations) ; erreurs de Messages et du bandeau d'annulation via `SchoolErrorNotice` ou `DrivyInlineMessage(tone: .danger)` ; jetons `DrivyLayout.wideBreakpoint` (1024) et `wideMaxWidth` (1248) pour bilan, agenda, formation et récapitulatif ; littéraux de Messages remplacés par les jetons ; libellés d'annulation unifiés (« Continuer la saisie », « Garder … », « Poursuivre la leçon »). DESIGN.md mis à jour.
+- Écarté : le constat 10 (impersonnel pour le personnel) contredit DESIGN.md § Rédaction, qui impose le tutoiement au moniteur. Le `localizedDescription` de `MessagingFailure` est déjà rédigé en français : pas de message brut.
+- Restes notés : états d'échec propres aux bulles, erreur de livraison du composeur, mode lecture seule et boîte des signalements gardent leur forme actuelle ; rayons du composeur (22) et des suggestions (14) inchangés.
+- **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad sur les suites touchées, notée dans la PR) ; contrôle à l'œil en clair et en sombre ; sur appareil et avec VoiceOver. Le seuil 1024 ne change rien sur l'iPad Air 11 portrait de la CI ; seul Stage Manager ou le paysage 11 pouces bascule différemment.
+
 ## 1er décembre 2026 — R01-T10 : tableau de bord commercial, définitions et qualification (#462)
 
 - Branche `tomyrms/drivy-462-tableau-commercial`. Le tableau était dans master depuis le 23 novembre ; cette branche l'aligne sur T05 à T09 et le qualifie. La note [tableau-commercial-20261122.md](tableau-commercial-20261122.md) donne la définition de chaque compteur.

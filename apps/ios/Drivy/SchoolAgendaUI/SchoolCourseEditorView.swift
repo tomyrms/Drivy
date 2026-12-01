@@ -84,7 +84,7 @@ struct SchoolCourseEditorView: View {
                 .alert("Quitter sans enregistrer ?", isPresented: $confirmsDiscard) {
                     Button("Enregistrer le brouillon et quitter") { Task { await model.saveDraft() } }.disabled(!model.canSave)
                     Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-                    Button("Continuer", role: .cancel) {}
+                    Button("Continuer la saisie", role: .cancel) {}
                 }
                 .sheet(isPresented: $reviewsPublication) { SchoolCoursePublicationReviewView(model: model) }
             }

@@ -33,7 +33,7 @@ struct SchoolCoursePaymentSheet: View {
             } }
             .alert("Quitter sans conserver le montant ?", isPresented: $confirmsDiscard) {
                 Button("Quitter", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) {}
+                Button("Continuer la saisie", role: .cancel) {}
             }
         }
         .interactiveDismissDisabled(!amount.isEmpty)
@@ -168,7 +168,7 @@ struct SchoolCourseCancelEnrollmentSheet: View {
             }
             .alert("Quitter sans conserver le motif ?", isPresented: $confirmsDiscard) {
                 Button("Quitter", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) {}
+                Button("Continuer la saisie", role: .cancel) {}
             }
         }
         .interactiveDismissDisabled(model.isBusy || !reason.isEmpty)

@@ -82,7 +82,7 @@ import XCTest
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), app.debugDescription)
         cancel.tap()
         XCTAssertTrue(app.staticTexts["Ton inscription aux 4 séances sera annulée."].waitForExistence(timeout: 10), app.debugDescription)
-        dismissConfirmation(in: app, cancelLabel: "Garder")
+        dismissConfirmation(in: app, cancelLabel: "Garder l’inscription")
         XCTAssertTrue(app.staticTexts["Ton inscription aux 4 séances sera annulée."].waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["course-learner-status"].label, "Inscrit")
     }
@@ -102,7 +102,7 @@ import XCTest
         amount.tap(); amount.typeText("80")
         app.navigationBars["Règlement sur place"].buttons["Fermer"].tap()
         XCTAssertTrue(app.alerts["Quitter sans conserver le montant ?"].waitForExistence(timeout: 5), app.debugDescription)
-        try tapAlertAction(in: app, identifier: "Continuer")
+        try tapAlertAction(in: app, identifier: "Continuer la saisie")
         XCTAssertEqual(amount.value as? String, "80")
         app.buttons["course-payment-submit"].tap()
         // #129 : la feuille se ferme aussitôt ; le montant reste sur la ligne, à reprendre, jamais compté comme payé.
@@ -124,7 +124,7 @@ import XCTest
         title.tap(); title.typeText(" modifié")
         app.navigationBars["Brouillon"].buttons["Fermer"].tap()
         XCTAssertTrue(app.alerts["Quitter sans enregistrer ?"].waitForExistence(timeout: 5), app.debugDescription)
-        try tapAlertAction(in: app, identifier: "Continuer")
+        try tapAlertAction(in: app, identifier: "Continuer la saisie")
         XCTAssertTrue((title.value as? String)?.contains("modifié") == true)
     }
 

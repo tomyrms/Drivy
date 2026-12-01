@@ -53,7 +53,7 @@ struct SchoolOnboardingView: View {
                 .task(id: recordingScopeKey) { await prepareRecordingChoice() }
                 .alert(returnsToReviewAfterDiscard ? "Revenir sans enregistrer tes informations ?" : "Quitter sans enregistrer tes informations ?",
                        isPresented: $confirmsDiscard) {
-                    Button("Continuer à modifier", role: .cancel) {}
+                    Button("Continuer la saisie", role: .cancel) {}
                     Button(returnsToReviewAfterDiscard ? "Revenir sans enregistrer" : "Quitter sans enregistrer", role: .destructive) {
                         if returnsToReviewAfterDiscard { returnToReviewDiscardingEdits() } else { dismiss() }
                     }
@@ -63,7 +63,7 @@ struct SchoolOnboardingView: View {
                 }
                 .confirmationDialog("Abandonner la saisie reprise ?", isPresented: $confirmsAbandon, titleVisibility: .visible) {
                     Button("Abandonner", role: .destructive) { model.abandonOnboardingDraft() }
-                    Button("Continuer à modifier", role: .cancel) {}
+                    Button("Continuer la saisie", role: .cancel) {}
                 } message: {
                     Text("Les informations reviennent à celles de l’école.")
                 }

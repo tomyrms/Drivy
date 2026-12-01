@@ -21,10 +21,10 @@ import XCTest
         let edited = name.value as? String
         XCTAssertNotEqual(edited, initial, "Le champ doit avoir été modifié avant de tester sa conservation")
         close.tap()
-        let stay = app.alerts.buttons.matching(identifier: "Continuer").firstMatch
+        let stay = app.alerts.buttons.matching(identifier: "Continuer la saisie").firstMatch
         XCTAssertTrue(stay.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.alerts.buttons.matching(identifier: "Quitter sans enregistrer").firstMatch.exists)
-        try tapAlertAction(in: app, identifier: "Continuer")
+        try tapAlertAction(in: app, identifier: "Continuer la saisie")
         XCTAssertEqual(name.value as? String, edited, "Continuer conserve exactement la valeur saisie")
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Profil conservé après Continuer — données synthétiques"

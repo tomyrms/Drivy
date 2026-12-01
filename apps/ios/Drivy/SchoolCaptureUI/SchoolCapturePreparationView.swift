@@ -125,7 +125,7 @@ struct SchoolCapturePreparationView: View {
                     if let queued = abandonCandidate { Task { await model.abandon(queued) } }
                     abandonCandidate = nil
                 }
-                Button("Conserver", role: .cancel) { abandonCandidate = nil }
+                Button("Garder la demande", role: .cancel) { abandonCandidate = nil }
             } message: { Text("Elle est retirée de cet appareil et ne sera pas envoyée à l’école.") }
             .onChange(of: model.captureStarted) { _, started in
                 // Départ confirmé par l’école : la préparation se referme sous le rideau (que `start()` lève).

@@ -1020,10 +1020,10 @@ enum SchoolLearnerLessonMoment {
     }
 }
 
-/// Leçons et progression côte à côte dès 1040 pt de détail (460 pt de lecture par colonne).
+/// Leçons et progression côte à côte dès `DrivyLayout.wideBreakpoint` de détail.
 private enum TrainingLayout {
-    static let twoColumnBreakpoint: CGFloat = 1040
-    static let twoColumnMaxWidth: CGFloat = 1200
+    static let twoColumnBreakpoint = DrivyLayout.wideBreakpoint
+    static let twoColumnMaxWidth = DrivyLayout.wideMaxWidth
     /// Le sélecteur Leçons / Progression ne s’étire pas sur toute la largeur d’un grand détail.
     static let pickerMaxWidth: CGFloat = 360
 }

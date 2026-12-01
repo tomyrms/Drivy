@@ -178,7 +178,7 @@ Ordre de préséance, du plus fort au plus faible :
 | 4. Trajet en cours | `SchoolCaptureUI/SchoolCaptureLiveView.swift` | `DrivyLiveTopBar` (temps, état GPS, `DrivyMapStopButton`), carte ou `DrivyMapPlaceholder`, `DrivyMapControls`, `DrivyMapDock` avec « Signaler » en action dominante ; panneau latéral en largeur régulière. |
 | 5. Signaler | `SchoolCaptureUI/SchoolLiveObservationSheet.swift` (feuille partielle sur iPhone, popover ancré sur iPad) | L’instant est figé à l’ouverture ; grille de thèmes (`DrivyTileButtonStyle`, haptique de sélection) ; puis appréciation explicite (Attention, À retravailler, Point positif) ; écriture chiffrée, haptique de succès, fermeture automatique. |
 | 6. Terminer | Même écran, « Terminer la leçon » | Arrêt durable puis synchronisation ; une panne garde « Réessayer » ; ouverture de la leçon en mode fin. |
-| 7. Bilan | `SchoolLessonReportUI/SchoolLessonReportView.swift` (feuille `.page`) | Travail réalisé, À retenir, Prochaine étape ; niveaux par compétence (`Picker` menu) ; « Pour moi » / « Visible par l’élève » ; deux colonnes dès 900 pt. |
+| 7. Bilan | `SchoolLessonReportUI/SchoolLessonReportView.swift` (feuille `.page`) | Travail réalisé, À retenir, Prochaine étape ; niveaux par compétence (`Picker` menu) ; « Pour moi » / « Visible par l’élève » ; deux colonnes dès `DrivyLayout.wideBreakpoint` (1024 pt). |
 
 ### Parcours 2 — Rejoindre une école par code (élève ou moniteur invité)
 
@@ -287,9 +287,10 @@ La composition dépend de la largeur réellement accordée (`GeometryReader`, `h
 |---|---|---|
 | Écrans carte (trajet, replay) | Panneau en bas | Panneau latéral dès `DrivyMapLayout.sidebarBreakpoint` (760 pt), largeur `sidebarWidth` (380 pt) |
 | Aujourd’hui | Carte + panneau bas (hauteur au plus 66 %) | Panneau latéral de 380 pt dès 960 pt |
-| Agenda | Flux unique, 800 pt max | Semaine et filtre en colonne de 388 pt dès 1000 pt, liste du jour à côté |
+| Agenda | Flux unique, 800 pt max | Semaine et filtre en colonne de 388 pt dès `DrivyLayout.wideBreakpoint` (1024 pt), liste du jour à côté |
 | Élèves, Invitations | Pile de navigation | `NavigationSplitView`, liste plafonnée (360 / 380 pt), détail dans la largeur restante |
-| Leçon réalisée avec bilan | Formulaire unique | Contexte et trajet en 380 pt, bilan à côté dès 900 pt ; feuille en `.page` |
+| Leçon réalisée avec bilan | Formulaire unique | Contexte et trajet en 380 pt, bilan à côté dès `DrivyLayout.wideBreakpoint` (1024 pt), contenu plafonné à `DrivyLayout.wideMaxWidth` (1248 pt) ; feuille en `.page` |
+| Formation de l’élève | Leçons ou progression, au sélecteur | Côte à côte dès `DrivyLayout.wideBreakpoint`, contenu plafonné à `DrivyLayout.wideMaxWidth` |
 | Formulaires courts, code créé | Pleine largeur | Colonne bornée, centrée |
 
 - Aux tailles d’accessibilité, les rangées horizontales basculent en vertical par `AnyLayout` (HStack vers VStack), les pictogrammes de tête de ligne disparaissent, le nom d’école de la barre devient un symbole. On empile, on ne réduit pas.
@@ -384,7 +385,7 @@ Les styles système `.borderedProminent`, `.bordered` et `.controlSize` ne rempl
 
 | Composant | Rôle |
 |---|---|
-| `DrivyLayout` | Largeurs communes : `readingColumn` 720, `formColumn` 820, `narrowColumn` 600, `compactColumn` 560, `splitListMin/Ideal/MaxWidth` 280/320/360. Aucun littéral local équivalent. |
+| `DrivyLayout` | Largeurs communes : `readingColumn` 720, `formColumn` 820, `narrowColumn` 600, `compactColumn` 560, `splitListMin/Ideal/MaxWidth` 280/320/360 ; passage en deux colonnes `wideBreakpoint` 1024 et largeur maximale de ces compositions `wideMaxWidth` 1248 (agenda, formation, bilan, récapitulatif). Aucun littéral local équivalent. |
 | `DrivyPress.scale` | Échelle d’appui unique, 0,96, pour bouton, tuile et carte de sélection ; supprimée sous Réduire les animations. |
 | `DrivyButtonSize` | `.regular` (corps semi-gras, 52 pt) et `.field` (title3 gras, 64 pt), variante terrain pour `DrivyPrimaryButtonStyle(size:)` et `DrivySecondaryButtonStyle(size:)`. |
 | `drivyFormRows(isSelected:)` | Fond des lignes de Form et de List (surface) ; remplace les `listRowBackground(DrivyTheme.surface)` locaux. Les fonds spéciaux (danger, clair) restent. |
@@ -483,6 +484,9 @@ Un contrôle réagit sans changer d’identité : même taille de libellé, mêm
 | Fermer une feuille sans saisie | « Fermer » (barre, `.cancellationAction`) | Établi (25 emplois). |
 | Quitter une feuille avec saisie | « Annuler » dans la barre | Établi dans les formulaires. |
 | Confirmer l’abandon d’une saisie | « Quitter sans enregistrer » | Décidé le 29/09/2026 : seul libellé d’abandon de saisie. |
+| Renoncer à abandonner une saisie | « Continuer la saisie » (rôle `.cancel`) | Harmonisé le 01/12/2026 (audit de cohérence) ; même libellé que le web. |
+| Renoncer à annuler un objet existant | « Garder … » + l’objet (« Garder la leçon », « Garder l’inscription », « Garder la demande ») | Harmonisé le 01/12/2026. |
+| Renoncer à terminer la leçon | « Poursuivre la leçon » | Établi (bilan et trajet). |
 | Confirmer une suppression | Verbe exact de l’effet (« Révoquer », « Retirer », « Annuler la leçon »), rôle destructif | Établi. |
 
 Registre (décidé le 29/09/2026) : tutoiement partout où l’app s’adresse à l’utilisateur, élève ou moniteur (« Saisis le code reçu de ton moniteur. »). Cela vaut pour les textes d’autorisation de `Info.plist`, la boîte de dialogue Face ID de `DrivyApp.swift` et le message d’invitation web (« Ton code pour rejoindre… »). Les espaces avant la ponctuation ne sont pas touchés.
@@ -542,7 +546,7 @@ Relevé factuel du 29 septembre 2026 sur la branche `codex/revue-integration-202
 
 ### Gravité basse
 
-15. **Largeurs et seuils en littéraux.** Colonnes de 720 (défaut), 800 (`SchoolAgendaUI/SchoolAgendaView.swift:86`), 820 (`SchoolAgendaUI/SchoolPlanningView.swift:20`, `SchoolAgendaUI/SchoolStartNowView.swift:208`, `SchoolInvitationsUI/SchoolInvitationsView.swift:355`, `:488`), 640 (`SchoolCaptureUI/SchoolCaptureLiveView.swift:71`, `:80`), 600 (`SchoolUI/SchoolTodayView.swift:66`), 560 (`SchoolInvitationsUI/SchoolInvitationsView.swift:425`, `SchoolJoinUI/SchoolCodeJoinView.swift:27`, `:180`, `SchoolCaptureUI/SchoolLiveObservationSheet.swift:35`) et 680 (`UI/DrivyComponents+Agenda.swift:266`). Seuil 760 recopié (`SchoolCaptureUI/SchoolCaptureLiveView.swift:43`) au lieu de `DrivyMapLayout.sidebarBreakpoint` (employé par `SchoolCaptureUI/SchoolCaptureReplayView.swift:163`) ; seuils 960, 1000 et 900 sans nom ; popover figé à 480 × 560 (`SchoolCaptureUI/SchoolCaptureLiveView.swift:257-258`).
+15. **Largeurs et seuils en littéraux.** Colonnes de 720 (défaut), 800 (`SchoolAgendaUI/SchoolAgendaView.swift:86`), 820 (`SchoolAgendaUI/SchoolPlanningView.swift:20`, `SchoolAgendaUI/SchoolStartNowView.swift:208`, `SchoolInvitationsUI/SchoolInvitationsView.swift:355`, `:488`), 640 (`SchoolCaptureUI/SchoolCaptureLiveView.swift:71`, `:80`), 600 (`SchoolUI/SchoolTodayView.swift:66`), 560 (`SchoolInvitationsUI/SchoolInvitationsView.swift:425`, `SchoolJoinUI/SchoolCodeJoinView.swift:27`, `:180`, `SchoolCaptureUI/SchoolLiveObservationSheet.swift:35`) et 680 (`UI/DrivyComponents+Agenda.swift:266`). Seuil 760 recopié (`SchoolCaptureUI/SchoolCaptureLiveView.swift:43`) au lieu de `DrivyMapLayout.sidebarBreakpoint` (employé par `SchoolCaptureUI/SchoolCaptureReplayView.swift:163`) ; seuil 960 sans nom (1000 et 900 remplacés le 01/12/2026 par `DrivyLayout.wideBreakpoint`) ; popover figé à 480 × 560 (`SchoolCaptureUI/SchoolCaptureLiveView.swift:257-258`).
 16. **Espacements hors échelle.** `spacing: 16` (`SchoolCaptureUI/SchoolCapturePreparationView.swift:428`), `padding(.vertical, 1)` (`SchoolCaptureUI/SchoolCaptureReplayView.swift:376`).
 17. **Graisse hors échelle.** `.caption.weight(.heavy)` sur les repères du replay (`SchoolCaptureUI/SchoolCaptureReplayView.swift:391`, `:610`) ; heure de la leçon en `.title3.weight(.bold)` (`SchoolUI/SchoolTodayView.swift:150`), entre `drivySection` et `drivyTitle`.
 18. **Ombres en noir littéral.** `UI/DrivyComponents+Seance.swift:65`, `:550`, `SchoolCaptureUI/SchoolCaptureReplayView.swift:615`, `SchoolUI/SchoolTodayView.swift:143` (opacités 0,12 et 0,15, rayons 3, 12 et 18).
@@ -564,5 +568,5 @@ Relevé factuel du 29 septembre 2026 sur la branche `codex/revue-integration-202
 - **Dossier** : un seul groupe « Leçons » / « Progression » quel que soit le nombre de formations ; les permis se lisent en une ligne sous le nom (« Permis A, B (terminée) »). Le filtre par permis vit dans chaque page ; en Progression, « Tous » aligne une section par permis, sans score global.
 - **Fiche de leçon** : le contenu suit le statut. L’état inhabituel est un mot de texte en tête (`lesson-state`), jamais une pastille ni une confirmation verte. Les objectifs prévus restent lisibles après la leçon. Pour le moniteur, une leçon terminée s’ouvre en lecture.
 - **Trajet** : la carte porte sa seule commande, un bouton lecture (`play.fill`, 48 pt, vitre des commandes de carte) en bas à droite ; avec plusieurs trajets il ouvre leur liste.
-- **Rédaction du bilan** : parcours poussé dans la pile de la fiche, étapes Trajet (ou Observations), Compétences, Bilan ; une étape sans contenu est omise. Titre de l’étape et « 2 sur 3 » dans la barre, retour système, « Continuer » en secondaire, action finale en primaire à la dernière étape seulement. À partir de 900 pt hors grand texte : un écran en deux colonnes, mêmes sections, même bouton.
+- **Rédaction du bilan** : parcours poussé dans la pile de la fiche, étapes Trajet (ou Observations), Compétences, Bilan ; une étape sans contenu est omise. Titre de l’étape et « 2 sur 3 » dans la barre, retour système, « Continuer » en secondaire, action finale en primaire à la dernière étape seulement. À partir de `DrivyLayout.wideBreakpoint` (1024 pt) hors grand texte : un écran en deux colonnes, mêmes sections, même bouton.
 - **Lignes de compte et de profil** : pas de symbole de tête.

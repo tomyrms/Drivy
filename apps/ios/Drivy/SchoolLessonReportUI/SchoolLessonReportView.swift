@@ -143,7 +143,7 @@ struct SchoolLessonReportView: View {
                 guard let model, matches(model), model.discardLocalDraft(explicit: true) else { return }
                 model.close(); dismiss()
             }
-            Button("Continuer", role: .cancel) { }
+            Button("Continuer la saisie", role: .cancel) { }
         } message: {
             Text(model?.localDraftReadFailed == true
                 ? "Le brouillon de cet appareil n’a pas pu être relu. Quitter sans enregistrer le supprime."
@@ -205,7 +205,7 @@ private struct SchoolLessonFinishingView: View {
 /// Colonnes de la rédaction en fenêtre large : contexte à gauche, bilan à droite.
 private enum LessonLayout {
     static let contextColumnWidth = DrivyMapLayout.sidebarWidth
-    static let splitMaxWidth: CGFloat = 1248
+    static let splitMaxWidth = DrivyLayout.wideMaxWidth
     static let formMaxWidth = DrivyLayout.formColumn
 }
 

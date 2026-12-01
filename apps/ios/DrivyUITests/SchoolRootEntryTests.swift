@@ -31,7 +31,7 @@ import XCTest
         expectation(for: updated, evaluatedWith: portal)
         waitForExpectations(timeout: 25)
         XCTAssertTrue(portal.isHittable)
-        XCTAssertTrue(app.staticTexts["Gestion de votre école"].exists)
+        XCTAssertTrue(app.staticTexts["Gestion de ton école"].exists)
         XCTAssertFalse(app.buttons["onboarding-start"].waitForExistence(timeout: 2))
         assertNoFieldActions(app)
         capture(name: "root-entry-foreground-administration-only")

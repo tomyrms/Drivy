@@ -991,10 +991,10 @@ struct AgendaDayButtonStyle: ButtonStyle {
     }
 }
 
-/// Colonnes de l’agenda : semaine et liste du jour côte à côte dès 1000 pt
-/// (340 pt de calendrier utile et 520 pt de liste), sinon un seul flux.
+/// Colonnes de l’agenda : semaine et liste du jour côte à côte dès `DrivyLayout.wideBreakpoint`,
+/// sinon un seul flux.
 private enum AgendaLayout {
-    static let twoColumnBreakpoint: CGFloat = 1000
+    static let twoColumnBreakpoint = DrivyLayout.wideBreakpoint
     static let weekColumnWidth: CGFloat = 388
     static let dayColumnMaxWidth = DrivyLayout.formColumn
     static let singleColumnMaxWidth = DrivyLayout.formColumn

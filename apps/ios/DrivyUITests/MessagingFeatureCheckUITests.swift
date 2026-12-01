@@ -168,7 +168,7 @@ final class MessagingFeatureCheckUITests: XCTestCase {
         let target = text(app, "Leçon de conduite confirmée")
         XCTAssertTrue(waitFor(target, "hittable == true"))
         capture("06-avant-reaction")
-        XCTAssertTrue(waitFor(target, "label CONTAINS 'Pouce levé 2, vous avez réagi'"), "Ma réaction existante : \(target.label)")
+        XCTAssertTrue(waitFor(target, "label CONTAINS 'Pouce levé 2, tu as réagi'"), "Ma réaction existante : \(target.label)")
         target.press(forDuration: 0.6)
         // Le menu natif (77c02b7b) expose chaque réaction sous « Réagir : <nom> », plus sous son seul nom.
         let heart = app.buttons.matching(NSPredicate(format: "label == 'Réagir : Cœur'")).firstMatch
@@ -178,7 +178,7 @@ final class MessagingFeatureCheckUITests: XCTestCase {
         capture("06a-menu-reactions")
         heart.tap()
         XCTAssertTrue(reply.waitForNonExistence(timeout: 3), "#102 : le menu se ferme après le choix")
-        XCTAssertTrue(waitFor(text(app, "Leçon de conduite confirmée"), "label CONTAINS 'Cœur 1, vous avez réagi'"),
+        XCTAssertTrue(waitFor(text(app, "Leçon de conduite confirmée"), "label CONTAINS 'Cœur 1, tu as réagi'"),
                       "Réaction Cœur appliquée sur la bulle")
         capture("06b-reaction-appliquee")
     }

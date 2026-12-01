@@ -14,8 +14,7 @@ struct MessagingMediaComposerPanel: View {
             if model.sending { ProgressView("Envoi…") }
             // Les intentions en attente et leurs reprises vivent dans le fil (#476), à l'emplacement de leur pièce.
             if let error = model.error, error != model.selectionError {
-                Text(error).font(.footnote).foregroundStyle(DrivyTheme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
+                DrivyInlineMessage(text: error, tone: .danger)
                     .accessibilityIdentifier("messaging.media.error")
             }
             if model.confirmation != nil {

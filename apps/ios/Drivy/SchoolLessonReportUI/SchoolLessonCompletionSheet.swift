@@ -93,7 +93,7 @@ struct SchoolLessonCompletionSheet: View {
             }
             .alert("Quitter sans enregistrer ?", isPresented: $confirmsDiscard) {
                 Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
-                Button("Continuer", role: .cancel) { }
+                Button("Continuer la saisie", role: .cancel) { }
             }
         }
         // Feuille courte : mi-hauteur sur iPhone, pleine hauteur aux tailles d’accessibilité.

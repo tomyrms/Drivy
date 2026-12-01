@@ -74,7 +74,7 @@ import XCTest
 
     private func heart(in app: XCUIApplication) -> XCUIElement {
         app.otherElements.matching(NSPredicate(
-            format: "identifier == 'messaging.message' AND label CONTAINS %@", "Cœur 1, vous avez réagi")).firstMatch
+            format: "identifier == 'messaging.message' AND label CONTAINS %@", "Cœur 1, tu as réagi")).firstMatch
     }
 
     private func wait(_ element: XCUIElement, _ predicate: String, timeout: TimeInterval) -> Bool {

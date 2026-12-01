@@ -527,7 +527,7 @@ struct DrivyPendingRequest<Details: View>: View {
                 .accessibilityIdentifier("pending-request-abandon")
                 .confirmationDialog("Abandonner cette demande ?", isPresented: $confirmsAbandon, titleVisibility: .visible) {
                     Button("Abandonner la demande", role: .destructive) { abandon() }
-                    Button("Conserver", role: .cancel) { }
+                    Button("Garder la demande", role: .cancel) { }
                 } message: { Text("Elle est retirée de cet appareil et ne sera pas envoyée à l’école.") }
             }
             if let reference {
