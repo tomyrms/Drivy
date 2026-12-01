@@ -5,7 +5,7 @@ import type { FormationSheet } from '../../formation-api';
 import { programmeName } from '../../console/formation-model';
 import { useConsole } from '../../console/context';
 import { useReference } from '../pricing/pricing-controllers';
-import { ReadFeedback } from './catalogue-ui';
+import { ReadFeedback } from '../components/feedback';
 import { dateTime, plural, priceLabel, validity } from './formation-format';
 import { ReferenceView } from './reference-view';
 
@@ -33,7 +33,7 @@ export function HistoryView({ sheet, selection }: { sheet: FormationSheet; selec
     {sheet.programmes.map(programme => <div key={programme.offeringKey} className="cat-history-block">
       <h3>{sheet.programmes.length > 1 ? programmeName(programme, sheet.programmes) : 'Programme'}</h3>
       <ul className="cat-history">{programme.history.map((item, index) => <li key={item.id} data-selected={item.id === selection || undefined}>
-        <span className="cat-history-main"><strong>Version {item.version}</strong>{index === 0 && <Badge variant="secondary" className="cat-badge" data-tone="neutral">Actuelle</Badge>}{!item.enabled && <Badge variant="secondary" className="cat-badge" data-tone="neutral">Non proposée</Badge>}</span>
+        <span className="cat-history-main"><strong>Version {item.version}</strong>{index === 0 && <Badge variant="secondary" className="cat-badge">Actuelle</Badge>}{!item.enabled && <Badge variant="secondary" className="cat-badge">Non proposée</Badge>}</span>
         <span className="cat-muted">{dateTime(item.createdAt, zone)}</span>
         <span className="cat-muted">{item.trainings ? plural(item.trainings, 'élève') : '—'}</span>
         <ConsultButton id={item.id} label={`Consulter la version ${item.version} du programme`} selected={selection} onConsult={consult} />
@@ -42,7 +42,7 @@ export function HistoryView({ sheet, selection }: { sheet: FormationSheet; selec
     </div>)}
     {tariffRows.length > 0 && <div className="cat-history-block"><h3>Tarifs</h3>
       <ul className="cat-history">{tariffRows.map(({ tariff, version }) => <li key={version.id} data-selected={version.id === selection || undefined}>
-        <span className="cat-history-main"><strong>{version.label}</strong><span className="cat-muted">v{version.version}</span>{version.id === tariff.head.id && <Badge variant="secondary" className="cat-badge" data-tone="neutral">Actuelle</Badge>}{!version.enabled && <Badge variant="secondary" className="cat-badge" data-tone="neutral">Non proposé</Badge>}</span>
+        <span className="cat-history-main"><strong>{version.label}</strong><span className="cat-muted">v{version.version}</span>{version.id === tariff.head.id && <Badge variant="secondary" className="cat-badge">Actuelle</Badge>}{!version.enabled && <Badge variant="secondary" className="cat-badge">Non proposé</Badge>}</span>
         <span className="cat-muted">{priceLabel(version.unitPriceCents)} · {validity(version.validFrom, version.validUntil)}</span>
         <span className="cat-muted">{dateTime(version.createdAt, zone)}</span>
         <ConsultButton id={version.id} label={`Consulter la version ${version.version} de ${version.label}`} selected={selection} onConsult={consult} />

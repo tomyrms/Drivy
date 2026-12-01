@@ -36,7 +36,7 @@ export function ProgrammeOverview({ sheet, programme, onTariffs, onHistory }: { 
   const lessons = sheet.tariffs.filter(item => item.head.type === 'INDIVIDUAL_LESSON' && ['OFFERED', 'NOT_YET', 'TERMS_NOT_YET'].includes(item.status));
   const enrolled = programme.enrollments.current + programme.enrollments.previous;
   return <dl className="cat-facts">
-    <div><dt>Nouvelles inscriptions</dt><dd>{programme.head.enabled ? 'Proposé' : <Badge variant="secondary" className="cat-badge" data-tone="neutral">Non proposé</Badge>}</dd></div>
+    <div><dt>Nouvelles inscriptions</dt><dd>{programme.head.enabled ? 'Proposé' : <Badge variant="secondary" className="cat-badge">Non proposé</Badge>}</dd></div>
     <div><dt>Durée habituelle</dt><dd>{duration(programme.head.defaultDurationMinutes)}</dd></div>
     <div><dt>Prix d’une leçon</dt><dd>{lessons.length === 0 ? <span className="cat-muted">Aucun tarif de leçon</span> : <ul className="cat-fact-list">{lessons.map(item => <li key={item.productKey}>
       <strong>{priceLabel(item.head.unitPriceCents)}</strong><span className="cat-muted">{[item.head.durationMinutes ? duration(item.head.durationMinutes) : null, item.status !== 'OFFERED' ? 'à venir' : null].filter(Boolean).join(' · ')}</span></li>)}</ul>}

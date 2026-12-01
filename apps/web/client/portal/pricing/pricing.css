@@ -5,7 +5,7 @@
 .cat-terms-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, auto) 120px 20px; }
 .cat-archives { margin-top: 4px; }
 .cat-archives .cat-list { margin-top: 4px; }
-.cat-tariff-detail { display: grid; gap: 24px; padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.cat-tariff-detail { display: grid; gap: 24px; padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); min-width: 0; }
 .cat-tariff-detail h2:focus { outline: none; }
 .cat-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .cat-detail-head > div { min-width: 0; flex: 1 1 240px; }

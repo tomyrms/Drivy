@@ -7,7 +7,7 @@ import type { Lesson, Report } from '../../school-api';
 import { PortalSelect } from '../components/portal-select';
 import type { LearnerController } from './learner-controller';
 import { dateTime, levelLabels, useExactLesson, usePublishedReport, useTrainingFollowUp } from './dossier-controller';
-import { ReadFeedback } from './learner-feedback';
+import { ReadFeedback } from '../components/feedback';
 
 const lessonStatuses = { PLANNED: 'Planifiée', COMPLETED: 'Réalisée', CANCELLED: 'Annulée', NO_SHOW: 'Absence' };
 

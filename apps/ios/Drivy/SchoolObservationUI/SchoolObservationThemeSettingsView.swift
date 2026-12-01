@@ -18,6 +18,7 @@ struct SchoolObservationThemeSettingsView: View {
     /// Le choix d’une ancienne configuration se propose une fois par ouverture de l’écran.
     @State private var offeredAdoption = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Les rangées portent déjà leur espacement vertical : sans cela, la liste le double.
     private var rowInsets: EdgeInsets { EdgeInsets(top: 0, leading: DrivySpacing.m, bottom: 0, trailing: DrivySpacing.m) }
@@ -156,6 +157,7 @@ struct SchoolObservationThemeSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, DrivySpacing.xs)
                 }
+                .toggleStyle(SchoolObservationSettingsToggleStyle(stacked: dynamicTypeSize.isAccessibilitySize))
                 .drivyControlTint()
                 .frame(minHeight: DrivyLayout.tapTarget)
                 .disabled(store.isResetting)
@@ -229,6 +231,7 @@ struct SchoolObservationThemeSettingsView: View {
             Toggle(isOn: Binding(get: { theme.visible }, set: { store.setVisible($0, key: theme.key) })) {
                 label(theme)
             }
+            .toggleStyle(SchoolObservationSettingsToggleStyle(stacked: dynamicTypeSize.isAccessibilitySize))
             .drivyControlTint()
             .frame(minHeight: DrivyLayout.tapTarget)
             .disabled(store.isResetting)
@@ -236,16 +239,21 @@ struct SchoolObservationThemeSettingsView: View {
             .accessibilityActions { moveActions(theme) }
             .accessibilityIdentifier("observation-theme-\(theme.key)")
         } else {
-            HStack(spacing: DrivySpacing.s) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DrivySpacing.xxs))
+                : AnyLayout(HStackLayout(spacing: DrivySpacing.s))
+            layout {
                 label(theme)
-                Spacer(minLength: DrivySpacing.xs)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: DrivySpacing.xs) }
                 if !theme.visible {
                     Text("Masqué")
                         .font(.footnote)
                         .foregroundStyle(DrivyTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(minHeight: DrivyLayout.tapTarget)
+            .frame(maxWidth: .infinity, minHeight: DrivyLayout.tapTarget, alignment: .leading)
+            .padding(.bottom, dynamicTypeSize.isAccessibilitySize && !theme.visible ? DrivySpacing.xs : 0)
             .accessibilityElement(children: .combine)
             .accessibilityValue("Position \(position) sur \(count)")
             .accessibilityActions { moveActions(theme) }
@@ -255,10 +263,12 @@ struct SchoolObservationThemeSettingsView: View {
 
     private func label(_ theme: SchoolObservationPreferencesTheme) -> some View {
         HStack(spacing: DrivySpacing.s) {
-            DrivyObservationGlyphImage(glyph: theme.asTheme.glyph)
-                .foregroundStyle(theme.visible ? DrivyTheme.accent : DrivyTheme.textTertiary)
-                .frame(width: 24, height: 24)
-                .accessibilityHidden(true)
+            if !dynamicTypeSize.isAccessibilitySize {
+                DrivyObservationGlyphImage(glyph: theme.asTheme.glyph)
+                    .foregroundStyle(theme.visible ? DrivyTheme.accent : DrivyTheme.textTertiary)
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+            }
             Text(theme.title)
                 .foregroundStyle(DrivyTheme.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -339,6 +349,29 @@ struct SchoolObservationThemeSettingsView: View {
     }
 }
 
+/// Le libellé dispose de la largeur que laisse la poignée de déplacement.
+/// Le libellé visuel ne se lit qu’une fois, avec l’interrupteur natif.
+private struct SchoolObservationSettingsToggleStyle: ToggleStyle {
+    let stacked: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        if stacked {
+            VStack(alignment: .leading, spacing: 0) {
+                configuration.label
+                    .accessibilityHidden(true)
+                Toggle(isOn: configuration.$isOn) { configuration.label }
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .frame(maxWidth: .infinity, minHeight: DrivyLayout.tapTarget, alignment: .trailing)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(.switch)
+        }
+    }
+}
+
 /// La grille telle que « Signaler » la montre en leçon, à sa taille réelle, pour les thèmes affichés.
 /// Une formation n’y montre que les thèmes dont elle enseigne la compétence.
 struct SchoolObservationThemePreviewSheet: View {
@@ -356,6 +389,7 @@ struct SchoolObservationThemePreviewSheet: View {
         NavigationStack {
             ScrollView {
                 SchoolSignalGridPreview(themes: themes)
+                    .accessibilityIdentifier("observation-themes-preview-grid")
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(DrivyTheme.surface)

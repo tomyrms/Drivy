@@ -19,7 +19,7 @@ import { readSchool } from '../../school-api';
 import { PortalSelect } from '../components/portal-select';
 import { dateTime } from './dossier-controller';
 import type { LearnerController } from './learner-controller';
-import { CommandFeedback, ReadFeedback } from './learner-feedback';
+import { CommandFeedback, ReadFeedback } from '../components/feedback';
 
 type ExamDialog =
   | { kind: 'create'; exam: ExamKind }

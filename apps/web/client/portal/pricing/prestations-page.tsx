@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { useConsole } from '../../console/context';
-import { ReadFeedback } from '../formations/catalogue-ui';
+import { ReadFeedback } from '../components/feedback';
 import type { TariffType } from '../../formation-api';
 import { TariffReference } from './tariff-reference';
 import { TariffsPanel } from './tariffs-panel';
@@ -38,7 +38,7 @@ export function PrestationsPage() {
       {consult && <div className="cat-surface cat-consulted">
         <ReadFeedback loaded={reference} label="Lecture de la version" />
         {reference.data?.kind === 'TARIFF' && reference.data.categoryCode === null && <TariffReference reference={reference.data} onClose={() => select(null)} headingRef={consultTitle}
-          badge={<Badge variant="secondary" className="cat-badge" data-tone="neutral">{reference.data.current ? 'Version actuelle' : 'Version précédente'}</Badge>} />}
+          badge={<Badge variant="secondary" className="cat-badge">{reference.data.current ? 'Version actuelle' : 'Version précédente'}</Badge>} />}
       </div>}
       <TariffsPanel tariffs={data.tariffs} categoryCode={null} today={data.today} canConfigure={data.canConfigureCatalog} types={types} proposals={proposals.data}
         reload={loaded.reload} programmeCount={0} selection={consult ? undefined : selection} listLabel="Prestations sans permis"

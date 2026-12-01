@@ -16,14 +16,14 @@
 .platform-summary { flex: 1; }
 .platform-summary strong { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 550; }
 .platform-summary code, .platform-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
-.platform-issued, .platform-pending, .platform-review-card { display: flex; flex-direction: column; gap: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 20px; min-width: 0; }
+.platform-issued, .platform-pending, .platform-review-card { display: flex; flex-direction: column; gap: 16px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); padding: 20px; min-width: 0; }
 .platform-pending { flex-direction: row; align-items: center; justify-content: space-between; }
 .platform-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .platform-copy { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .platform-copy > input { min-width: 0; flex: 1; }
 .platform-copy > button { flex-shrink: 0; }
 .platform-code { font-size: 1.125rem; }
-.platform-denied { border: 1px solid var(--border); border-radius: 12px; }
+.platform-denied { border: 1px solid var(--border); border-radius: var(--radius-xl); }
 .platform-rights { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .platform-rights li { display: flex; align-items: center; gap: 10px; }
 .platform-rights svg { flex-shrink: 0; width: 16px; height: 16px; }
@@ -41,7 +41,7 @@
 .platform-invoice-range > * { width: auto; min-width: 10rem; }
 .platform-count { color: var(--muted-foreground); font-size: .875rem; }
 .platform-list > li:has(> .platform-client) { padding-block: 0; }
-.platform-client { display: flex; align-items: center; gap: 12px; width: 100%; padding-block: 16px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.platform-client { display: flex; align-items: center; gap: 12px; width: 100%; padding-block: 16px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-md); }
 .platform-client:hover:not(:disabled) { background: color-mix(in oklab, var(--muted) 60%, transparent); }
 .platform-client:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .platform-client:disabled { cursor: default; opacity: .7; }
@@ -66,8 +66,8 @@
 .platform-rights-panel > .platform-fiche-head { align-items: center; }
 .platform-history { display: flex; flex-direction: column; gap: 8px; }
 .platform-history > summary { cursor: pointer; font-size: .875rem; color: var(--muted-foreground); }
-.platform-history > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
-.platform-consequences { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-width: 0; }
+.platform-history > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+.platform-consequences { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 16px; min-width: 0; }
 .platform-consequences p { font-size: .875rem; color: var(--muted-foreground); }
 @media (max-width: 640px) {
   .platform-identity { flex-direction: column; align-items: flex-start; }
@@ -109,7 +109,7 @@
 .platform-dashboard-list > li { border-bottom: 1px solid var(--border); }
 .platform-dashboard-list button { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.2fr) auto; align-items: center; gap: 8px 16px; width: 100%; padding: 12px 8px; text-align: left; background: none; border: 0; cursor: pointer; }
 .platform-dashboard-list button:hover { background: var(--muted); }
-.platform-dashboard-list button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 4px; }
+.platform-dashboard-list button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--radius-sm); }
 .platform-dashboard-name { display: flex; flex-direction: column; min-width: 0; }
 .platform-dashboard-name > strong { overflow-wrap: anywhere; font-weight: 500; }
 .platform-dashboard-name > span { font-size: .8125rem; color: var(--muted-foreground); }

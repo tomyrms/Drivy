@@ -13,7 +13,7 @@ import { useConsole } from '../../console/context';
 import { roleNames } from '../access/access-controller';
 import { initials } from '../access/members';
 import { portalSections } from '../pages';
-import { ReadFeedback } from './feedback';
+import { ReadFeedback } from '../components/feedback';
 import type { SortOrder, StatusFilter } from './team-model';
 import type { useTeamDirectory } from './team-controller';
 

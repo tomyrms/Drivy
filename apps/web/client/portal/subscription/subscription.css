@@ -1,15 +1,15 @@
 .subscription-page { width: min(100%, 1120px); margin-inline: auto; display: grid; gap: 20px; }
 .subscription-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .subscription-head h1 { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-.subscription-empty { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.subscription-empty { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
 .subscription-alert-action { margin-top: 10px; }
 
-.subscription-notices { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.subscription-notices { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
 .subscription-notices ul { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .subscription-notices li { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 0.875rem; }
 .subscription-notices li span { color: var(--muted-foreground); }
 
-.subscription-statement { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; }
+.subscription-statement { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); overflow: hidden; }
 .subscription-statement > div { min-width: 0; padding: 12px 16px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 0 -1px -1px 0; }
 .subscription-statement dt, .subscription-details dt { color: var(--muted-foreground); font-size: 0.8125rem; }
 .subscription-statement dd { display: grid; margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -18,7 +18,7 @@
 
 .subscription-columns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); align-items: start; gap: 20px; }
 .subscription-main, .subscription-side { display: grid; gap: 20px; min-width: 0; }
-.subscription-block { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.subscription-block { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); }
 .subscription-block-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .subscription-block h2 { margin: 0; font-size: 1rem; font-weight: 650; }
 .subscription-none { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; }

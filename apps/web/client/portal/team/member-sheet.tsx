@@ -16,7 +16,7 @@ import { AccessSummary } from '../access/access-summary';
 import { initials } from '../access/members';
 import { distinctLabel } from '../../person-reference';
 import { portalSections } from '../pages';
-import { CommandFeedback } from './feedback';
+import { CommandFeedback } from '../components/feedback';
 import { useMemberRemoval } from './team-controller';
 
 const shortcutTargets: readonly { section: SectionKey; label: string; icon: typeof CalendarDays; from: boolean }[] = [
