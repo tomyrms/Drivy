@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""CT113 uniquement. Crée des bases neuves ; refuse toute collision et ne remplace rien."""
+"""CT113 uniquement. Crée des bases neuves ; refuse toute collision et ne remplace rien.
+
+Prépare aussi, avant toute migration, les rôles techniques que les migrations supposent
+(prepare-technical-roles.sql, #499) : le propriétaire des migrations n'a pas CREATEROLE.
+"""
 import base64
 import hashlib
 import hmac
@@ -13,11 +17,13 @@ import sys
 DESTINATION = Path('/root/drivy-refonte-bootstrap.json')
 ROLES = ('drivy_app', 'drivy_refonte_owner', 'drivy_refonte_runtime', 'drivy_identity_owner')
 DATABASES = ('drivy_refonte', 'drivy_identity')
+# Même fichier que celui relancé avant chaque release ; lu avant tout DDL pour échouer sans rien créer.
+TECHNICAL_ROLES = Path(__file__).with_name('prepare-technical-roles.sql')
 
 
-def psql(sql):
+def psql(sql, database='postgres'):
     result = subprocess.run(['runuser', '-u', 'postgres', '--', 'psql', '-X', '-qAt',
-                             '-v', 'ON_ERROR_STOP=1', '-d', 'postgres'],
+                             '-v', 'ON_ERROR_STOP=1', '-d', database],
                             input=sql, text=True, capture_output=True)
     if result.returncode:
         # Ni SQL, ni paramètres, ni erreur serveur potentiellement sensible sur stdout/stderr.
@@ -38,6 +44,9 @@ def scram(password):
 def main():
     if os.geteuid() != 0 or sys.argv[1:] != ['--apply']:
         raise RuntimeError('Exécuter comme root dans CT113 : provision-databases.py --apply')
+    if not TECHNICAL_ROLES.is_file():
+        raise RuntimeError('prepare-technical-roles.sql doit accompagner ce script ; rien n’a été créé.')
+    technical_roles = TECHNICAL_ROLES.read_text(encoding='utf-8')
     version = int(psql('SHOW server_version_num'))
     if not 160000 <= version < 170000:
         raise RuntimeError('Cette préparation cible PostgreSQL 16.')
@@ -72,7 +81,9 @@ def main():
                    'REVOKE ALL ON DATABASE drivy_identity FROM PUBLIC;',
                    'GRANT CONNECT ON DATABASE drivy_refonte TO drivy_refonte_runtime;']
     psql('\n'.join(statements))
-    print('Deux bases et quatre rôles refonte créés ; coffre root 0600 conservé sur CT113.')
+    # Dans la base de l'application : son propriétaire reçoit ADMIN OPTION sur chaque rôle technique.
+    psql(technical_roles, database='drivy_refonte')
+    print('Deux bases, quatre rôles refonte et les rôles techniques des migrations créés ; coffre root 0600 conservé sur CT113.')
 
 
 if __name__ == '__main__':
