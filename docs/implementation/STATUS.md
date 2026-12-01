@@ -2,9 +2,16 @@
 
 - Le socle du contrat par école et de l’espace Abonnement est déjà sur `master`. Ce lot complète le contrôle des conditions programmées, le calendrier des changements d’offre et les preuves de bout en bout.
 - La migration `20261201_commercial_activation_guards.sql` bloque la confirmation payante quand des conditions applicables sont incomplètes, exige le motif des exceptions de calendrier et protège la préparation et l’émission si une ancienne version incomplète subsiste. Elle ajoute des garde-fous sans réécrire les contrats existants. [Règles et preuves](conditions-commerciales-20261116.md#qualification-du-lot-le-1er-décembre-2026).
-- Exécuté sur le poste avec PostgreSQL 17 et Node 24. Tests ciblés des conditions et de la facturation, typage et builds API/web, intégrité du dossier de conception et suite web complète (1 128 réussites et un échec attendu).
+- Exécuté sur le poste avec PostgreSQL 17 et Node 24, après fusion de `master` (ef65ba23) : suites conditions, facturation et relances (110/110), autres suites plateforme et migration d’ouverture (184/184), typage et builds API/web, suite web complète (1 139 réussites et un échec attendu).
 - La recette Chromium vérifie sur une école synthétique la saisie du contrat, les remises, la fin et la prolongation de l’essai, la confirmation payante et la résiliation. Sur le poste, le scénario s’est arrêté lors de l’ouverture de la console par le second opérateur, avant le contrat. La recette complète tourne sur la CI de la PR.
 - La qualification sur le homelab et l’activation de traitements facturants pour de vraies écoles relèvent de la mise en service de l’épic.
+
+## 1er décembre 2026 — Connexion web d'un compte à finaliser (#501)
+
+- Branche `tomyrms/drivy-501-mdp-temporaire`, issue de `master` (ac82e17e). Rien déployé, homelab non touché. Note : `docs/implementation/connexion-action-requise-501.md`.
+- Un mot de passe temporaire (ou toute action requise Keycloak) n'est plus refusé comme « incorrect » : le BFF répond `ACCOUNT_SETUP_REQUIRED` sans ouvrir de session, le formulaire de `/app`, la création de compte par code et la reconfirmation de la console proposent « Continuer » vers les pages de Keycloak, qui reviennent connecté. Un mauvais mot de passe reste « incorrect ».
+- **Exécuté en local** : typage et build du web, suite web (dont les 11 tests de `account-setup-501.test.tsx` ; seuls échecs, l'échec attendu et deux tests de `pending-recovery-106` faute de `playwright-core` installé), preuve contre Keycloak 26.7.4 avec le realm de production (mot de passe temporaire et profil à compléter de bout en bout).
+- **À qualifier** : déploiement du web et du thème identity ; vérifier l'e-mail sans SMTP ne peut aboutir (libellé du thème, l'école lève l'action) ; même défaut sur iOS, non traité.
 
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 
