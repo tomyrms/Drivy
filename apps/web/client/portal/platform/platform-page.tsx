@@ -56,7 +56,7 @@ export function PlatformConsolePage({ routes = entryRoutes, platform = platformR
         <EmptyHeader><EmptyMedia variant="icon"><Users aria-hidden="true" /></EmptyMedia><EmptyTitle>Accès refusé</EmptyTitle></EmptyHeader>
         <a className={buttonVariants({ variant: 'outline' })} href={platform.join}>Saisir un code d’accès</a></Empty>}
       {state.access === 'allowed' && <Tabs value={tab} onValueChange={value => { setFromDashboard(false); setTab(value as typeof tab); }}>
-        <TabsList variant="line" aria-label="Sections de la console">
+        <TabsList variant="line" className="max-w-full justify-start overflow-x-auto" aria-label="Sections de la console">
           <TabsTrigger value="dashboard">Tableau de bord</TabsTrigger><TabsTrigger value="clients">Écoles</TabsTrigger><TabsTrigger value="offers">Offres</TabsTrigger><TabsTrigger value="invoices">Factures</TabsTrigger><TabsTrigger value="team">Équipe</TabsTrigger><TabsTrigger value="invitations">Invitations</TabsTrigger><TabsTrigger value="journal">Journal</TabsTrigger>
         </TabsList>
         <TabsContent value="dashboard"><DashboardSection dashboard={state.dashboard} busy={state.busy}
