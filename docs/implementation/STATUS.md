@@ -8,6 +8,8 @@
   - messagerie : 401 sans session, et 200 en session luc (jeton du client natif) pour les conversations, les signalements et les contacts ;
   - quatre services actifs, NRestarts 0, journaux sans erreur.
 - **Non vérifié** : l'espace plateforme connecté (onglets Offres, Écoles, Factures) faute de compte opérateur d'essai, à faire par le porteur. Aucun message n'a été envoyé dans la messagerie, et aucune facturation ni aucun e-mail n'est activé.
+
+
 ## 1er décembre 2026 — R08-T05 : qualification multi-écoles, migration et réinitialisations (#470)
 
 - Chacun des neuf scénarios de #470 est relié à sa preuve, ou à la limite qui reste, dans la [note de qualification](r08-qualification-470-20261201.md).
