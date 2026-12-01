@@ -8,6 +8,8 @@
 -- (example.invalid, +41 000…) : l'app propose d'appeler et d'écrire, et une adresse ou un numéro
 -- vraisemblable pourrait appartenir à quelqu'un.
 --
+-- Depuis la migration 041, nom et adresse de l'élève vivent sur drivy.person : le dossier n'a plus de libellé propre.
+--
 -- Une transaction ; refuse une seconde exécution ; `-v dry_run=1` annule à la fin.
 -- Répéter d'abord sur une copie restaurée, puis sauvegarder la base avant l'application.
 
@@ -29,15 +31,14 @@ BEGIN
   SELECT count(*) INTO v_before_learners FROM drivy.learner_profile;
   SELECT count(*) INTO v_before_lessons FROM drivy.lesson;
 
-  -- Le nom du dossier et celui de la personne restent identiques, comme avant le lot.
+  -- Élèves concernés : personnes renommées qui ont un dossier dans une école.
+  SELECT count(DISTINCT p.id) INTO v_learners FROM drivy.person p JOIN drivy.learner_profile l ON l.person_id = p.id
+    WHERE p.display_name LIKE '% · exemple';
   UPDATE drivy.person SET display_name = left(display_name, length(display_name) - length(' · exemple'))
     WHERE display_name LIKE '% · exemple';
   GET DIAGNOSTICS v_persons = ROW_COUNT;
-  UPDATE drivy.learner_profile SET display_name = left(display_name, length(display_name) - length(' · exemple'))
-    WHERE display_name LIKE '% · exemple';
-  GET DIAGNOSTICS v_learners = ROW_COUNT;
 
-  UPDATE drivy.learner_profile l SET postal_address = jsonb_set(l.postal_address, '{line1}', to_jsonb(s.real_name || substr(l.postal_address->>'line1', length(s.seed_name) + 1)))
+  UPDATE drivy.person l SET postal_address = jsonb_set(l.postal_address, '{line1}', to_jsonb(s.real_name || substr(l.postal_address->>'line1', length(s.seed_name) + 1)))
     FROM (VALUES
       ('Rue de l’Exemple', 'Rue des Parcs'),
       ('Chemin des Essais', 'Chemin des Carrels'),
@@ -53,17 +54,14 @@ BEGIN
   UPDATE drivy.commercial_terms_version SET label = left(label, length(label) - length(' · exemple')) WHERE label LIKE '% · exemple';
   GET DIAGNOSTICS v_terms = ROW_COUNT;
 
-  IF EXISTS (SELECT 1 FROM drivy.person WHERE display_name ~* 'exemple' OR btrim(display_name) = '')
-     OR EXISTS (SELECT 1 FROM drivy.learner_profile WHERE display_name ~* 'exemple' OR btrim(display_name) = '') THEN
+  IF EXISTS (SELECT 1 FROM drivy.person WHERE display_name ~* 'exemple' OR btrim(display_name) = '') THEN
     RAISE EXCEPTION 'realistic labels: a name still carries the example mark or became empty';
   END IF;
-  IF EXISTS (SELECT 1 FROM drivy.learner_profile l JOIN drivy.person p ON p.id = l.person_id WHERE p.display_name <> l.display_name) THEN
-    RAISE EXCEPTION 'realistic labels: dossier and person names diverge';
+  IF EXISTS (SELECT 1 FROM drivy.person p WHERE EXISTS (SELECT 1 FROM drivy.learner_profile l WHERE l.person_id = p.id)
+      AND p.display_name IS DISTINCT FROM p.first_name || ' ' || p.last_name) THEN
+    RAISE EXCEPTION 'realistic labels: a learner name no longer matches its first and last names';
   END IF;
-  IF EXISTS (SELECT 1 FROM drivy.learner_profile l WHERE l.display_name <> l.first_name || ' ' || l.last_name) THEN
-    RAISE EXCEPTION 'realistic labels: a dossier name no longer matches its first and last names';
-  END IF;
-  IF EXISTS (SELECT 1 FROM drivy.learner_profile
+  IF EXISTS (SELECT 1 FROM drivy.person
       WHERE postal_address->>'line1' ~* 'exemple|essais|recette|jeu-de-test|modèle|fictive') THEN
     RAISE EXCEPTION 'realistic labels: an invented street name remains';
   END IF;
