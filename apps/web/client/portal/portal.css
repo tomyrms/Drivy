@@ -134,10 +134,23 @@
   --radius-2xl: calc(var(--radius) + 8px);
 }
 
+/* Échelle typographique commune (audit du 01/12/2026) : toute taille de texte du portail passe par l'un de ces jetons,
+   jamais par une valeur littérale. Émis en variables CSS (static) pour les feuilles de page et en classes text-*. */
+@theme static {
+  --text-caption: .75rem; /* 12 px : légende, pastille, graduation ; plancher du portail */
+  --text-meta: .8125rem; /* 13 px : métadonnée, aide, date */
+  --text-body: .875rem; /* 14 px : contenu courant */
+  --text-lead: 1rem; /* 16 px : lecture, titre de ligne, saisie */
+  --text-heading: 1.125rem; /* 18 px : titre de section */
+  --text-title: 1.375rem; /* 22 px : titre de dialogue, d'étape ou de fiche */
+  --text-display: clamp(1.5rem, 4vw, 1.75rem); /* chiffre ou montant mis en avant */
+  --text-page: clamp(1.625rem, 3vw, 2rem); /* titre de page */
+}
+
 @layer base {
   * { border-color: var(--border); }
   html { font-family: var(--font-portal); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { min-width: 0; margin: 0; background: var(--background); color: var(--foreground); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { min-width: 0; margin: 0; background: var(--background); color: var(--foreground); font-size: var(--text-body); line-height: 1.5; -webkit-font-smoothing: antialiased; }
   button, input, textarea { font: inherit; }
   button, a, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
@@ -150,8 +163,8 @@
 }
 
 /* Primitive adaptations are shared across all new pages, never per-page overrides. */
-[data-slot="input"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="input-group-control"] { min-height: 44px; font-size: 16px; }
-[data-slot="textarea"] { min-height: 112px; font-size: 16px; }
+[data-slot="input"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="input-group-control"] { min-height: 44px; font-size: var(--text-lead); }
+[data-slot="textarea"] { min-height: 112px; font-size: var(--text-lead); }
 [data-slot="field-label"] { font-weight: 550; line-height: 1.5; }
 [data-slot="select-item"], [data-slot="combobox-item"], [data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-radio-item"], [data-slot="dropdown-menu-checkbox-item"] { min-height: 44px; }
 [data-slot="tabs-trigger"], [data-slot="toggle-group-item"], [data-slot="toggle"], [data-slot="sidebar-menu-button"] { min-height: 44px; }
@@ -169,10 +182,10 @@
 .portal-select-option-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 [data-slot="combobox-content"], [data-slot="select-content"] { max-width: min(var(--available-width, 100vw), calc(100vw - 24px)); }
 [data-slot="combobox-list"] { max-height: min(320px, var(--available-height, 320px)); }
-[data-slot="combobox-empty"], .portal-select-empty { padding: 16px; color: var(--muted-foreground); font-size: 14px; }
+[data-slot="combobox-empty"], .portal-select-empty { padding: 16px; color: var(--muted-foreground); font-size: var(--text-body); }
 
 /* Button and Dialog are the retained official Base UI adapters, independently styled here. */
-.ui-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; padding: 10px 16px; border: 1px solid transparent; border-radius: var(--radius); font-size: 14px; font-weight: 600; line-height: 1.4; text-decoration: none; transition: background-color 140ms, border-color 140ms; }
+.ui-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; padding: 10px 16px; border: 1px solid transparent; border-radius: var(--radius); font-size: var(--text-body); font-weight: 600; line-height: 1.4; text-decoration: none; transition: background-color 140ms, border-color 140ms; }
 .ui-button svg { width: 18px; height: 18px; flex-shrink: 0; }
 .ui-button-primary { color: var(--primary-foreground); background: var(--primary); box-shadow: var(--portal-shadow); }
 .ui-button-outline { background: var(--card); color: var(--foreground); border-color: var(--border); box-shadow: var(--portal-shadow); }
@@ -188,15 +201,15 @@
 .ui-dialog-overlay { position: fixed; inset: 0; z-index: 50; background: var(--portal-overlay); }
 .ui-dialog-content { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 50; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); box-shadow: var(--portal-popup-shadow); }
 .ui-dialog-header { display: flex; flex-direction: column; gap: 8px; padding-right: 32px; margin-bottom: 24px; }
-.ui-dialog-title { font-size: 20px; font-weight: 650; line-height: 1.4; }
-.ui-dialog-description { color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
+.ui-dialog-title { font-size: var(--text-title); font-weight: 650; line-height: 1.4; }
+.ui-dialog-description { color: var(--muted-foreground); font-size: var(--text-body); line-height: 1.6; }
 .ui-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 28px; }
 .ui-dialog-close { position: absolute; top: 12px; right: 12px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .portal-app { min-height: 100dvh; display: flex; flex-direction: column; }
 .portal-topbar { min-height: 76px; display: flex; align-items: center; gap: 28px; padding: max(12px, env(safe-area-inset-top)) 32px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
-.portal-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--foreground); font-size: 23px; font-weight: 750; letter-spacing: -.8px; }
+.portal-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--foreground); font-size: var(--text-title); font-weight: 750; letter-spacing: -.035em; }
 .portal-brand .brand-symbol { display: inline-flex; width: 32px; height: 32px; color: var(--accent-foreground); }
 .portal-brand svg { width: 100%; height: 100%; fill: currentColor; }
 .brand-symbol-dark { display: none; }
@@ -226,17 +239,18 @@
 .portal-local-nav + .portal-content { padding-top: 32px; }
 .portal-surface { display: flex; flex-direction: column; min-width: 0; }
 .portal-content { width: min(1120px, 100%); margin-inline: auto; flex: 1; padding: 40px 32px 64px; }
-.portal-build { display: flex; justify-content: center; gap: 12px; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); color: var(--muted-foreground); font-size: 11px; }
+.portal-build { display: flex; justify-content: center; gap: 12px; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); color: var(--muted-foreground); font-size: var(--text-caption); }
 .portal-build code { font-family: ui-monospace, monospace; }
 .portal-entry { width: min(560px, 100%); margin: 0 auto; padding: 56px 24px; display: grid; gap: 20px; }
 .portal-entry-card { display: grid; gap: 18px; justify-items: start; }
-.portal-entry-card h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
+/* Un seul titre de page pour toutes les familles : aucune feuille de page ne redéfinit son h1. */
+main h1 { margin: 0; font-size: var(--text-page); font-weight: 700; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .portal-entry-card p { color: var(--muted-foreground); }
 .portal-school-list { width: 100%; list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); overflow: hidden; }
 .portal-school-list li + li { border-top: 1px solid var(--border); }
 .portal-school-list button { width: 100%; height: auto; min-height: 64px; justify-content: flex-start; gap: 14px; padding: 14px 18px; border-radius: 0; text-align: left; font-weight: 400; }
 .portal-school-list button > span { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.portal-school-list button > span > span { color: var(--muted-foreground); font-size: .85rem; }
+.portal-school-list button > span > span { color: var(--muted-foreground); font-size: var(--text-body); }
 .portal-resume-gate { display: grid; gap: 16px; }
 .portal-skip-link { position: fixed; top: 12px; left: 12px; padding: 12px; z-index: 100; background: var(--primary); color: var(--primary-foreground); border-radius: var(--radius-md); transform: translateY(-180%); }
 .portal-skip-link:focus { transform: none; }
@@ -246,30 +260,28 @@
   .portal-sidebar { display: contents; }
   .portal-navigation { position: fixed; inset: auto 0 0; z-index: 30; padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: var(--sidebar); border-top: 1px solid var(--sidebar-border); }
   .portal-navigation ul { width: min(640px, 100%); margin-inline: auto; grid-template-columns: repeat(var(--portal-nav-count, 3), minmax(0, 1fr)); gap: 4px; }
-  .portal-nav-item { flex-direction: column; justify-content: center; min-height: 56px; padding: 6px 0; gap: 3px; font-size: 12px; line-height: 1.5; letter-spacing: -0.01em; }
+  .portal-nav-item { flex-direction: column; justify-content: flex-start; min-height: 56px; padding: 7px 0 4px; gap: 2px; font-size: var(--text-caption); line-height: 1.25; }
   .portal-nav-label { display: none; }
-  .portal-nav-short { display: inline; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Six entrées ou plus (Pilotage, #373) : écart et corps réduits pour que « Formations » tienne dès 360 px. */
+  /* Libellé court à 12 px sur deux lignes au plus, jamais rétréci ni resserré (audit du 01/12/2026). */
+  .portal-nav-short { display: block; max-width: 100%; text-align: center; white-space: normal; hyphens: manual; overflow-wrap: break-word; }
+  /* Six entrées ou plus (Pilotage, #373) : écart réduit ; le libellé garde son corps et passe à la ligne. */
   .portal-navigation[data-dense] { padding-inline: max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-left)); }
   .portal-navigation[data-dense] ul { gap: 2px; }
-  .portal-navigation[data-dense] .portal-nav-item { font-size: 11px; letter-spacing: -0.02em; }
   .portal-surface { flex: 1; }
 }
 @media (max-width: 380px) {
   .portal-navigation[data-dense] { padding-inline: 4px; }
-  .portal-navigation[data-dense] .portal-nav-item { font-size: 10px; }
 }
 @media (max-width: 340px) {
   .portal-navigation[data-dense] { padding-inline: 2px; }
   .portal-navigation[data-dense] ul { gap: 0; }
-  .portal-navigation[data-dense] .portal-nav-item { letter-spacing: -0.04em; }
 }
 @media (max-width: 640px) {
   .portal-topbar { min-height: 68px; padding-inline: 20px; gap: 16px; flex-wrap: wrap; }
   .portal-topbar-end { gap: 12px; }
   .portal-theme-trigger { padding-inline: 10px; }
   .portal-theme-trigger > span, .portal-theme-trigger > svg:last-child { display: none; }
-  .portal-school { order: 3; flex-basis: 100%; border: 0; padding: 0 0 4px; font-size: 12px; }
+  .portal-school { order: 3; flex-basis: 100%; border: 0; padding: 0 0 4px; font-size: var(--text-caption); }
   .portal-content { padding: 28px 20px 40px; }
   .portal-local-nav { padding: 12px 8px 0; }
   .portal-local-nav + .portal-content { padding-top: 24px; }

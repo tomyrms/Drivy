@@ -1,3 +1,9 @@
+## 1er décembre 2026 — Web : échelle typographique et titre de page (audit de cohérence, chantier 1)
+
+- Constats 2, 3, 5 et 6 de l’audit du 01/12/2026 et leurs cosmétiques. `portal.css` déclare huit jetons `--text-*` (légende 12 px à page 26–32 px), seuls à fixer une taille dans les feuilles du portail ; un seul titre de page (`main h1`) remplace les 19 règles locales. Agenda et disponibilités : plancher de 12 px et retour à la ligne au lieu de l’ellipse. Barre mobile : 12 px, deux lignes avec césure conditionnelle dans les libellés courts (« Forma-tions »), sans interlettrage négatif ni réduction sous 380 px.
+- Exécuté sur le poste : typage, build, suite web complète (1 153 réussites et un échec attendu), dont un test de garde (`test/portal-typography.test.ts`). Aperçu synthétique avant/après dans Edge : 21 pages × 375/768/1280 px × clair/sombre ; aucun débordement horizontal, aucun texte sous 12 px (948 avant), aucune troncature hors nom d’école.
+- Reste : regarder l’aperçu sur un vrai téléphone ; le nom d’école tronqué dans la barre haute n’était pas dans le périmètre. Rien déployé.
+
 ## 1er décembre 2026 — Web : composants d'état, Badge, cibles, contraste et rayons (audit de cohérence UI)
 
 - Branche `tomyrms/drivy-ui-etats-web`, issue de `master` (8a929945). Constats 4, 7, 8, 14 et 15 de l'audit de cohérence UI du 1er décembre, et deux corrections cosmétiques. Rien déployé.
@@ -7,6 +13,7 @@
   - 182 captures avant/après de l'aperçu synthétique : 13 pages ; états normal, chargement, erreur et 401 ; clair, sombre et contraste accru ; 1280 et 390 px ;
   - cibles de Pilotage mesurées à 44 × 44 px.
 - Restent : le planning (`agenda/presentation.tsx`) garde sa propre copie, avec un état périmé. Rien n'a été vu avec un vrai lecteur d'écran ni sur le portail déployé.
+
 
 ## 1er décembre 2026 — R01-T07 : factures PDF avec QR suisse et envoi (#459)
 
