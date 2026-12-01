@@ -4,6 +4,8 @@ import type { SectionKey } from '../console/sections';
 /** Rebuilt navigation keeps the console's jobs and section keys; only destinations wired to a rebuilt page are shown. */
 export type PortalWorkspaceKey = 'pilotage' | 'planning' | 'learners' | 'team' | 'formations' | 'settings';
 export interface PortalNavItem { section: SectionKey; label: string; query?: NavigationQuery }
+/** `shortLabel` ne sert qu'à la barre d'onglets mobile (masquée aux lecteurs d'écran) : une césure conditionnelle (U+00AD) y place
+    le retour à la ligne d'un mot long à 12 px, faute de dictionnaire de césure fiable dans tous les navigateurs (audit du 01/12/2026). */
 export interface PortalWorkspace { key: PortalWorkspaceKey; label: string; shortLabel: string; items: readonly PortalNavItem[] }
 
 export const portalWorkspaces: readonly PortalWorkspace[] = [
@@ -20,10 +22,10 @@ export const portalWorkspaces: readonly PortalWorkspace[] = [
   { key: 'team', label: 'Équipe', shortLabel: 'Équipe', items: [
     { section: 'equipe', label: 'Membres et accès' }, { section: 'invitations', label: 'Invitations', query: { audience: 'team' } },
   ] },
-  { key: 'formations', label: 'Formations et tarifs', shortLabel: 'Formations', items: [
+  { key: 'formations', label: 'Formations et tarifs', shortLabel: 'Forma\u00ADtions', items: [
     { section: 'formations', label: 'Formations' }, { section: 'prestations', label: 'Prestations sans permis' },
   ] },
-  { key: 'settings', label: 'Réglages', shortLabel: 'Réglages', items: [
+  { key: 'settings', label: 'Réglages', shortLabel: 'Régla\u00ADges', items: [
     { section: 'configuration', label: 'École' }, { section: 'confidentialite', label: 'Confidentialité' },
     { section: 'champs-profil', label: 'Informations élèves' }, { section: 'signalements', label: 'Signalements de l’école' },
     { section: 'abonnement', label: 'Abonnement' },

@@ -1,9 +1,8 @@
 .account-page { width: min(640px, 100%); margin: 0 auto; padding: 32px 24px 64px; display: grid; gap: 28px; }
-.account-page h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .account-back { justify-self: start; margin-left: -10px; }
 .account-section { display: grid; gap: 14px; }
-.account-section h2 { font-size: 1.05rem; font-weight: 650; }
-.account-muted { color: var(--muted-foreground); font-size: .9rem; }
+.account-section h2 { font-size: var(--text-heading); font-weight: 650; }
+.account-muted { color: var(--muted-foreground); font-size: var(--text-body); }
 .account-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .account-theme { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); cursor: pointer; font-weight: 550; }
 .account-theme:has([data-checked]) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
@@ -12,7 +11,7 @@
 .account-switches li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 16px; }
 .account-switches li + li, .account-links li + li { border-top: 1px solid var(--border); }
 .account-switch-group { display: grid; gap: 8px; }
-.account-switch-group h3 { font-size: .9rem; font-weight: 600; color: var(--muted-foreground); }
+.account-switch-group h3 { font-size: var(--text-body); font-weight: 600; color: var(--muted-foreground); }
 .account-switches label { flex: 1; font-weight: 500; cursor: pointer; }
 .account-links a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; font-weight: 500; color: inherit; text-decoration: none; }
 .account-links a > span { flex: 1; }
@@ -25,7 +24,6 @@
 @media (hover: hover) { .account-links a:hover { background: var(--muted); } }
 @media (max-width: 520px) {
   .account-page { padding: 24px 20px 48px; }
-  .account-page h1 { font-size: 1.6rem; }
   .account-themes { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .account-disclosure-trigger svg { transition: none; } }
