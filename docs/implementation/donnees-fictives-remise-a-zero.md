@@ -24,7 +24,7 @@ Les scripts sont ceux d'`infra/deploy/` **de la release déployée** : leur sch�
    DROP TABLE public.drivy_migrations;
    DROP EXTENSION IF EXISTS btree_gist;
    ```
-6. **Rôles techniques puis migrations.** Les rôles survivent à la base vide, mais la commande de #499 les vérifie et redonne ADMIN OPTION au propriétaire : `runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d drivy_refonte < /root/drivy-deploy/prepare-technical-roles.sql` (CT113, voir `deploiement-refonte.md` § 3). Puis les migrations sous le rôle propriétaire (`MIGRATION_DATABASE_URL` de `/etc/drivy-refonte/migration.env`), jusqu'à la tête. Contrôle : `public.drivy_migrations` compte autant de lignes que `apps/api/migrations/` de la release (81 au 1er décembre 2026) et toute table `drivy` à RLS l'a forcée.
+6. **Rôles techniques puis migrations.** Les rôles survivent à la base vide, mais la commande de #499 les vérifie et redonne ADMIN OPTION au propriétaire : `runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d drivy_refonte < /root/drivy-deploy/prepare-technical-roles.sql` (CT113, voir `deploiement-refonte.md` § 3). Puis les migrations sous le rôle propriétaire (`MIGRATION_DATABASE_URL` de `/etc/drivy-refonte/migration.env`), jusqu'à la tête. Contrôle : `public.drivy_migrations` compte autant de lignes que `apps/api/migrations/` de la release (82 au 1er décembre 2026, après #504) et toute table `drivy` à RLS l'a forcée.
 7. **Opérateurs de plateforme** : la table `platform_operator` est vide. Les remettre en service (`install-api-release.py --apply … --bootstrap-operators`, voir `console-operateurs-20261113.md`) avant d'ouvrir une école par code. Ce n'est pas une donnée fictive.
 8. **Compte et école de luc** (CT114, root, Node 24) :
    ```sh

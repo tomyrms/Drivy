@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  actionLabel, adjustmentEffectLabel, adjustmentPhaseLabel, assignmentPhaseLabel, clientTitle, codeStateLabel, commercialStateLabel, consequenceLabel, effectiveInstant,
+  actionLabel, adjustmentEffectLabel, adjustmentPhaseLabel, assignmentPhaseLabel, clientTitle, codeStateLabel, commercialDecisionDate, commercialStateLabel, consequenceLabel, effectiveInstant,
   existingUsageLabel, ficheChanges, ficheDraftOf, ficheProblem, formatPlatformCode, invitationStatusLabel, isInviteeEmail, isPlatformCode,
   journalDetail, levelLabel, linkSourceLabel, moduleLabel, modulesLabel, notGrantedLabel, offerProblem, offerStatusLabel, orderedModules,
   platformAssignmentPreviewResult, platformClientDetailResult, platformClientsResult, platformEntitlementsResult, platformFailure, platformFailureKind,
@@ -20,6 +20,15 @@ import { RightsPanel } from '../client/portal/platform/rights-section';
 import type { PlatformConsoleState } from '../client/portal/platform/use-platform-console';
 
 const id = '5b5f0b2e-7f55-4c52-9c43-3a2a6c0d8e11';
+
+it('propose la prochaine période pour un changement d’offre, conserve un souhait futur et laisse la résiliation explicite', () => {
+  const data = { today: '2027-01-31', nextPeriodStart: '2027-02-28' };
+  expect(commercialDecisionDate({ kind: 'OFFER_CHANGE', desiredOn: null }, data)).toBe('2027-02-28');
+  expect(commercialDecisionDate({ kind: 'OFFER_CHANGE', desiredOn: '2027-01-20' }, data)).toBe('2027-02-28');
+  expect(commercialDecisionDate({ kind: 'OFFER_CHANGE', desiredOn: '2027-02-10' }, data)).toBe('2027-02-10');
+  expect(commercialDecisionDate({ kind: 'OFFER_CHANGE', desiredOn: null }, { ...data, nextPeriodStart: null })).toBe('2027-01-31');
+  expect(commercialDecisionDate({ kind: 'TERMINATION', desiredOn: null }, data)).toBe('');
+});
 const when = '2026-11-13T09:30:00.000Z';
 const operator = { id, displayName: 'Camille Aubry', maskedEmail: 'c***@example.test', level: 'COMMERCIAL', status: 'ACTIVE', addedVia: 'BOOTSTRAP', joinedAt: when, revokedAt: null, version: 1, self: true };
 const invitation = { id, status: 'AVAILABLE', level: 'COMMERCIAL', maskedEmail: 'n***@example.test', createdAt: when, expiresAt: when, version: 1, usedAt: null, revokedAt: null, createdByName: 'Camille Aubry' };

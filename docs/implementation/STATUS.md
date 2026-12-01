@@ -4,8 +4,16 @@
 - `provision-school.mjs` crée le compte avec l'e-mail pour identifiant (`--email`, état `schemaVersion: 2`) : le realm l'exige. `provision-example-data.mjs` crée lui-même les comptes moniteur et élève, puis écrit l'identité des élèves sur `drivy.person` (migration 041). Les trois scripts SQL (leçons, volume, libellés) lisent et écrivent la personne au lieu du dossier.
 - Nouveau test `apps/api/test/example-data-provisioning.integration.test.ts` : base `drivy_refonte` neuve à la tête des migrations, Keycloak simulé avec les règles du realm de production, puis les cinq scripts dans l'ordre, l'activation par l'API, les reprises et les refus de seconde exécution, et la lecture finale par l'API (élève, moniteur, luc). Il tourne dans la suite API de la CI (`psql` installé si absent).
 - Ordre exact de la remise à zéro : `docs/implementation/donnees-fictives-remise-a-zero.md`.
-- **Exécuté en local** (PostgreSQL 17, Node 24) : nouveau test 9/9 ; typage et build du monorepo. **En CI** sur la PR #503 : suite API complète en trois morceaux, dont ce test, verte (runs 46602983537 puis 46604486067) ; à jour de `master` après #506, le test prépare ses rôles avec `prepare-technical-roles.sql` comme la production.
+- **Exécuté en local** (PostgreSQL 17, Node 24) : nouveau test 9/9 ; typage et build du monorepo. **En CI** sur la PR #503 : suite API complète en trois morceaux, dont ce test, verte (runs 46602983537 puis 46604486067) ; à jour de `master` après #506, le test prépare ses rôles avec `prepare-technical-roles.sql` comme la production ; à jour après #504, la base neuve monte à 82 migrations (le test compte les fichiers).
 - **Non vérifié** : le test de laboratoire `scripts/dev/provision-school.test.mjs` (vrai Keycloak, joué par la validation finale) a été adapté à `--email` sans être rejoué ; aucune remise à zéro réelle du homelab.
+
+## 1er décembre 2026 — R01-T04 : conditions commerciales, essai et dates d’effet (#456)
+
+- Le socle du contrat par école et de l’espace Abonnement est déjà sur `master`. Ce lot complète le contrôle des conditions programmées, le calendrier des changements d’offre et les preuves de bout en bout.
+- La migration `20261201_commercial_activation_guards.sql` bloque la confirmation payante quand des conditions applicables sont incomplètes, exige le motif des exceptions de calendrier et protège la préparation et l’émission si une ancienne version incomplète subsiste. Elle ajoute des garde-fous sans réécrire les contrats existants. [Règles et preuves](conditions-commerciales-20261116.md#qualification-du-lot-le-1er-décembre-2026).
+- Exécuté sur le poste avec PostgreSQL 17 et Node 24, après fusion de `master` (ef65ba23) : suites conditions, facturation et relances (110/110), autres suites plateforme et migration d’ouverture (184/184), typage et builds API/web, suite web complète (1 139 réussites et un échec attendu).
+- La recette Chromium vérifie sur une école synthétique la saisie du contrat, les remises, la fin et la prolongation de l’essai, la confirmation payante et la résiliation. Sur le poste, le scénario s’est arrêté lors de l’ouverture de la console par le second opérateur, avant le contrat. La recette complète tourne sur la CI de la PR.
+- La qualification sur le homelab et l’activation de traitements facturants pour de vraies écoles relèvent de la mise en service de l’épic.
 
 ## 1er décembre 2026 — Rôles techniques PostgreSQL préparés avant les migrations (#499)
 

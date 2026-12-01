@@ -562,6 +562,13 @@ export const requestStatusLabel = (status: string) =>
 export const noticeEventLabel = (event: string) => ({ RECEIVED: 'Reçue', IN_PROGRESS: 'En cours', ACCEPTED: 'Acceptée', REFUSED: 'Refusée', WITHDRAWN: 'Retirée par l’école',
   DATE_CHANGED: 'Date modifiée', RESUMED: 'Service repris' } as Record<string, string>)[event] ?? 'Mise à jour';
 export const requestOpen = (status: string) => status === 'RECEIVED' || status === 'IN_PROGRESS';
+
+export function commercialDecisionDate(item: Pick<PlatformCommercialRequest, 'kind' | 'desiredOn'>,
+  { today, nextPeriodStart }: Pick<PlatformCommercialDetail, 'today' | 'nextPeriodStart'>): string {
+  if (item.desiredOn && item.desiredOn >= today) return item.desiredOn;
+  if (item.kind === 'OFFER_CHANGE') return nextPeriodStart ?? today;
+  return item.kind === 'REGULARIZATION' ? today : '';
+}
 const chfFormat = new Intl.NumberFormat('fr-CH', { style: 'currency', currency: 'CHF' });
 /** Centimes → « CHF 1 234.50 » ; `null` reste à compléter. */
 export const chf = (cents: number | null) => (cents === null ? 'À compléter' : chfFormat.format(cents / 100));
@@ -771,7 +778,7 @@ const failures: Record<string, string> = {
   ADJUSTMENT_NOT_ACTIVE: 'Cet ajustement n’est plus actif. L’écran est à jour.',
   MODULE_UNKNOWN: 'Ce module n’existe pas dans le catalogue.',
   TERMS_INCOMPLETE: 'Les conditions applicables à cette date sont incomplètes. Complétez-les d’abord.',
-  TERMS_EXCEPTION_REASON_REQUIRED: 'Cette date n’est pas un début de période : indiquez le motif de l’exception.',
+  TERMS_EXCEPTION_REASON_REQUIRED: 'Choisissez le début d’une période à venir ou indiquez le motif de l’exception.',
   TRIAL_EXISTS: 'Un essai a déjà été accordé à cette école.',
   TRIAL_CLOSED: 'L’essai n’est plus possible pour cette école.',
   TRIAL_MISSING: 'Aucun essai n’a été accordé à cette école.',
