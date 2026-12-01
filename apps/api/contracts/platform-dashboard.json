@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:drivy:contract:platform-dashboard:1",
   "title": "Tableau de bord commercial de l’équipe Drivy (R01-T10, #462)",
-  "description": "GET /v1/platform/dashboard?from&to (jours de Zurich, 367 jours au plus). Lecture seule, calculée par la base. Facturé, avoirs, encaissé et régularisé suivent la période ; restant dû, retard et revenu mensuel contractuel sont ceux du jour. Montants en centimes de CHF.",
+  "description": "GET /v1/platform/dashboard?from&to (jours de Zurich, 367 jours au plus). Lecture seule, calculée par la base. Facturé, avoirs, encaissé et régularisé suivent la période ; restant dû, retard et revenu mensuel contractuel sont ceux du jour. Le revenu mensuel est la facture mensuelle de la période en cours, remise déduite, hors montant initial, hors taxe ; une gratuité explicite (FREE), une pause (PAUSED) ou une condition manquante (MISSING) n’y comptent pas. Effectifs : membres actifs par rôle, sans identité. Montants en centimes de CHF.",
   "query": {
     "type": "object",
     "properties": {
@@ -117,6 +117,11 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "monthlyFree": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "monthlyMissing": {
             "type": "integer",
             "minimum": 0,
@@ -133,6 +138,21 @@
             "maximum": 9007199254740991
           },
           "trialsEndingSoon": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "terminationsUpcoming": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "instructors": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "learners": {
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -157,10 +177,14 @@
           "overdueInvoices",
           "monthly",
           "monthlyClients",
+          "monthlyFree",
           "monthlyMissing",
           "monthlyPaused",
           "renewalsSoon",
           "trialsEndingSoon",
+          "terminationsUpcoming",
+          "instructors",
+          "learners",
           "withActions"
         ],
         "additionalProperties": false
@@ -332,6 +356,7 @@
               "enum": [
                 "NONE",
                 "DEFINED",
+                "FREE",
                 "MISSING",
                 "PAUSED"
               ]
@@ -372,8 +397,35 @@
                 }
               ]
             },
+            "members": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "instructors": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "learners": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "instructors",
+                    "learners"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "actions": {
-              "maxItems": 8,
+              "maxItems": 12,
               "type": "array",
               "items": {
                 "type": "object",
@@ -384,6 +436,7 @@
                       "SUSPENSION_UPCOMING",
                       "OVERDUE",
                       "DELIVERY_FAILED",
+                      "REMINDER_FAILED",
                       "REQUEST_OPEN",
                       "TERMS_MISSING",
                       "OPENING_INCOMPLETE"
@@ -455,6 +508,7 @@
             "nextRenewalOn",
             "trialLastDay",
             "terminationOn",
+            "members",
             "actions"
           ],
           "additionalProperties": false
@@ -572,6 +626,11 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "monthlyFree": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
               "monthlyMissing": {
                 "type": "integer",
                 "minimum": 0,
@@ -588,6 +647,21 @@
                 "maximum": 9007199254740991
               },
               "trialsEndingSoon": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "terminationsUpcoming": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "instructors": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "learners": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991
@@ -612,10 +686,14 @@
               "overdueInvoices",
               "monthly",
               "monthlyClients",
+              "monthlyFree",
               "monthlyMissing",
               "monthlyPaused",
               "renewalsSoon",
               "trialsEndingSoon",
+              "terminationsUpcoming",
+              "instructors",
+              "learners",
               "withActions"
             ],
             "additionalProperties": false
@@ -787,6 +865,7 @@
                   "enum": [
                     "NONE",
                     "DEFINED",
+                    "FREE",
                     "MISSING",
                     "PAUSED"
                   ]
@@ -827,8 +906,35 @@
                     }
                   ]
                 },
+                "members": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "instructors": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "learners": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "instructors",
+                        "learners"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "actions": {
-                  "maxItems": 8,
+                  "maxItems": 12,
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -839,6 +945,7 @@
                           "SUSPENSION_UPCOMING",
                           "OVERDUE",
                           "DELIVERY_FAILED",
+                          "REMINDER_FAILED",
                           "REQUEST_OPEN",
                           "TERMS_MISSING",
                           "OPENING_INCOMPLETE"
@@ -910,6 +1017,7 @@
                 "nextRenewalOn",
                 "trialLastDay",
                 "terminationOn",
+                "members",
                 "actions"
               ],
               "additionalProperties": false

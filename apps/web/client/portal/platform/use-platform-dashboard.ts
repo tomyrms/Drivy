@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
 import { request } from '../../protocol';
-import { platformDashboardResult, presetRange, type DashboardPreset, type DashboardSituation, type PlatformDashboard } from '../../platform-dashboard-model';
+import {
+  platformDashboardResult, presetRange, type DashboardMetric, type DashboardPreset, type DashboardSituation, type PlatformDashboard,
+} from '../../platform-dashboard-model';
 
-export type DashboardFilters = { query: string; situation: DashboardSituation | null; onlyActions: boolean };
-const noFilters: DashboardFilters = { query: '', situation: null, onlyActions: false };
+/** `metric` : l'indicateur dont on regarde le détail (les écoles qui y contribuent). */
+export type DashboardFilters = { query: string; situation: DashboardSituation | null; metric: DashboardMetric | null; onlyActions: boolean };
+const noFilters: DashboardFilters = { query: '', situation: null, metric: null, onlyActions: false };
 
 /**
  * Tableau de bord commercial (R01-T10). Sa lecture ne bloque pas la console : un échec reste un échec affiché, jamais des zéros.

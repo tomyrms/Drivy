@@ -355,14 +355,17 @@ const dunningPolicyResult = z.object({ data: dunningPolicySchema });
 const dashboardCents = z.number().int().min(0), dashboardDay = z.iso.date();
 const dashboardSituationKeys = ['PREPARATION', 'TRIAL', 'TRIAL_EXPIRED', 'ACTIVE', 'SUSPENDED', 'TERMINATED', 'ARCHIVED'] as const;
 const dashboardPreparationKeys = ['AWAITING_SCHOOL', 'IN_PREPARATION', 'ACTIVE', 'ARCHIVED'] as const;
-const dashboardAction = z.object({ kind: z.enum(['SUSPENSION_UPCOMING', 'OVERDUE', 'DELIVERY_FAILED', 'REQUEST_OPEN', 'TERMS_MISSING', 'OPENING_INCOMPLETE']),
+const dashboardAction = z.object({ kind: z.enum(['SUSPENSION_UPCOMING', 'OVERDUE', 'DELIVERY_FAILED', 'REMINDER_FAILED', 'REQUEST_OPEN', 'TERMS_MISSING',
+  'OPENING_INCOMPLETE']),
   onDate: dashboardDay.nullable(), amount: dashboardCents.nullable(), count: z.number().int().min(1), codes: z.array(z.string().min(1).max(40)).max(10) }).strict();
 const dashboardClient = z.object({ id: z.uuid(), name: z.string(), situation: z.enum(dashboardSituationKeys), preparation: z.enum(dashboardPreparationKeys),
   invoiced: dashboardCents, credited: dashboardCents, collected: dashboardCents, regularized: dashboardCents, outstanding: dashboardCents, overdue: dashboardCents,
-  monthly: dashboardCents.nullable(), monthlyState: z.enum(['NONE', 'DEFINED', 'MISSING', 'PAUSED']), nextRenewalOn: dashboardDay.nullable(),
-  trialLastDay: dashboardDay.nullable(), terminationOn: dashboardDay.nullable(), actions: z.array(dashboardAction).max(8) }).strict();
+  monthly: dashboardCents.nullable(), monthlyState: z.enum(['NONE', 'DEFINED', 'FREE', 'MISSING', 'PAUSED']), nextRenewalOn: dashboardDay.nullable(),
+  trialLastDay: dashboardDay.nullable(), terminationOn: dashboardDay.nullable(),
+  members: z.object({ instructors: dashboardCents, learners: dashboardCents }).strict().nullable(), actions: z.array(dashboardAction).max(12) }).strict();
 const dashboardTotals = z.object(Object.fromEntries(['clients', 'invoiced', 'invoiceCount', 'credited', 'creditCount', 'collected', 'paymentCount', 'regularized', 'outstanding',
-  'overdue', 'overdueInvoices', 'monthly', 'monthlyClients', 'monthlyMissing', 'monthlyPaused', 'renewalsSoon', 'trialsEndingSoon', 'withActions'].map(key => [key, dashboardCents]))).strict();
+  'overdue', 'overdueInvoices', 'monthly', 'monthlyClients', 'monthlyFree', 'monthlyMissing', 'monthlyPaused', 'renewalsSoon', 'trialsEndingSoon',
+  'terminationsUpcoming', 'instructors', 'learners', 'withActions'].map(key => [key, dashboardCents]))).strict();
 const dashboardResult = z.object({ data: z.object({ today: dashboardDay, from: dashboardDay, to: dashboardDay, horizonOn: dashboardDay, autoSuspend: z.boolean(), totals: dashboardTotals,
   situations: z.object(Object.fromEntries(dashboardSituationKeys.map(key => [key, dashboardCents]))).strict(),
   preparations: z.object(Object.fromEntries(dashboardPreparationKeys.map(key => [key, dashboardCents]))).strict(),
