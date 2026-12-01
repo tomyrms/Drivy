@@ -1,3 +1,13 @@
+## 1er décembre 2026 — Homelab : release 14c7999b, messagerie rouverte
+
+- **Déployé sur le homelab** : release `14c7999b`, après `f043dff1`, avec les données en place et sans remise à zéro. Trois migrations appliquées (81 → 84) : `20261201_commercial_activation_guards`, `20261201_platform_invoice_delivery_confirmation` et `20261201_platform_payment_settlement_alerts`. `prepare-technical-roles.sql` (#499) est passé sans erreur sur les rôles existants. Sauvegardes préalables, toutes restaurées pour essai à l'identique : `drivy_refonte`, `drivy_identity` et l'export du realm `drivy`. Copies locales dans `.local/backups/`.
+- **Messagerie** : depuis la remise à zéro du 30 novembre, `MESSAGING_QUALIFICATION_SCHOOL_IDS` désignait encore l'ancienne école. Toute route de messagerie de Luc auto école répondait donc 503 `MESSAGING_NOT_ENABLED`. La liste porte maintenant l'école recréée. `api.env` a été copié daté sous `/root` et seul le service API a été redémarré. La procédure de remise à zéro (`donnees-fictives-remise-a-zero.md`) comporte désormais cette étape.
+- **Exécuté** :
+  - `/app` répond 200 avec la nouvelle build, et luc se connecte par le formulaire jusqu'à l'espace école et sa section Abonnement ;
+  - `/app/plateforme` refuse l'accès à luc ;
+  - messagerie : 401 sans session, et 200 en session luc (jeton du client natif) pour les conversations, les signalements et les contacts ;
+  - quatre services actifs, NRestarts 0, journaux sans erreur.
+- **Non vérifié** : l'espace plateforme connecté (onglets Offres, Écoles, Factures) faute de compte opérateur d'essai, à faire par le porteur. Aucun message n'a été envoyé dans la messagerie, et aucune facturation ni aucun e-mail n'est activé.
 ## 1er décembre 2026 — R08-T05 : qualification multi-écoles, migration et réinitialisations (#470)
 
 - Chacun des neuf scénarios de #470 est relié à sa preuve, ou à la limite qui reste, dans la [note de qualification](r08-qualification-470-20261201.md).
