@@ -2,7 +2,7 @@
 
 - Branche `tomyrms/drivy-505-ios-mdp-temporaire`, issue de `master` (0fd00950). Rien déployé, homelab non touché, aucun envoi d'e-mail. Note : `docs/implementation/connexion-ios-action-requise-505.md`.
 - iPhone/iPad : un mot de passe temporaire, ou toute action requise Keycloak, n'est plus refusé comme « incorrect ». L'accueil et « J'ai un code » montrent l'étape à finir et « Continuer ». Ce bouton ouvre la page de connexion de l'école (AppAuth, session éphémère, e-mail seul en `login_hint`), qui revient connectée. Un mauvais mot de passe reste « incorrect ». Page fermée : l'étape reste proposée.
-- **Exécuté** : voir la PR (tests métier et suites UI touchées sur le runner Apple).
+- **Exécuté** : runner Apple, sélection d'après le diff sur iPhone (run 46614284843, 998c82b9) : 713 XCTest et 1 353 Swift Testing, 26 tests UI (dont les deux nouveaux, `LaunchTests`, `NativeNavigationTests`, `SchoolRootEntryTests`, `SchoolSignInFeedbackUITests`, `SchoolAccountRecoveryUITests`, `SchoolLayoutReviewUITests`), aucun échec. La passe finale iPhone + iPad des suites touchées est notée dans la PR #507.
 - **À qualifier** : sur appareil, contre le vrai Keycloak, avec un compte au mot de passe temporaire (page préremplie, nouveau mot de passe, retour connecté, VoiceOver). Le thème identity de #502 reste à déployer pour le libellé sans SMTP.
 
 ## 1er décembre 2026 — R01-T05 : factures initiales et mensuelles, échéancier fiable (#457)
