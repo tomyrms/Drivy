@@ -15,7 +15,9 @@ import { ensureIdentity, issuer, keycloakAdmin, newOperation, parseArguments, pr
 const localOrigin = 'http://127.0.0.1:8081';
 const localIssuer = `${localOrigin}/realms/drivy-dev`;
 const callbackURI = 'ch.drivy.qualification:/oauth/callback';
-const input = { username: `probe-bootstrap-${randomBytes(4).toString('hex')}`, schoolName: 'Luc auto école', contactEmail: 'luc@example.com',
+const probe = `probe-bootstrap-${randomBytes(4).toString('hex')}`;
+// Le realm se connecte par e-mail (issue #500) : le compte de laboratoire a l'e-mail pour identifiant.
+const input = { username: probe, email: `${probe}@example.com`, schoolName: 'Luc auto école', contactEmail: 'luc@example.com',
   operator: 'test-local', authorizationReference: 'Test synthétique local explicite' };
 const state = newOperation(input);
 const tables = ['identity_link', 'membership', 'person', 'school'];
@@ -83,7 +85,8 @@ test('Bootstrap contrôlé : vrai fournisseur et PostgreSQL isolés, reprise et 
   let identity;
   try {
     await t.test('garde-fous de cible et paramètres', () => {
-      assert.equal(parseArguments(['--apply', '--username', 'luc', '--school-name', 'Luc auto école', '--contact-email', 'luc@example.com', '--operator', 'test', '--authorization-reference', 'test']).username, 'luc');
+      assert.equal(parseArguments(['--apply', '--username', 'luc', '--email', 'Luc@Example.com', '--school-name', 'Luc auto école', '--contact-email', 'luc@example.com', '--operator', 'test', '--authorization-reference', 'test']).email, 'luc@example.com');
+      assert.throws(() => parseArguments(['--apply', '--username', 'luc', '--school-name', 'Luc auto école', '--contact-email', 'luc@example.com', '--operator', 'test', '--authorization-reference', 'test']), /Usage/);
       assert.throws(() => validateDatabaseURL('postgres://drivy_refonte_owner:unused@127.0.0.1:55432/drivy_refonte'));
       assert.throws(() => validateDatabaseURL('postgres://drivy_refonte_owner:unused@drivy-db.tailb60275.ts.net/ancienne'));
       assert.throws(() => parseArguments(['--apply', '--username', '../other']));
@@ -115,8 +118,8 @@ test('Bootstrap contrôlé : vrai fournisseur et PostgreSQL isolés, reprise et 
       await assert.rejects(() => ensureIdentity(stranger, identity, async () => {}), /Compte préexistant/);
       assert.equal(stranger.initialPassword, null);
     });
-    await t.test('login réel sans email/prénom/nom : changement obligatoire, puis code PKCE', async () => {
-      await loginWithRequiredPasswordChange(state.username, state.initialPassword, randomBytes(32).toString('base64url'));
+    await t.test('login réel par e-mail, sans prénom ni nom : changement obligatoire, puis code PKCE', async () => {
+      await loginWithRequiredPasswordChange(state.email, state.initialPassword, randomBytes(32).toString('base64url'));
       let resets = 0;
       await ensureIdentity(state, { ...identity, create: async () => { resets++; throw new Error('Création interdite'); } }, save);
       assert.equal(resets, 0);

@@ -1,3 +1,12 @@
+## 1er décembre 2026 — Données fictives sur le schéma actuel (#500)
+
+- Branche `tomyrms/drivy-500-donnees-fictives`, issue de `master` (ac82e17e). Rien déployé, homelab non touché.
+- `provision-school.mjs` crée le compte avec l'e-mail pour identifiant (`--email`, état `schemaVersion: 2`) : le realm l'exige. `provision-example-data.mjs` crée lui-même les comptes moniteur et élève, puis écrit l'identité des élèves sur `drivy.person` (migration 041). Les trois scripts SQL (leçons, volume, libellés) lisent et écrivent la personne au lieu du dossier.
+- Nouveau test `apps/api/test/example-data-provisioning.integration.test.ts` : base `drivy_refonte` neuve à la tête des migrations, Keycloak simulé avec les règles du realm de production, puis les cinq scripts dans l'ordre, l'activation par l'API, les reprises et les refus de seconde exécution, et la lecture finale par l'API (élève, moniteur, luc). Il tourne dans la suite API de la CI (`psql` installé si absent).
+- Ordre exact de la remise à zéro : `docs/implementation/donnees-fictives-remise-a-zero.md`.
+- **Exécuté en local** (PostgreSQL 17, Node 24) : nouveau test 9/9 ; typage et build du monorepo.
+- **Non vérifié** : le test de laboratoire `scripts/dev/provision-school.test.mjs` (vrai Keycloak, joué par la validation finale) a été adapté à `--email` sans être rejoué ; aucune remise à zéro réelle du homelab.
+
 ## 30 novembre 2026 — R01-T03 : offres et droits aux modules, fin du lot (#455)
 
 - Branche `tomyrms/drivy-455-offres-modules`, partie de `master`, puis à jour de `master` après la fusion de #491 (50795438). Rien déployé. La note `docs/implementation/offres-modules-20261115.md` est à jour (refus nommés sur l'iPhone, limites levées, tests).
