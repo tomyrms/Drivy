@@ -24,10 +24,11 @@
 
 ## 1er décembre 2026 UTC — R01-T11, recette commerciale de bout en bout (#463)
 
-- Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur le socle [`45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Le candidat reprend aussi [`1e46fc42`](https://github.com/tomyrms/Drivy/commit/1e46fc427d9d28792edd1933edc7f7712468e40c), après la fusion de #513. La [recette R01](mise-en-service-r01-20261123.md) consigne les huit parcours, leurs supports et leurs preuves, les réglages privés à fournir et la recette courte pour le porteur.
+- Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur le socle [`45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Le [candidat de la PR #519](https://github.com/tomyrms/Drivy/pull/519) reprend [`1e46fc42`](https://github.com/tomyrms/Drivy/commit/1e46fc427d9d28792edd1933edc7f7712468e40c), après la fusion de #513. La [recette R01](mise-en-service-r01-20261123.md) consigne les huit parcours `PASS`, leurs supports et leurs preuves, les réglages privés à fournir et la recette courte pour le porteur.
 - Le navigateur suit une même école, de l’ouverture par code à la résiliation, avec deux factures, un SMTP Mailpit et la réconciliation des règlements. PostgreSQL valide l’isolation, les commandes concurrentes et les jobs à dates contrôlées. La répétition sur une sauvegarde vérifiée du homelab passe de 84 à 86 migrations sans facture ni restriction ajoutée.
 - La ligne de mensualité ne répète plus une période déjà inscrite dans son libellé. Le changement concerne le rendu des nouveaux PDF. Le test rouvre le document et vérifie également les dates d’une ligne qui en a besoin.
-- **Reste à qualifier sur ce candidat** : passage natif sur simulateurs Apple, puis déploiement du SHA issu de la fusion. La balise de l’aperçu homelab sert actuellement `14c7999b`. Le homelab est réservé à l’essai sur données fictives, avec les services commerciaux automatiques et le SMTP désactivés.
+- L’ouverture par code et la reprise sont qualifiées sur iPhone et iPad simulés, avec réseau synthétique. Le presse-papiers, le reçu et l’écriture unique sont vérifiés avec Chromium et PostgreSQL. La [fiche de recette](mise-en-service-r01-20261123.md) relie les rapports.
+- **Homelab** : l’aperçu avant fusion sert `14c7999b`. Le SHA effectivement servi et les vérifications figureront dans la section Déploiement homelab de la [PR #519](https://github.com/tomyrms/Drivy/pull/519). L’environnement sert à l’essai sur données fictives, services de facturation automatique et SMTP désactivés.
 
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 

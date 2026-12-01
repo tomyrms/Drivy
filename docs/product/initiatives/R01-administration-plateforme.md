@@ -42,7 +42,7 @@ Le paiement automatique, le site vitrine et les extensions d’offres non retenu
 
 ## État au 1er décembre 2026
 
-Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur [master `45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). La [recette transversale #463](https://github.com/tomyrms/Drivy/issues/463) couvre l’ouverture par code, le cycle commercial et le tableau de bord. Ses preuves, l’état exact des huit parcours et la recette du porteur sont dans la [fiche de mise en service](../../implementation/mise-en-service-r01-20261123.md).
+Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur [master `45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Les huit parcours de la [PR #519](https://github.com/tomyrms/Drivy/pull/519) sont `PASS`, de l’ouverture par code au tableau de bord. Le candidat `ae2baa2f` fixe les sources produit testées. La [fiche de mise en service](../../implementation/mise-en-service-r01-20261123.md) consigne les résultats, les preuves, la recette du porteur et le lien vers le relevé de déploiement.
 
 Aucun traitement facturant n’est activé pour une vraie école et le homelab n’a pas de SMTP. La mise en service se fait étape par étape avec l’accord du porteur, selon la [procédure R01](../../implementation/mise-en-service-r01-20261123.md).
 
