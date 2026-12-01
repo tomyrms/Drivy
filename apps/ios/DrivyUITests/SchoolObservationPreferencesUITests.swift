@@ -325,7 +325,11 @@ import Vision
     private func enterPreferences(_ app: XCUIApplication) {
         let link = element("profile-observation-themes", in: app)
         XCTAssertTrue(scrollTo(link, in: element("staff-settings-list", in: app)), app.debugDescription)
-        link.tap()
+        // Sur l’iPhone SE, un tap sur le lien visible n’a pas ouvert l’écran : réessayer tant qu’il reste affiché.
+        for _ in 0..<3 {
+            link.tap()
+            if smart(app).waitForExistence(timeout: 10) || !link.isHittable { break }
+        }
         XCTAssertTrue(smart(app).waitForExistence(timeout: 15), app.debugDescription)
     }
 
