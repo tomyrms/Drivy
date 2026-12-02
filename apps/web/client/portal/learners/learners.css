@@ -24,10 +24,12 @@
 .student-search { position: relative; }
 .student-search > svg { position: absolute; left: 12px; top: 11px; width: 17px; height: 17px; color: var(--muted-foreground); pointer-events: none; }
 .student-search input { padding-left: 38px; }
-.student-directory { border: 1px solid var(--border); background: var(--card); border-radius: var(--radius-xl); overflow: hidden; }
+.student-directory { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); background: var(--card); border-radius: var(--radius-xl); overflow: hidden; }
 .student-directory:empty { display: none; }
 .student-directory-row { width: 100%; display: grid; grid-template-columns: 40px minmax(170px, 1fr) minmax(140px, .65fr) 150px 18px; gap: 16px; padding: 20px; align-items: center; text-align: left; cursor: pointer; transition: background-color 120ms; }
-.student-directory-row + .student-directory-row { border-top: 1px solid var(--border); }
+.student-directory li + li { border-top: 1px solid var(--border); }
+/* La liste rogne ce qui dépasse : l'anneau de la rangée se dessine à l'intérieur pour rester entier (retour sur la rangée, W03). */
+.student-directory .student-directory-row:focus-visible { outline-offset: -3px; }
 .student-directory-row:hover { background: var(--muted); }
 .student-directory-row > [data-slot="avatar"] { width: 40px; height: 40px; font-size: var(--text-meta); }
 .student-directory-person { display: grid; gap: 5px; min-width: 0; }

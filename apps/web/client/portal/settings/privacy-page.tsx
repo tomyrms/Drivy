@@ -24,6 +24,7 @@ import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group';
 import { Skeleton } from '../../components/ui/skeleton';
 import { Textarea } from '../../components/ui/textarea';
 import { CommandFeedback, ReadFeedback } from '../components/feedback';
+import { rulesDestination } from '../formations/sheet-routing';
 import './settings.css';
 
 type PolicyText = { noticeText: string; retentionText: string; contactEmail: string };
@@ -282,12 +283,13 @@ function ConditionsCard() {
   }, [schoolId, revision]);
   const terms = loaded.data?.terms.filter(item => item.approved).sort((a, b) => b.version - a.version)[0] ?? null;
   const categories = loaded.data ? [...new Set(loaded.data.procedures.filter(item => item.approved).map(item => item.categoryCode))].sort((a, b) => a.localeCompare(b, 'fr')) : [];
+  const rulesLink = rulesDestination(categories);
   return <section className="settings-card" aria-labelledby="conditions-title">
     <header className="settings-card-heading"><h2 id="conditions-title">Conditions de l’école</h2></header>
     <ReadFeedback loaded={loaded} label="Lecture des conditions" />
     {loaded.data && <ul className="settings-links">
       <li><Button variant="ghost" onClick={() => navigate('conditions')}><span><strong>Conditions commerciales</strong><span className="settings-muted">{terms ? terms.approvedAt ? `${terms.label} · adoptées le ${dateTime(terms.approvedAt, school.timeZone)}` : terms.label : 'À écrire'}</span></span><ArrowRight aria-hidden="true" /></Button></li>
-      <li><Button variant="ghost" onClick={() => navigate('procedures')}><span><strong>Déroulement et annulation</strong><span className="settings-muted">{categories.length ? `Permis ${categories.join(', ')}` : 'À écrire'}</span></span><ArrowRight aria-hidden="true" /></Button></li>
+      <li><Button variant="ghost" onClick={() => navigate('formations', rulesLink.query)}><span><strong>Déroulement et annulation</strong><span className="settings-muted">{rulesLink.label}</span></span><ArrowRight aria-hidden="true" /></Button></li>
     </ul>}
   </section>;
 }

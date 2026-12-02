@@ -3,7 +3,7 @@ import { competencyDrafts, emptyCompetency, generalDraft, moveItem, rulesDraft, 
 import type { CatalogueReference, Programme } from '../../formation-api';
 import { competencyChangeCount, competencyChanges, generalDifferences, rulesChanges } from './formation-diff';
 import { duration, plural, priceLabel, validity } from './formation-format';
-import { referenceDestination, sheetView } from './sheet-routing';
+import { referenceDestination, rulesDestination, sheetView } from './sheet-routing';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const before = [
@@ -103,5 +103,18 @@ describe('routage des références', () => {
     expect(referenceDestination(tariff('B', false)).query.view).toBe('historique');
     expect(referenceDestination(tariff(null, false))).toEqual({ section: 'prestations', query: { selection: id(4) } });
     expect(referenceDestination({ kind: 'TERMS', id: id(5) } as CatalogueReference)).toEqual({ section: 'conditions', query: { selection: id(5) } });
+  });
+});
+
+describe('lien vers les règles depuis les réglages (W02, audit du 02/12/2026)', () => {
+  test('un seul permis ouvre directement son onglet Règles', () => {
+    expect(rulesDestination(['B'])).toEqual({ query: { category: 'B', view: 'deroulement' }, label: 'Permis B' });
+    expect(sheetView(rulesDestination(['B']).query.view)).toBe('deroulement');
+  });
+  test('plusieurs permis mènent à la liste des formations et le disent', () => {
+    expect(rulesDestination(['A', 'B'])).toEqual({ query: {}, label: 'Permis A, B · Voir les formations' });
+  });
+  test('sans règles adoptées, la liste des formations reste la destination', () => {
+    expect(rulesDestination([])).toEqual({ query: {}, label: 'À écrire' });
   });
 });
