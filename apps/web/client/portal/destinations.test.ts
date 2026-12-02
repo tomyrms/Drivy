@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { sectionKeys } from '../console/sections.js';
-import { availableWorkspaces, currentWorkspace, isActiveDestination, isNavItemCurrent, navigationQueryFor, portalWorkspaces } from './destinations.js';
+import { availableWorkspaces, currentWorkspace, isActiveDestination, isNavItemCurrent, navigationQueryFor, portalWorkspaces, revealedScrollLeft } from './destinations.js';
 
 const all = new Set(sectionKeys);
 const spaces = availableWorkspaces(all);
@@ -101,5 +101,22 @@ describe('espaces du portail reconstruit', () => {
     expect(partial.map(workspace => workspace.key)).toEqual(['planning', 'learners', 'team']);
     expect(partial.flatMap(workspace => workspace.items.map(item => `${item.section}/${item.query?.audience ?? ''}`)))
       .toEqual(['agenda/', 'eleves/', 'invitations/learners', 'invitations/team']);
+  });
+});
+
+describe('bandeau local : rubrique courante visible (W04, audit du 02/12/2026)', () => {
+  const strip = { left: 8, right: 367 };
+  test('une rubrique entière dans le bandeau ne le fait pas défiler', () => {
+    expect(revealedScrollLeft(0, strip, { left: 80, right: 160 })).toBe(0);
+  });
+  test('une rubrique coupée à droite est amenée contre le bord droit', () => {
+    // « Signalements de l’école » à 375 px : 5 px visibles sur 186.
+    expect(revealedScrollLeft(0, strip, { left: 362, right: 548 })).toBe(181);
+  });
+  test('une rubrique coupée à gauche est amenée contre le bord gauche', () => {
+    expect(revealedScrollLeft(200, strip, { left: -40, right: 40 })).toBe(152);
+  });
+  test('une rubrique plus large que le bandeau s’aligne sur son début', () => {
+    expect(revealedScrollLeft(0, strip, { left: 300, right: 700 })).toBe(292);
   });
 });

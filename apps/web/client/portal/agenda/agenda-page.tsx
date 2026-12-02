@@ -47,7 +47,7 @@ export function AgendaPilot() {
   const startHour = Math.min(8, ...intervals.map(item => Math.floor(item.start / 60)));
   const endHour = Math.max(19, ...intervals.map(item => Math.ceil(Math.max(item.end, item.start + 72) / 60)));
   const canPlan = membership.roles.includes('ADMIN') || membership.roles.includes('INSTRUCTOR');
-  return <section className="agenda-page">
+  return <section className="agenda-page" ref={state.measureWidth}>
     <header className="agenda-heading"><div><span className="agenda-eyebrow">Planning de l’école</span><h1 id="portal-agenda-title" tabIndex={-1}>Agenda</h1></div>
       {canPlan && <AgendaAddMenu canCreateCourse={state.canManageCourses} onLesson={() => state.openLesson(null)} onCourse={state.openNewCourse} />}</header>
     <LessonRefusals refusals={state.refusals} onResume={state.resume} onDismiss={state.dismissRefusal} />

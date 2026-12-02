@@ -208,7 +208,7 @@
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .portal-app { min-height: 100dvh; display: flex; flex-direction: column; }
-.portal-topbar { min-height: 76px; display: flex; align-items: center; gap: 28px; padding: max(12px, env(safe-area-inset-top)) 32px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
+.portal-topbar { container: portal-topbar / inline-size; min-height: 76px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: max(12px, env(safe-area-inset-top)) 32px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
 .portal-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--foreground); font-size: var(--text-title); font-weight: 750; letter-spacing: -.035em; }
 .portal-brand .brand-symbol { display: inline-flex; width: 32px; height: 32px; color: var(--accent-foreground); }
 .portal-brand svg { width: 100%; height: 100%; fill: currentColor; }
@@ -221,7 +221,8 @@
 .portal-school-switch { height: auto; min-height: 44px; border-radius: var(--radius-md); padding-block: 0; padding-right: 10px; font: inherit; color: var(--muted-foreground); }
 .portal-school-switch > svg:last-child { width: 15px; height: 15px; }
 .portal-account-trigger { width: 44px; height: 44px; border-radius: 999px; padding: 0; }
-.portal-topbar-end { margin-left: auto; display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+/* Les commandes passent à la ligne plutôt que de sortir du cadre quand le texte est agrandi (W19). */
+.portal-topbar-end { margin-left: auto; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px 20px; }
 .portal-workspace { display: grid; grid-template-columns: 236px minmax(0, 1fr); flex: 1; }
 .portal-sidebar { background: var(--sidebar); border-right: 1px solid var(--sidebar-border); padding: 24px 12px; }
 .portal-navigation { position: sticky; top: 24px; }
@@ -254,7 +255,18 @@ main h1 { margin: 0; font-size: var(--text-page); font-weight: 700; line-height:
 .portal-resume-gate { display: grid; gap: 16px; }
 .portal-skip-link { position: fixed; top: 12px; left: 12px; padding: 12px; z-index: 100; background: var(--primary); color: var(--primary-foreground); border-radius: var(--radius-md); transform: translateY(-180%); }
 .portal-skip-link:focus { transform: none; }
+/*
+ * Barre sur deux rangées (W07, W19) : sous 60rem de contenu (fenêtre de 1024 px au corps par défaut, davantage quand le texte est agrandi),
+ * l'école passe sous la marque et les commandes, sur toute la largeur, et son nom revient à la ligne au lieu d'être coupé.
+ */
+@container portal-topbar (width < 60rem) {
+  .portal-school { order: 3; flex-basis: 100%; border: 0; padding: 0 0 4px; }
+  .portal-school span { white-space: normal; overflow-wrap: anywhere; }
+  .portal-school-switch { justify-content: flex-start; text-align: left; }
+}
 @media (max-width: 1023px) {
+  /* Un élément qui reçoit le focus (retour sur une rangée, tabulation) s'arrête au-dessus de la barre d'onglets fixe, anneau compris. */
+  html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .portal-app { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   .portal-workspace { display: flex; flex-direction: column; }
   .portal-sidebar { display: contents; }
@@ -277,11 +289,11 @@ main h1 { margin: 0; font-size: var(--text-page); font-weight: 700; line-height:
   .portal-navigation[data-dense] ul { gap: 0; }
 }
 @media (max-width: 640px) {
-  .portal-topbar { min-height: 68px; padding-inline: 20px; gap: 16px; flex-wrap: wrap; }
+  .portal-topbar { min-height: 68px; padding-inline: 20px; gap: 16px; }
   .portal-topbar-end { gap: 12px; }
   .portal-theme-trigger { padding-inline: 10px; }
   .portal-theme-trigger > span, .portal-theme-trigger > svg:last-child { display: none; }
-  .portal-school { order: 3; flex-basis: 100%; border: 0; padding: 0 0 4px; font-size: var(--text-caption); }
+  .portal-school { font-size: var(--text-caption); }
   .portal-content { padding: 28px 20px 40px; }
   .portal-local-nav { padding: 12px 8px 0; }
   .portal-local-nav + .portal-content { padding-top: 24px; }
