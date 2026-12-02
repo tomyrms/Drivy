@@ -75,3 +75,13 @@ export function navigationQueryFor(workspace: PortalWorkspace, item: PortalNavIt
 export function currentWorkspace(workspaces: ReturnType<typeof availableWorkspaces>, section: SectionKey, query: NavigationQuery = {}) {
   return workspaces.find(workspace => workspace.items.some(item => isNavItemCurrent(item, section, query)));
 }
+
+/**
+ * Défilement horizontal du bandeau local qui rend visible la rubrique courante (audit du 02/12/2026, W04).
+ * Une rubrique déjà entière dans le bandeau ne le fait pas bouger ; plus large que lui, elle s'aligne sur son début.
+ */
+export function revealedScrollLeft(scrollLeft: number, strip: { left: number; right: number }, item: { left: number; right: number }) {
+  if (item.left < strip.left || item.right - item.left > strip.right - strip.left) return Math.max(0, scrollLeft + item.left - strip.left);
+  if (item.right > strip.right) return scrollLeft + item.right - strip.right;
+  return scrollLeft;
+}
