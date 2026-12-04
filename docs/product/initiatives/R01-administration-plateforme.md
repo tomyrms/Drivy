@@ -40,9 +40,9 @@ Désactivation, fin d’essai et suspension ne suppriment pas l’historique et 
 
 Le paiement automatique, le site vitrine et les extensions d’offres non retenues restent distincts.
 
-## État au 1er décembre 2026
+## État au 4 décembre 2026
 
-Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur [master `45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Les huit parcours de la [PR #519](https://github.com/tomyrms/Drivy/pull/519) sont `PASS`, de l’ouverture par code au tableau de bord. Le candidat `ae2baa2f` fixe les sources produit testées. La [fiche de mise en service](../../implementation/mise-en-service-r01-20261123.md) consigne les résultats, les preuves, la recette du porteur et le lien vers le relevé de déploiement.
+Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur [master `45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Les huit parcours de la [fiche de mise en service](../../implementation/mise-en-service-r01-20261123.md) sont `PASS` sur le candidat initial `cdd123bc`. La [PR #519](https://github.com/tomyrms/Drivy/pull/519) consigne le rejeu après rebase sur `e4f618f2`, les preuves par critère et le relevé homelab. La fiche contient la recette courte et les paramètres privés à fournir.
 
 Aucun traitement facturant n’est activé pour une vraie école et le homelab n’a pas de SMTP. La mise en service se fait étape par étape avec l’accord du porteur, selon la [procédure R01](../../implementation/mise-en-service-r01-20261123.md).
 
