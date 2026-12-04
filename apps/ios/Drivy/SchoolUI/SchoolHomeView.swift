@@ -42,6 +42,7 @@ struct SchoolHomeView: View {
     @State private var messagingRefusal: String?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -130,7 +131,7 @@ struct SchoolHomeView: View {
         .onChange(of: workspace.membership?.schoolId) { _, _ in routeMessagingNotification() }
         .alert("Alerte de messagerie", isPresented: Binding(get: { messagingRefusal != nil }, set: { if !$0 { messagingRefusal = nil } }),
                presenting: messagingRefusal) { _ in
-            Button("OK", role: .cancel) {}
+            Button("Fermer", role: .cancel) {}
         } message: { Text($0) }
     }
 
@@ -273,9 +274,11 @@ struct SchoolHomeView: View {
         let saved = captureController?.state == .saved
         return Button(action: returnToCapture) {
             HStack(spacing: DrivySpacing.s) {
-                Image(systemName: saved ? "checkmark.circle.fill" : paused ? "pause.circle.fill" : "location.fill")
-                    .foregroundStyle(DrivyTheme.accent)
-                    .accessibilityHidden(true)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: saved ? "checkmark.circle.fill" : paused ? "pause.circle.fill" : "location.fill")
+                        .foregroundStyle(DrivyTheme.accent)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(saved ? "Trajet arrêté" : paused ? "Trajet en pause" : "Trajet en cours")
                         .font(.subheadline.weight(.semibold))
@@ -284,7 +287,9 @@ struct SchoolHomeView: View {
                         .font(.caption)
                         .foregroundStyle(DrivyTheme.muted)
                 }
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up")
                     .font(.subheadline.weight(.semibold))
@@ -292,7 +297,7 @@ struct SchoolHomeView: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, DrivySpacing.m)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: DrivyLayout.tapTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

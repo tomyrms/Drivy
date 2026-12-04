@@ -63,6 +63,8 @@ enum DrivyTheme {
     static let routeHalo = adaptive(0xFFFFFF, 0x17191C)
     /// Shadow tint: a deep blue-grey in light, black in dark where only a strong shadow reads.
     static let shadow = adaptive(0x18212B, 0x000000)
+    /// Voile léger au-dessus du matériau flouté d’une carte modale.
+    static let floatingCardScrim = Color.black.opacity(0.15)
     /// Veil behind a palette opened over the map. Light keeps the shadow tint at 16 %.
     static let scrim = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark

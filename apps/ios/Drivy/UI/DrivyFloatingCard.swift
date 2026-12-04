@@ -46,7 +46,7 @@ struct DrivyFloatingCard<Content: View, Footer: View>: View {
                 // Fond flouté : un toucher à côté ne ferme rien, un geste de travers ne perd aucune saisie.
                 Rectangle()
                     .fill(.ultraThinMaterial)
-                    .overlay(Color.black.opacity(0.15))
+                    .overlay(DrivyTheme.floatingCardScrim)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
                 card

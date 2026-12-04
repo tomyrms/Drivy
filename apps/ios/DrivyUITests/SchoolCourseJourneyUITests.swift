@@ -268,12 +268,14 @@ import XCTest
         reveal(present, in: app)
         present.tap()
         assertWitness("mutations=2; events=payment,attendance; unexpected=0; mail=0; messages=0", in: app)
+        XCTAssertTrue(present.isSelected)
+        attachScreen("appel-présent-clair", in: app)
         modes.buttons["Validation"].tap()
         XCTAssertTrue(app.staticTexts["4 sur 4 séances obligatoires"].waitForExistence(timeout: 10))
         XCTAssertTrue(validate.isEnabled)
         XCTAssertFalse(app.staticTexts["Cours validé"].exists)
         validate.tap()
-        try tapConfirmation("Valider", in: app)
+        try tapConfirmation("Valider le cours", in: app)
         XCTAssertTrue(app.staticTexts["Cours validé"].waitForExistence(timeout: 10))
         assertWitness("mutations=3; events=payment,attendance,validation; unexpected=0; mail=0; messages=0", in: app)
         attachScreen("accomplissement-explicite", in: app)
@@ -292,6 +294,26 @@ import XCTest
             attachScreen(screen, in: app)
             app.terminate()
         }
+    }
+
+    func testAttendanceOptionsFitLargeTextAndAnnounceSelectionInDarkAppearance() {
+        let app = launch("course-attendance-only", largeText: true, appearance: "dark")
+        defer { app.terminate() }
+        let present = app.buttons["course-attendance-present"]
+        let absent = app.buttons["course-attendance-absent"]
+        let excused = app.buttons["course-attendance-excused"]
+        for status in [present, absent, excused] {
+            reveal(status, in: app)
+            XCTAssertGreaterThanOrEqual(status.frame.height, 44)
+        }
+        XCTAssertLessThan(present.frame.maxY, absent.frame.minY)
+        XCTAssertLessThan(absent.frame.maxY, excused.frame.minY)
+        excused.tap()
+        let selected = expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: excused)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        XCTAssertFalse(present.isSelected)
+        XCTAssertFalse(absent.isSelected)
+        attachScreen("appel-excusé-grand-texte-sombre", in: app)
     }
 
     private func assertStatus(_ label: String, in app: XCUIApplication) {
@@ -320,12 +342,12 @@ import XCTest
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
-    private func launch(_ screen: String, largeText: Bool = false) -> XCUIApplication {
+    private func launch(_ screen: String, largeText: Bool = false, appearance: String = "light") -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
-        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH", "-drivy.appearance", appearance]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
         return app

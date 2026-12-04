@@ -108,7 +108,7 @@ import XCTest
 
     func testLeavingLiveThroughTheExitButtonKeepsTheStartedLessonWithoutCancellingIt() {
         continueAfterFailure = false
-        let app = launch("live")
+        let app = launch("live", appearance: "light")
         let signal = app.buttons["capture-signal-observation"]
         XCTAssertTrue(signal.waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(app.buttons["Revenir à la leçon"].exists)
@@ -128,9 +128,49 @@ import XCTest
         // L’accessoire de la barre d’onglets (iOS 26) expose le conteneur comme « Other » et le bouton sans identifiant.
         let back = app.descendants(matching: .any)["capture-return"]
         XCTAssertTrue(back.waitForExistence(timeout: 5), app.debugDescription)
+        capture(app, name: "retour-trajet-clair")
         back.tap()
         XCTAssertTrue(signal.waitForExistence(timeout: 5))
         XCTAssertTrue(signal.isEnabled)
+    }
+
+    func testMinimizedLiveCaptureStaysReachableInLargeTextAndDarkAppearance() {
+        let app = launch("live", largeText: true, appearance: "dark")
+        defer { app.terminate() }
+        let exit = app.buttons["capture-minimize"]
+        XCTAssertTrue(exit.waitForExistence(timeout: 20), app.debugDescription)
+        exit.tap()
+        nativeTab("Agenda", in: app).tap()
+        let back = app.descendants(matching: .any)["capture-return"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(back.isHittable)
+        capture(app, name: "retour-trajet-grand-texte-sombre")
+        back.tap()
+        XCTAssertTrue(app.buttons["capture-signal-observation"].waitForExistence(timeout: 10))
+    }
+
+    func testObservationActionsAndStatusStayReadableInLargeText() {
+        for largeText in [false, true] {
+            let appearance = largeText ? "dark" : "light"
+            let app = launch("observations", largeText: largeText, appearance: appearance)
+            let signal = app.buttons["school-observation-signal"]
+            XCTAssertTrue(signal.waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertEqual(signal.label, "Signaler")
+            capture(app, name: "observations-\(appearance)")
+
+            let actions = app.buttons["Actions pour l’observation : Insertion · bonne anticipation"]
+            XCTAssertTrue(actions.waitForExistence(timeout: 10), app.debugDescription)
+            actions.tap()
+            let edit = app.buttons["Modifier"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 5), app.debugDescription)
+            edit.tap()
+            let positive = app.buttons["Point positif"]
+            for _ in 0..<5 where !positive.exists || !positive.isHittable { app.swipeUp() }
+            XCTAssertTrue(positive.isHittable, app.debugDescription)
+            XCTAssertTrue(positive.isSelected)
+            capture(app, name: "observation-appréciation-\(appearance)")
+            app.terminate()
+        }
     }
 
     func testGPSChoiceShowsDocumentsOnDemandAndClosesAfterOneChoice() {
@@ -317,9 +357,11 @@ import XCTest
         return tab
     }
 
-    private func launch(_ screen: String) -> XCUIApplication {
+    private func launch(_ screen: String, largeText: Bool = false, appearance: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
+        if largeText { app.launchEnvironment["DRIVY_VISUAL_LARGE_TEXT"] = "1" }
+        if let appearance { app.launchArguments += ["-drivy.appearance", appearance] }
         app.launch()
         return app
     }
