@@ -71,6 +71,17 @@ export async function verifyPlatformClients(options: {
   const link = await dialog.getByLabel('Lien d’ouverture', { exact: true }).inputValue();
   assert(openingCode.test(code) && new URL(link).pathname === '/app/ouvrir' && new URL(link).hash === `#token=${code}` && !new URL(link).search,
     'Le code créé depuis la console est court et lisible, le lien le porte dans le fragment seulement');
+  const context = page.context();
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  try {
+    await page.bringToFront();
+    await dialog.getByRole('button', { name: 'Copier le code', exact: true }).click();
+    await dialog.getByText('Code copié.', { exact: true }).waitFor();
+    assert(await page.evaluate(expected => navigator.clipboard.readText().then(text => text === expected), code),
+      'La copie place le code généré dans le presse-papiers sans le publier dans les preuves');
+  } finally {
+    await context.clearPermissions();
+  }
   const created = (await administration.query(
     "SELECT c.id, l.status, l.expires_at > now() AS valid, l.issued_by_operator_id IS NOT NULL AS issued FROM drivy.platform_client c JOIN drivy.school_opening_link l ON l.client_id = c.id WHERE c.display_name = $1",
     ['Auto-école Courrier · synthétique'])).rows;
