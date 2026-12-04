@@ -119,6 +119,7 @@ private actor MessagingQualificationHTTP: SchoolHTTPTransport {
     let conversation: UUID
     let member: UUID
     private var removed = false
+    private var memberIsAdmin = false
     private var conversations: [FixtureConversation] = []
     private var reactions: [UUID: [String: [UUID]]] = [:]
     private var pinned: Set<UUID> = []
@@ -238,7 +239,7 @@ private actor MessagingQualificationHTTP: SchoolHTTPTransport {
                   previous.request.httpBody == request.httpBody else { throw MessagingFailure.stateConflict }
             return previous.response
         }
-        let other = #"{"personId":"\#(member)","displayName":"Léa Fixture","hasPhoto":false,"isGroupAdmin":false}"#
+        let other = #"{"personId":"\#(member)","displayName":"Léa Fixture","hasPhoto":false,"isGroupAdmin":\#(memberIsAdmin)}"#
         let marc = #"{"personId":"\#(MessagingQualificationIDs.marcPerson)","displayName":"Marc Fixture","hasPhoto":false,"isGroupAdmin":false}"#
         let admin = #"{"personId":"\#(scope.accountID)","displayName":"Admin Fixture","hasPhoto":false,"isGroupAdmin":true}"#
         let data: String
@@ -250,8 +251,12 @@ private actor MessagingQualificationHTTP: SchoolHTTPTransport {
             data = #"{"members":[\#(admin)\#(removed ? "" : "," + other)\#(rich ? "," + marc : "")],"nextCursor":null}"#
         } else if path.hasSuffix("/general/removed-members"), method == "GET" {
             data = #"{"members":[\#(removed ? other : "")],"nextCursor":null}"#
+        } else if path.hasSuffix("/general/admins/" + member.uuidString.lowercased()), method == "PUT" || method == "DELETE" {
+            memberIsAdmin = method == "PUT"
+            data = #"{"done":true}"#
         } else if path.hasSuffix("/general/members/" + member.uuidString.lowercased()), method == "DELETE" || method == "PUT" {
             removed = method == "DELETE"
+            if removed { memberIsAdmin = false }
             data = #"{"done":true}"#
         } else if path.hasSuffix("/general"), method == "PUT" {
             data = #"{"conversationId":"\#(conversation)"}"#

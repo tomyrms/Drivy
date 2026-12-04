@@ -339,7 +339,7 @@ final class MessagingReportScreensUITests: XCTestCase {
     }
 
     private func mixedMediaReport(largeText: Bool) {
-        var extra = ["-messaging-ui-report-media"]
+        var extra = ["-messaging-ui-report-media", "-AppleInterfaceStyle", largeText ? "Dark" : "Light"]
         if largeText { extra += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         let app = launch(extra: extra)
         openMessages(app)
@@ -367,6 +367,7 @@ final class MessagingReportScreensUITests: XCTestCase {
         let send = app.buttons["messaging.report.send"]
         XCTAssertTrue(send.isHittable)
         XCTAssertEqual(send.label, "Transmettre (3)")
+        capture(largeText ? "report-mixed-selection-large-dark" : "report-mixed-selection-light")
         assertReportWitness("prepared=0;post=0;ack=0;removed=0;files=0;selection=-", in: app)
         send.tap()
         let confirm = app.buttons["messaging.report.confirm"]

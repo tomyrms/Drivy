@@ -196,11 +196,12 @@ private struct MessagingViewerUnavailable: View {
     var retry: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: DrivySpacing.m) {
-            ContentUnavailableView("Aperçu indisponible", systemImage: "doc", description: message.map { Text($0) })
-            if let retry {
-                DrivyRetryButton(action: retry)
-                    .accessibilityIdentifier("messaging.media.retry-open")
+        Group {
+            if let message {
+                SchoolErrorNotice(message: message, retry: retry, retryIdentifier: "messaging.media.retry-open")
+                    .padding(.horizontal, DrivySpacing.m)
+            } else {
+                ContentUnavailableView("Aperçu indisponible", systemImage: "doc")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

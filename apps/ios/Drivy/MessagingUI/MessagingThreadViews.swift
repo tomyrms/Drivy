@@ -48,7 +48,11 @@ struct MessagingMembersView: View {
     var body: some View {
         let homonyms = references
         List {
-            if let failure = workspace.actionError {
+            if let failure = workspace.error {
+                SchoolErrorNotice(message: failure.message, retry: { Task { await workspace.loadMembers() } },
+                                  retryIdentifier: "messaging.members.retry")
+                    .accessibilityIdentifier("messaging.members.error")
+            } else if let failure = workspace.actionError {
                 SchoolErrorNotice(message: failure.message)
                     .accessibilityIdentifier("messaging.members.error")
             }
@@ -141,7 +145,7 @@ struct MessagingMembersView: View {
         .task { await workspace.loadMembers() }
         .refreshable { await workspace.loadMembers() }
         .sheet(item: $profile) { member in
-            MessagingMemberProfileView(workspace: workspace, member: member, canManage: canManage(member))
+            MessagingMemberProfileView(workspace: workspace, member: member)
         }
         .confirmationDialog(pending?.title ?? "", isPresented: Binding(get: { pending != nil },
                                                                        set: { if !$0 { pending = nil } }),
@@ -185,7 +189,6 @@ struct MessagingMembersView: View {
 struct MessagingMemberProfileView: View {
     let workspace: MessagingWorkspace
     let member: MessagingMember
-    var canManage = false
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingRemoval = false
 
@@ -193,6 +196,11 @@ struct MessagingMemberProfileView: View {
     private var current: MessagingMember { workspace.members.first { $0.id == member.id } ?? member }
     private var name: String { workspace.profileDisplayName(member.id, fallback: member.displayName) }
     private var busy: Bool { workspace.isInProgress(MessagingWorkspace.memberOperation(member.id)) }
+    private var canManage: Bool {
+        member.id != workspace.scope.accountID
+            && workspace.members.contains { $0.id == workspace.scope.accountID && $0.isGroupAdmin }
+            && workspace.members.contains { $0.id == member.id }
+    }
 
     var body: some View {
         NavigationStack {
@@ -236,7 +244,7 @@ struct MessagingMemberProfileView: View {
 
     private var actions: some View {
         VStack(spacing: DrivySpacing.s) {
-            if let failure = workspace.actionError {
+            if let failure = workspace.actionError ?? workspace.error {
                 DrivyInlineMessage(text: failure.message, tone: .danger)
                     .accessibilityIdentifier("messaging.member.profile.error")
             }
@@ -323,8 +331,7 @@ struct MessagingPinnedBanner: View {
                 }
                 .buttonStyle(.plain)
                 .background(DrivyTheme.surfaceRaised, in: Capsule())
-                .overlay(Capsule().stroke(DrivyTheme.border, lineWidth: 0.5))
-                .drivyShadow(radius: 6, y: 2)
+                .overlay(Capsule().strokeBorder(DrivyTheme.border, lineWidth: 0.5))
                 .frame(maxWidth: 320)
                 .padding(.top, DrivySpacing.xxs)
             }

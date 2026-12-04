@@ -794,8 +794,7 @@ struct MessagingConversationView: View {
                 .padding(.horizontal, unseen ? DrivySpacing.s : 0)
                 .frame(minWidth: DrivyLayout.tapTarget, minHeight: DrivyLayout.tapTarget)
                 .background(unseen ? AnyShapeStyle(DrivyTheme.accentFill) : AnyShapeStyle(DrivyTheme.surfaceRaised), in: Capsule())
-                .overlay(Capsule().stroke(DrivyTheme.border, lineWidth: unseen ? 0 : 1))
-                .drivyShadow(radius: 6, y: 2)
+                .overlay(Capsule().strokeBorder(DrivyTheme.border, lineWidth: unseen ? 0 : 1))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, DrivySpacing.m)
@@ -1165,8 +1164,8 @@ private struct MessagingQuoteBlock: View {
                 .padding(.horizontal, DrivySpacing.xs).padding(.vertical, DrivySpacing.xs)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Teinte de la bulle porteuse : accent pour mes messages, surface claire pour les autres.
-            .background(mine ? DrivyTheme.accent.opacity(0.12) : DrivyTheme.surfaceRaised)
+            // La citation doit rester distincte du fond accentSoft de mes messages.
+            .background(mine ? DrivyTheme.surfaceMuted : DrivyTheme.surfaceRaised)
             .clipShape(RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous))
         }
@@ -1589,6 +1588,7 @@ private struct MessagingOlderMessagesButton: View {
 
 /// Pied du fil : composeur Drivy, barre de signalement ou lecture seule. Un seul champ, un seul focus.
 private struct MessagingThreadFooter: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let thread: MessagingThreadModel
     let onReported: () -> Void
     /// Transmettre un signalement est un acte explicite : la personne voit d'abord qui le lira et ce qu'il contient (#77).
@@ -1625,7 +1625,9 @@ private struct MessagingThreadFooter: View {
     }
 
     private var reportBar: some View {
-        HStack(spacing: DrivySpacing.s) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DrivySpacing.xxs))
+                                                 : AnyLayout(HStackLayout(spacing: DrivySpacing.s))
+        return layout {
             Button("Annuler") {
                 Task {
                     if await workspace.abandonReport(conversationID: thread.conversationID) {
@@ -1643,7 +1645,7 @@ private struct MessagingThreadFooter: View {
                 if includesMedia { confirmingMediaReport = true }
                 else { confirmingReport = true }
             }
-            .buttonStyle(DrivyPrimaryButtonStyle())
+            .buttonStyle(DrivyPrimaryButtonStyle(size: .field))
             .disabled(thread.reportSelection.isEmpty)
             .accessibilityIdentifier("messaging.report.send")
         }
