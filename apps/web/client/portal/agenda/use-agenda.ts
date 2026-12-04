@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { addDays, civilDateIn, lessonsOfLearners, weekStart, weekWindow } from '../../agenda-model';
 import { useCommandSnapshot } from '../../command-store';
 import { activeInstructors } from '../../invitation-model';
@@ -15,6 +15,7 @@ import { distinctLabel, homonymReferences } from '../../person-reference';
 import { useCanManageCourses, useCourseCatalogue } from '../courses/course-catalogue';
 import { refusalNeedsReread, type LessonRefusal, type LessonRestored } from './lesson-intentions-model';
 import { useLessonIntentions } from './use-lesson-intentions';
+import { weekFits } from './calendar-layout';
 
 /**
  * Une lecture d'agenda bornée par période (#107/#108) : une période déjà lue reste à l'écran pendant sa relecture, une
@@ -125,11 +126,15 @@ export function useAgenda() {
     refreshAt.current = Date.now();
     (lessons.refresh ?? lessons.reload)(); (directory.refresh ?? directory.reload)(); (courses.refresh ?? courses.reload)();
   };
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 767px)');
-    const change = () => setCompact(media.matches);
-    media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
+  // The agenda's own width, not the viewport's, decides whether the week fits: the portal navigation takes its share above 1023 px.
+  // Measured when the page is attached, before it is painted, then on every resize.
+  const measureWidth = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    const apply = () => setCompact(!weekFits(element.clientWidth));
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
   useEffect(() => {
     const tick = () => {
@@ -191,7 +196,7 @@ export function useAgenda() {
   };
   const dismissRefusal = (refusal: LessonRefusal) => setRefusals(list => list.filter(item => item !== refusal));
   return { context, now, monday, day, days, search, setSearch, instructor, chooseInstructor, instructorOptions, presentation, setPresentation,
-    compact, filtersOpen, setFiltersOpen, directory, lessons, courses, partial, freshness, emptyConfirmed, searching, learnerName, memberName,
+    compact, measureWidth, filtersOpen, setFiltersOpen, directory, lessons, courses, partial, freshness, emptyConfirmed, searching, learnerName, memberName,
     refresh, chooseDay, openLesson, openCourse, openNewCourse, showCourse, close, selection, catalogue, canManageCourses,
     intentions: intentState.intentions, refusals, restored, queueLesson, refuseLesson, resume, dismissRefusal, clearRestored: () => setRestored(null) };
 }

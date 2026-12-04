@@ -7,7 +7,7 @@ import type { SectionKey } from '../console/sections';
 import { Avatar, AvatarFallback } from '../components/ui/avatar';
 import { Button } from '../components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
-import { availableWorkspaces, currentWorkspace, isActiveDestination, isNavItemCurrent, navigationQueryFor, type PortalWorkspaceKey } from './destinations';
+import { availableWorkspaces, currentWorkspace, isActiveDestination, isNavItemCurrent, navigationQueryFor, revealedScrollLeft, type PortalWorkspaceKey } from './destinations';
 
 export type PortalDestination = SectionKey;
 export interface PortalFrameProps {
@@ -45,6 +45,23 @@ export function PortalFrame({ children, active, activeQuery = {}, available, onN
     previousDestination.current = destinationKey;
     content.current?.focus();
   }, [destinationKey]);
+  // La rubrique courante du bandeau local reste visible dès l'arrivée, même à faible largeur ; le focus ne bouge pas (W04).
+  const localStrip = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const strip = localStrip.current;
+    if (!strip) return;
+    const reveal = () => {
+      const item = strip.querySelector('[aria-current="page"]')?.closest('li');
+      if (item) strip.scrollLeft = revealedScrollLeft(strip.scrollLeft, strip.getBoundingClientRect(), item.getBoundingClientRect());
+    };
+    // Les libellés changent de largeur une fois la police chargée, et le bandeau avec la fenêtre.
+    let live = true;
+    reveal();
+    void document.fonts?.ready.then(() => { if (live) reveal(); });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reveal);
+    observer?.observe(strip);
+    return () => { live = false; observer?.disconnect(); };
+  }, [workspace?.key, currentItem]);
   const initials = userName.trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toLocaleUpperCase('fr');
   const themes = [
     { value: 'light', label: 'Clair', icon: Sun },
@@ -121,7 +138,7 @@ export function PortalFrame({ children, active, activeQuery = {}, available, onN
       </aside>
       <div className="portal-surface">
         {workspace && workspace.items.length > 1 && <nav className="portal-local-nav" aria-label={workspace.label}>
-          <ul>{workspace.items.map(item => <li key={`${item.section}:${item.query?.audience ?? ''}`}>
+          <ul ref={localStrip}>{workspace.items.map(item => <li key={`${item.section}:${item.query?.audience ?? ''}`}>
             <Button variant="ghost" className="portal-local-item" aria-current={item === currentItem ? 'page' : undefined}
               onClick={() => { if (!isActiveDestination(item, active, activeQuery)) onNavigate(item.section, navigationQueryFor(workspace, item, activeQuery)); }}>{item.label}</Button>
           </li>)}</ul>

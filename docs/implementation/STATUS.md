@@ -9,6 +9,30 @@
 - Tests UI : « OK » → « Fermer », balayage « Retirer du général », échec de livraison lu sans type d'élément, nouveau `testAdminManagesMemberFromProfile`.
 - **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad, notées dans la PR) ; rendu clair/sombre et AX1-AX5 à l'œil ; VoiceOver sur appareil.
 
+## 2 décembre 2026 — Audit de cohérence web : navigation et annuaires (chantier Web 2, W02, W03, W04, W07, W19)
+
+- Branche `tomyrms/drivy-ui2-navigation-web`, depuis `master` cc035054. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W02, W03, W04, W07 et W19.
+- W02 corrigé : dans Confidentialité, « Déroulement et annulation » ouvre la rubrique Règles du permis de l'école (`?page=formations&category=B&view=deroulement`) quand elle n'en propose qu'un ; avec plusieurs permis, la liste des formations, et le libellé le dit (`rulesDestination`).
+- W03 corrigé : l'annuaire Élèves est une liste `ul`/`li` dont chaque rangée est un `button` ; au retour du dossier (fil d'Ariane ou historique du navigateur), le focus revient sur la rangée ouverte, et sur le titre si elle a disparu. La rangée reste visible quand les blocs du haut se chargent après coup ; en mobile, `scroll-padding-bottom` la garde au-dessus de la barre d'onglets. Anneau de focus dessiné à l'intérieur de la rangée.
+- W04 corrigé : la navigation locale des réglages fait défiler jusqu'à la rubrique courante (`revealedScrollLeft`), y compris après le chargement de la police et au redimensionnement.
+- W07 et W19 corrigés : la barre du haut passe à la ligne au lieu de déborder. C'est une requête de conteneur en rem (`width < 60rem`), donc elle réagit aussi au texte agrandi : sous ce seuil, l'école prend sa propre rangée et son nom n'est plus tronqué. Le bureau à 1280 px avec le texte par défaut ne change pas.
+- Vérifié :
+  - `tsc` propre, `npm run build` et build de l'aperçu ; suite web entière verte (1190 tests ; les 2 tests de `pending-recovery-106` demandent `npm ci` dans `infra/dev`) ;
+  - nouveaux tests : `destinations.test.ts`, `formations.test.ts`, `test/portal-navigation-audit.test.ts` ;
+  - aperçu dans Chromium (Playwright) à 375, 768 et 1280 px, en clair et en sombre, texte à 100 % et 200 % (racine à 32 px), avec un nom d'école long : 0 px de débordement sur les 48 combinaisons, contre 189 px avant à 768 px en 200 % ; nom d'école entier partout (47 px visibles sur 308 avant) ; rubrique courante des réglages entière (5 px visibles sur 186 avant à 375 px) ;
+  - au clavier : Entrée sur une rangée, retour, focus visible sur la même rangée, Tab vers la suivante ; menu Apparence ouvert sous son bouton, Échap rend le focus ; variante multi-écoles simulée dans le DOM.
+  - Captures : `proofs/navigation-20261202/`.
+- Écarté : l'entrée « Déroulement et annulation » de la recherche des réglages (`settings-search-model.ts`) mène toujours à la liste des formations. Ce modèle statique ne connaît pas les permis de l'école, et le constat ne la citait pas.
+- **À qualifier** : Firefox et Safari (requêtes de conteneur en rem), vrai téléphone, réglage réel de la taille du texte du navigateur, sélecteur d'école d'un compte qui en a plusieurs, lecteur d'écran sur l'annuaire.
+
+## 2 décembre 2026 — Audit de cohérence web : agenda (chantier Web 1, W01 et W08)
+
+- Branche `tomyrms/drivy-ui2-agenda-web`, depuis `master` 1e46fc42. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W01 et W08.
+- W01 corrigé : l'agenda mesure sa propre largeur (ResizeObserver) et garde la présentation Jour, comme en mode compact, tant que la semaine n'offre pas 120 px par colonne (`weekFits`, 914 px d'agenda). Effet : Jour à 768 et 1024 px (barre latérale du portail), Semaine dès 1215 px, et entre 914 et 1023 px sans barre latérale. Le choix « Semaine » reste mémorisé et revient quand la place revient.
+- W08 corrigé : l'en-tête de la semaine réserve la même gouttière de défilement que la grille ; l'anneau de focus des jours est dessiné à l'intérieur de la case, entier sur ses quatre côtés.
+- Vérifié : `tsc` (client, serveur, contrôle) propre ; suite web entière verte (106 fichiers, 1183 tests) ; aperçu dans Edge (Playwright) à 375, 768, 1024 et 1280 px en clair et en sombre : 0 carte coupée (7 sur 9 avant à 768 et 1024 px), colonnes de l'en-tête et de la grille alignées au pixel à 1280 px (13 px d'écart avant), aucun défilement horizontal ni erreur de console ; aller-retour 1280 → 1024 → 1280 et retour d'une leçon conservent la semaine. Captures : `proofs/agenda-semaine-20261202/`.
+- **À qualifier** : Firefox et Safari (gouttière `scrollbar-gutter` sur un en-tête `overflow: hidden`), barres de défilement superposées de macOS, noms d'élèves réels plus longs que ceux de l'aperçu.
+
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
 - Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (45e28c67, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.

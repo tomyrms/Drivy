@@ -31,3 +31,13 @@ export function referenceDestination(reference: CatalogueReference): { section: 
     case 'TERMS': return { section: 'conditions', query: { selection: reference.id } };
   }
 }
+
+/**
+ * Lien « Déroulement et annulation » des réglages (audit du 02/12/2026, W02) : un seul permis aux règles adoptées ouvre son onglet
+ * Règles ; plusieurs laissent choisir le permis dans la liste des formations, et l'intitulé le dit.
+ */
+export function rulesDestination(categories: readonly string[]): { query: NavigationQuery; label: string } {
+  const [only] = categories;
+  if (categories.length === 1 && only) return { query: { category: only, view: 'deroulement' }, label: `Permis ${only}` };
+  return { query: {}, label: categories.length ? `Permis ${categories.join(', ')} · Voir les formations` : 'À écrire' };
+}
