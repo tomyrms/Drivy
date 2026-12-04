@@ -115,15 +115,26 @@ import XCTest
     }
 
     func testCourseEditorProtectsOnlyAnActualChange() throws {
+        XCUIDevice.shared.appearance = .light
         let app = launch("course-editor")
-        defer { app.terminate() }
+        defer {
+            app.terminate()
+            XCUIDevice.shared.appearance = .light
+        }
         let title = app.textFields["course-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 15), app.debugDescription)
-        app.navigationBars["Brouillon"].buttons["Fermer"].tap()
+        let editor = app.navigationBars["Pas encore proposé"]
+        XCTAssertTrue(editor.exists, app.debugDescription)
+        attachScreen("Cours pas encore proposé — clair", in: app)
+        XCUIDevice.shared.appearance = .dark
+        XCTAssertTrue(editor.exists, app.debugDescription)
+        attachScreen("Cours pas encore proposé — sombre", in: app)
+        editor.buttons["Fermer"].tap()
         XCTAssertFalse(app.alerts["Quitter sans enregistrer ?"].exists)
         title.tap(); title.typeText(" modifié")
-        app.navigationBars["Brouillon"].buttons["Fermer"].tap()
+        editor.buttons["Fermer"].tap()
         XCTAssertTrue(app.alerts["Quitter sans enregistrer ?"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.alerts.buttons["Enregistrer et quitter"].firstMatch.exists, app.debugDescription)
         try tapAlertAction(in: app, identifier: "Continuer la saisie")
         XCTAssertTrue((title.value as? String)?.contains("modifié") == true)
     }

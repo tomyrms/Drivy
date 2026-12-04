@@ -79,6 +79,6 @@ final class SchoolOnboardingExitModel {
 
     private func showResult() {
         errorMessage = failed.isEmpty ? nil
-            : "La session est fermée dans l’app, mais le brouillon d’accueil n’a pas pu être effacé."
+            : "La session est fermée dans l’app. Ta saisie de l’accueil n’a pas pu être effacée."
     }
 }

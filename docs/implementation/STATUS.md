@@ -1,3 +1,11 @@
+## 4 décembre 2026 — Audit de cohérence iOS et iPadOS · Vocabulaire à l’écran
+
+- P4 et C12 : les erreurs citent les champs « Travail réalisé », « À retenir » et « Prochaine étape », les actions de fin de leçon et le tarif de la leçon selon le refus reçu.
+- C11 : cours « Pas encore proposé », compteur de séances accordé au singulier et au pluriel, et action « Enregistrer et quitter » dans l’éditeur.
+- C14bis, C16 et C17 : « Garder et quitter », « Bilan conservé sur cet appareil », « Envoi du bilan », « observations privées » et « saisie » dans les écrans et messages concernés.
+- Vérification locale : revue du diff et des identifiants, des codes d’erreur et des appels conservés. Assertions d’agenda, de clients API, de la sortie d’accueil et des parcours de cours et de bilan mises à jour. Captures synthétiques de l’éditeur prévues dans le test UI, en clair et en sombre.
+- À qualifier sur runner Apple : build, tests métier et UI iPhone selon le diff, puis passe finale des suites UI touchées sur iPhone et iPad. Rendu sur appareils et VoiceOver à vérifier sur le terrain.
+
 ## 2 décembre 2026 — Audit de cohérence web : navigation et annuaires (chantier Web 2, W02, W03, W04, W07, W19)
 
 - Branche `tomyrms/drivy-ui2-navigation-web`, depuis `master` cc035054. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W02, W03, W04, W07 et W19.

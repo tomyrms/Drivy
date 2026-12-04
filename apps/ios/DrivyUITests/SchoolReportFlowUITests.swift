@@ -5,14 +5,15 @@ import XCTest
     func testKeepDraftClosesAndReopensTheSameText() throws {
         continueAfterFailure = false
         let app = launch("lesson-draft")
-        editDraft(in: app, text: " Brouillon conservé après fermeture")
+        editDraft(in: app, text: " Saisie conservée après fermeture")
         closeReport(in: app)
+        XCTAssertTrue(app.alerts.buttons["Garder et quitter"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         try tapAlertAction(in: app, identifier: "lesson-keep-draft-close")
         let open = app.buttons["Ouvrir la leçon"]
         XCTAssertTrue(open.waitForExistence(timeout: 5), app.debugDescription)
         open.tap()
         XCTAssertTrue(waitUntil(timeout: 15) {
-            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Brouillon conservé après fermeture")).firstMatch.exists
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Saisie conservée après fermeture")).firstMatch.exists
         }, app.debugDescription)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Bilan repris — données synthétiques"
@@ -29,7 +30,7 @@ import XCTest
         XCTAssertTrue(app.buttons["Fermer"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(app.buttons["Ouvrir la leçon"].isHittable)
         XCTAssertTrue(waitUntil {
-            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Le brouillon n’a pas pu être conservé")).firstMatch.exists
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Le bilan n’a pas pu être conservé")).firstMatch.exists
         }, app.debugDescription)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Écriture locale refusée — données synthétiques"

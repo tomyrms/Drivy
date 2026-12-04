@@ -727,7 +727,7 @@ struct SchoolReportNotices: View {
         }
         if model.textDraftIsStored && model.pending == nil {
             Section {
-                Label("Brouillon conservé sur cet appareil", systemImage: "internaldrive")
+                Label("Bilan conservé sur cet appareil", systemImage: "internaldrive")
                     .font(.caption).foregroundStyle(DrivyTheme.muted)
                     .accessibilityIdentifier("lesson-text-draft-stored")
             }.drivyFormRows()
