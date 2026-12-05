@@ -116,17 +116,22 @@ import XCTest
 
     func testCourseEditorProtectsOnlyAnActualChange() throws {
         XCUIDevice.shared.appearance = .light
-        let app = launch("course-editor")
+        var app = launch("course-editor")
         defer {
             app.terminate()
             XCUIDevice.shared.appearance = .light
         }
+        XCTAssertTrue(app.textFields["course-title"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.navigationBars["Pas encore proposé"].exists, app.debugDescription)
+        attachScreen("Cours pas encore proposé — clair", in: app)
+        // L’apparence changée pendant que l’app tourne n’est pas encore rendue à la capture suivante :
+        // relancer en sombre, comme les autres captures sombres.
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        app = launch("course-editor")
         let title = app.textFields["course-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 15), app.debugDescription)
         let editor = app.navigationBars["Pas encore proposé"]
-        XCTAssertTrue(editor.exists, app.debugDescription)
-        attachScreen("Cours pas encore proposé — clair", in: app)
-        XCUIDevice.shared.appearance = .dark
         XCTAssertTrue(editor.exists, app.debugDescription)
         attachScreen("Cours pas encore proposé — sombre", in: app)
         editor.buttons["Fermer"].tap()
