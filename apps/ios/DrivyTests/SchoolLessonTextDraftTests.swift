@@ -11,6 +11,7 @@ import Testing
         let reopened = workspace(server, store: store)
         await reopened.load()
         #expect(reopened.administrativeNote == "Note privée synthétique" && reopened.preparationChanged)
+        #expect(reopened.textDraftIsStored)
         #expect(!reopened.needsReload && reopened.canMutate)
         #expect(await server.requests().allSatisfy { $0.httpMethod == "GET" })
     }

@@ -146,7 +146,7 @@ struct SchoolLessonReportView: View {
             Button("Continuer la saisie", role: .cancel) { }
         } message: {
             Text(model?.localDraftReadFailed == true
-                ? "Le bilan conservé sur cet appareil n’a pas pu être relu. « Quitter sans enregistrer » efface cette saisie."
+                ? "La saisie conservée sur cet appareil n’a pas pu être relue. « Quitter sans enregistrer » l’efface."
                 : model?.pending != nil
                 ? "La demande déjà envoyée à l’école reste à vérifier. Quitter ne l’annule pas."
                 : "Les modifications n’ont pas encore été enregistrées auprès de l’école.")

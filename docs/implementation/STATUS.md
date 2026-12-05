@@ -2,7 +2,7 @@
 
 - P4 et C12 : les erreurs citent les champs « Travail réalisé », « À retenir » et « Prochaine étape », les actions de fin de leçon et le tarif de la leçon selon le refus reçu.
 - C11 : cours « Pas encore proposé », compteur de séances accordé au singulier et au pluriel, et action « Enregistrer et quitter » dans l’éditeur.
-- C14bis, C16 et C17 : « Garder et quitter », « Bilan conservé sur cet appareil », « Envoi du bilan », « observations privées » et « saisie » dans les écrans et messages concernés.
+- C14bis, C16 et C17 : « Garder et quitter », « Saisie conservée sur cet appareil », « Envoi du bilan », « observations privées » et « saisie » dans les écrans et messages concernés. Le bandeau de conservation locale couvre les objectifs de préparation et le souhait de l’élève. « Bilan conservé » aurait désigné une autre donnée.
 - Vérification locale : revue du diff et des identifiants, des codes d’erreur et des appels conservés. Assertions d’agenda, de clients API, de la sortie d’accueil et des parcours de cours et de bilan mises à jour. Captures synthétiques de l’éditeur prévues dans le test UI, en clair et en sombre.
 - À qualifier sur runner Apple : build, tests métier et UI iPhone selon le diff, puis passe finale des suites UI touchées sur iPhone et iPad. Rendu sur appareils et VoiceOver à vérifier sur le terrain.
 
