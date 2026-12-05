@@ -4,6 +4,7 @@ import { catalogueReads } from '../../command-families';
 import { useCommandRevision } from '../../command-store';
 import { formationListSchema, proposalsSchema, readFormationSheet, readReference, textProposalsLite, type Programme } from '../../formation-api';
 import { programmeUpdate } from '../../formation-programme-update';
+import { RequestFailure } from '../../protocol';
 import { readSchool } from '../../school-api';
 import { useConsole, useLoad, useUnsavedChanges, type Outcome } from '../../console/context';
 import { useListState } from '../../console/list-state';
@@ -155,7 +156,15 @@ export function useReferenceUpdate(programme: Programme, categoryCode: string, c
 export function useLegacyReference(section: SectionKey) {
   const { schoolId, routeQuery = {}, navigate } = useConsole();
   const selection = routeQuery.selection;
-  const loaded = useLoad(async () => selection ? readReference(schoolId, selection) : null, [schoolId, selection], `${schoolId}/${selection ?? ''}`);
+  const loaded = useLoad(async () => {
+    if (!selection) return undefined;
+    try {
+      return await readReference(schoolId, selection);
+    } catch (error) {
+      if (error instanceof RequestFailure && (error.status === 403 || error.status === 404)) return null;
+      throw error;
+    }
+  }, [schoolId, selection], `${schoolId}/${selection ?? ''}`);
   useEffect(() => {
     if (selection) return;
     navigate('formations', routeQuery.category ? { category: routeQuery.category } : {}, { replace: true });

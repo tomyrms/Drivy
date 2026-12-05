@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback } from '../../components/ui/avatar';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { Skeleton } from '../../components/ui/skeleton';
 import { Field, FieldLabel } from '../../components/ui/field';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import { Alert, AlertTitle, AlertDescription } from '../../components/ui/alert';
@@ -105,9 +106,21 @@ function LearnerDirectory({ state, focusId, onOpen }: { state: LearnerController
     <PendingExamResults state={state} />
     <ReadFeedback loaded={state.loaded} />
     {state.loaded.data?.truncated && <Alert><AlertTitle>Annuaire partiellement chargé</AlertTitle><AlertDescription>La recherche porte sur les dossiers chargés.</AlertDescription></Alert>}
+    {state.pageRows.length > 0 && state.listTrainings.status === 'loading' && <p className="sr-only" role="status">Lecture des formations</p>}
     <ul className="student-directory" aria-label="Dossiers élèves">{state.pageRows.map(learner => {
       const view = state.trainingView(learner.id); const active = view.trainings.filter(training => training.status === 'ACTIVE' || training.status === 'PAUSED'); const dossierMark = state.learnerMark(learner.id);
-      return <li key={learner.id}><button type="button" className="student-directory-row" data-learner-id={learner.id} onClick={() => onOpen(learner.id)}><Avatar><AvatarFallback>{initials(learner.displayName)}</AvatarFallback></Avatar><span className="student-directory-person"><strong>{state.labelOf(learner)}</strong><span>{learner.contactEmail ?? learner.contactPhone ?? 'Contact non renseigné'}</span></span><span className="student-directory-training">{state.listTrainings.status === 'ready' ? active.length ? active.map(training => `${state.category(training)} · ${view.marks.get(training.id) ? markLabels[view.marks.get(training.id)!] : trainingStatusLabels[training.status]}`).join(', ') : 'Aucune formation en cours' : 'Formations indisponibles'}</span><span className="student-directory-state">{dossierMark ? <Badge variant="outline">{markLabels[dossierMark]}</Badge> : learner.archivedAt ? <Badge variant="secondary">Archivé</Badge> : state.notReady(learner) ? <Badge variant="outline">Profil à compléter</Badge> : null}</span><ArrowRight className="student-row-arrow" aria-hidden="true" /></button></li>;
+      return <li key={learner.id}><button type="button" className="student-directory-row" data-learner-id={learner.id} onClick={() => onOpen(learner.id)}>
+        <Avatar><AvatarFallback>{initials(learner.displayName)}</AvatarFallback></Avatar>
+        <span className="student-directory-person"><strong>{state.labelOf(learner)}</strong><span>{learner.contactEmail ?? learner.contactPhone ?? 'Contact non renseigné'}</span></span>
+        <span className="student-directory-training">
+          {state.listTrainings.status === 'loading' ? <Skeleton render={<span />} className="block h-4 w-full max-w-32" aria-hidden="true" />
+            : state.listTrainings.status === 'error' ? 'Formations indisponibles'
+              : active.length ? active.map(training => `${state.category(training)} · ${view.marks.get(training.id) ? markLabels[view.marks.get(training.id)!] : trainingStatusLabels[training.status]}`).join(', ')
+                : 'Aucune formation en cours'}
+        </span>
+        <span className="student-directory-state">{dossierMark ? <Badge variant="outline">{markLabels[dossierMark]}</Badge> : learner.archivedAt ? <Badge variant="secondary">Archivé</Badge> : state.notReady(learner) ? <Badge variant="outline">Profil à compléter</Badge> : null}</span>
+        <ArrowRight className="student-row-arrow" aria-hidden="true" />
+      </button></li>;
     })}</ul>
     {state.loaded.status === 'ready' && !state.visible.length && <div className="student-empty"><UsersRound aria-hidden="true" /><h2>{state.search || state.readinessFilter !== 'all' ? 'Aucun dossier correspondant' : 'Aucun élève dans cette liste'}</h2>{(state.search || state.readinessFilter !== 'all') && <Button variant="outline" onClick={() => { state.setSearch(''); state.setReadinessFilter('all'); }}>Effacer les filtres</Button>}</div>}
     {state.visible.length > state.pageSize && <footer className="student-pagination"><span>Page {state.currentPage} sur {Math.ceil(state.visible.length / state.pageSize)}</span><div><Button variant="outline" size="icon" aria-label="Page précédente" disabled={state.currentPage <= 1} onClick={() => state.setPage(state.currentPage - 1)}><ChevronLeft /></Button><Button variant="outline" size="icon" aria-label="Page suivante" disabled={state.currentPage * state.pageSize >= state.visible.length} onClick={() => state.setPage(state.currentPage + 1)}><ChevronRight /></Button></div></footer>}
