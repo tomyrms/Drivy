@@ -146,6 +146,28 @@ export function admissionNeedsCheck(cause: unknown): boolean {
   return cause instanceof RequestFailure && ['INVITATION_IN_PROGRESS', 'INVITATION_RESULT_UNKNOWN'].includes(cause.code);
 }
 
+/** What the person can do after a definitive invitation refusal. Other failures keep the reading available. */
+export function invitationFailureAction(cause: unknown): 'schools' | 'switch-account' | 'retry' {
+  if (!(cause instanceof RequestFailure)) return 'retry';
+  switch (cause.code) {
+    case 'INVITATION_IDENTITY_MISMATCH':
+    case 'EMAIL_NOT_VERIFIED':
+    case 'IDENTITY_EMAIL_NOT_VERIFIED':
+      return 'switch-account';
+    case 'INVITATION_EXPIRED':
+    case 'INVITATION_REVOKED':
+    case 'INVITATION_INVALID':
+    case 'INVITATION_NOT_FOUND':
+    case 'INVITATION_CODE_INVALID':
+    case 'INVITATION_REQUIRED':
+    case 'INVITATION_USED':
+    case 'SCHOOL_NOT_ACTIVE':
+      return 'schools';
+    default:
+      return 'retry';
+  }
+}
+
 /**
  * What an acceptance failure leaves on screen. A changed preview must be read again; a lost or server-side failure
  * keeps the same request, to be checked, never replaced.
@@ -153,8 +175,7 @@ export function admissionNeedsCheck(cause: unknown): boolean {
 export function acceptanceFailure(cause: unknown): { dropPreview: boolean; uncertain: boolean } {
   if (!(cause instanceof RequestFailure)) return { dropPreview: false, uncertain: false };
   return {
-    dropPreview: ['INVITATION_PREVIEW_CHANGED', 'INVITATION_CHANGED', 'INVITATION_EXPIRED', 'INVITATION_REVOKED',
-      'INVITATION_INVALID', 'INVITATION_NOT_FOUND', 'INVITATION_USED', 'INVITATION_IDENTITY_MISMATCH'].includes(cause.code),
+    dropPreview: invitationFailureAction(cause) !== 'retry' || ['INVITATION_PREVIEW_CHANGED', 'INVITATION_CHANGED'].includes(cause.code),
     uncertain: cause.status === 0 || cause.status >= 500 || admissionNeedsCheck(cause) || cause.code === 'SESSION_LOST_RESULT_UNKNOWN',
   };
 }

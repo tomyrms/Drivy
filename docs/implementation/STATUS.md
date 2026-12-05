@@ -7,6 +7,33 @@
 - Contraste calculé : `disabledText` sur `disabledSurface` 4,67:1 en clair, 3,15:1 en sombre (couple déjà employé par le bouton primaire désactivé ; un contrôle inactif est hors du seuil 4,5:1).
 - **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad sur les suites touchées, notée dans la PR) ; contrôle à l'œil en clair et en sombre ; lisibilité au soleil et VoiceOver sur appareil.
 
+## 2 décembre 2026 — Audit de cohérence web : formulaires et états communs (chantier Web 3, W05, W06, W09, W11, W13, W14)
+
+- Branche `tomyrms/drivy-ui2-formulaires-web`, depuis `master` e4f618f2. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W05, W06, W09, W11, W13 et W14. Vérifié le 5 décembre 2026.
+- W05 corrigé : chaque erreur de champ a un identifiant et le champ la référence par `aria-describedby` en plus d'`aria-invalid` (horaire : début, fin, période, jours ; absence : début, fin, motif, en gardant l'aide du motif ; invitation par e-mail : adresse et rôles ; textes de confidentialité : les trois champs). Le chevauchement d'horaire reste lié aux deux heures.
+- W06 corrigé : le `Switch` commun est une cible de 44 × 44 px qui centre la piste dessinée (32 × 18,4 px, inchangée) ; l'anneau de focus et l'état invalide restent sur la piste.
+- W09 corrigé : sans absence ni horaire, l'état vide n'a plus de second bouton ; le bouton d'en-tête, présent dans ce même cas, reste la seule action.
+- W11 corrigé : dans l'annuaire Élèves, la colonne Formations montre un `Skeleton` pendant la lecture (annoncée « Lecture des formations ») et « Formations indisponibles » seulement en cas d'échec. `Skeleton` accepte `render` pour s'afficher en `span` dans le bouton de rangée.
+- W13 corrigé : l'adresse d'une référence a un h1 « Formations » (`--text-page`). « Référence introuvable » ne couvre plus que 403 et 404 ; une autre erreur affiche `ReadFeedback` avec « Réessayer », et « Se reconnecter » après une session expirée (401).
+- W14 corrigé : `Alert` gagne les variantes `success` et `warning`, tirées des jetons `--portal-success*` et `--portal-warning*` déjà définis en clair et en sombre, et annoncées en `status` (le refus reste en `alert`). `CommandFeedback` donne à chaque issue son symbole (CircleCheck, TriangleAlert, CircleAlert) et met l'attente « Confirmation en attente » en avertissement. La copie de `CommandFeedback` dans `agenda/presentation.tsx`, utilisée par le Planning, l'agenda et les cours, réexporte maintenant le composant commun : sans cela, le succès d'une absence restait neutre et assertif.
+- Vérifié :
+  - `tsc` propre, `npm run build` et build de l'aperçu ; suite web entière verte (1200 tests, dont `pending-recovery-106` après `npm ci` dans `infra/dev`) ; nouveau test `test/forms-feedback-audit-20261202.test.tsx` (tons, rôles et symboles de `CommandFeedback`, réexport de l'agenda, cible du `Switch`) ;
+  - aperçu dans Chromium (Playwright), 375 px, clair et sombre : les identifiants référencés par `aria-describedby` existent et portent le texte d'erreur sur les quatre formulaires ; Switch de Signalements et Préférences à 44 × 44 px, touchés à ±18 et ±21 px du centre (seul échec : un Switch passé sous la barre d'onglets fixe), focus au clavier visible sur la piste, Espace bascule ; un seul « Ajouter une absence » et un seul « Ajouter un horaire » ; succès d'absence vert, avec symbole, en `status` ; lecture des formations ralentie puis en échec (503) simulée dans l'aperçu ; référence en 404, 403, 503 et 401 simulés.
+  - Captures : `proofs/formulaires-20261202/`.
+- Hors périmètre, non modifié : les autres `Alert` neutres des pages (lecture seule, vue partielle…) restent en `alert` par défaut ; les refus propres au Planning (`ScheduleRefusal`, rendez-vous existants) gardent leur présentation.
+- **À qualifier** : lecteur d'écran réel (NVDA, VoiceOver) sur les erreurs de champ et les annonces `status`, Firefox et Safari, cible tactile sur un vrai téléphone.
+
+## 5 décembre 2026 — Audit de cohérence web · plateforme et abonnement (W17, W18 et W20)
+
+- Les trois constats du 2 décembre ont été reproduits sur `master` `ea4b6f51`, après la fusion de la PR #519.
+- W17 · « Tableau de bord » figure dans l’arbre d’accessibilité comme titre de niveau 2 et nom de la section. Le titre est masqué comme celui des autres panneaux.
+- W18 · Les factures sans document affichent le badge secondaire « PDF indisponible ». Quand la place manque, la ligne empile l’intitulé et le montant pour les garder lisibles avec le badge. Le test de rendu couvre aussi l’action Télécharger des factures avec PDF.
+- W20 · Le relevé et les chiffres des écoles adoptent leurs dispositions empilées selon la largeur du panneau en rem. Les libellés et les montants reviennent à la ligne dans leur cellule.
+- Vérifié dans l’aperçu synthétique Chromium aux 12 combinaisons de 375, 768 et 1280 px, des thèmes clair et sombre et du texte à 100 % et 200 % (racine de 16 et 32 px). À 1280 px et 200 %, le débordement horizontal de la Plateforme passe de 160 à 0 px. À 375 px et 200 %, les intitulés et les montants des factures restent séparés. Le filtrage, l’ouverture des lignes d’écoles au clavier et le détail des factures ont été rejoués. [Captures avant/après](proofs/plateforme-20261205/).
+- `npm run typecheck`, `npm run build`, build de l’aperçu et `git diff --check` réussis. Vitest Web · 107 fichiers, 1 195 tests réussis et 1 échec attendu. Smoke de l’aperçu · 34 contrôles réussis. Aucun script lint Web dédié dans le dépôt.
+- **À qualifier** · Safari et Firefox, taille du texte réglée par le navigateur et navigation avec un lecteur d’écran. Les vérifications portent sur l’aperçu local. Aucun déploiement.
+
+
 ## 2 décembre 2026 — Audit de cohérence web : navigation et annuaires (chantier Web 2, W02, W03, W04, W07, W19)
 
 - Branche `tomyrms/drivy-ui2-navigation-web`, depuis `master` cc035054. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W02, W03, W04, W07 et W19.
@@ -30,6 +57,16 @@
 - W08 corrigé : l'en-tête de la semaine réserve la même gouttière de défilement que la grille ; l'anneau de focus des jours est dessiné à l'intérieur de la case, entier sur ses quatre côtés.
 - Vérifié : `tsc` (client, serveur, contrôle) propre ; suite web entière verte (106 fichiers, 1183 tests) ; aperçu dans Edge (Playwright) à 375, 768, 1024 et 1280 px en clair et en sombre : 0 carte coupée (7 sur 9 avant à 768 et 1024 px), colonnes de l'en-tête et de la grille alignées au pixel à 1280 px (13 px d'écart avant), aucun défilement horizontal ni erreur de console ; aller-retour 1280 → 1024 → 1280 et retour d'une leçon conservent la semaine. Captures : `proofs/agenda-semaine-20261202/`.
 - **À qualifier** : Firefox et Safari (gouttière `scrollbar-gutter` sur un en-tête `overflow: hidden`), barres de défilement superposées de macOS, noms d'élèves réels plus longs que ceux de l'aperçu.
+
+## 5 décembre 2026 — Audit de cohérence Web, compte et invitations (chantier 4)
+
+- W10. Les confirmations d’abandon du portail, des éditeurs de leçon, de cours et d’horaires et des Signalements du compte utilisent « Quitter sans enregistrer ». « Continuer la saisie » conserve les modifications.
+- W12. Après un refus définitif d’invitation, le portail propose « Voir mes écoles » ou « Changer de compte » selon le motif. « Réessayer » relit les invitations dont l’aperçu a changé. Quand le résultat est inconnu, la reprise conserve la demande déjà envoyée.
+- W15 et W16. Le titre « Notifications · Toutes mes écoles » indique la portée du réglage avant les bascules. Le bouton « Rejoindre l’école » reprend le libellé iOS après lecture de l’invitation.
+- Les recettes Chromium avec OIDC, BFF, API et PostgreSQL vérifient le nouveau libellé pour les invitations par e-mail et par code.
+- Vérifié sous Node 24 avec la suite Vitest Web, le contrôle TypeScript, les compilations du client, du BFF et de l’aperçu, et `git diff --check`. Le projet Web ne définit pas de commande de lint.
+- 56 parcours Chromium à 375 et 1280 px en clair et en sombre sur données fictives, complétés par 34 contrôles de fumée. Contrôle des confirmations d’abandon au clavier, du titre et de la synchronisation des notifications, de l’acceptation nominale, des refus et de la reprise après perte de réponse. La reprise envoie le même corps de demande. Captures et résultats conservés localement.
+- À qualifier sur le service déployé, dans Safari et avec un lecteur d’écran.
 
 ## 1er décembre 2026 UTC — R01-T11, recette commerciale de bout en bout (#463), reprise le 4 décembre
 

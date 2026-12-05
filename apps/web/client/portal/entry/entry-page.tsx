@@ -22,6 +22,7 @@ export function PortalEntryPage({ invitationLink, page = entryPageFromPath(windo
   const state = useEntrySession({ invitationLink, initialPage: page, routes });
   const busy = state.busy !== null;
   const invitationClosed = state.page === 'invitation' && (state.linkMustReopen || state.linkError);
+  const errorAction = state.uncertain ? (state.preview ? null : 'recover') : state.error?.action;
   // The code form opens at once: it grants nothing, and the server alone says (on sending) whether the session is signed in.
   const showAuthPanel = !state.authenticated && (state.page === 'account' || (state.loaded && !invitationClosed));
   const showHeading = state.authenticated || invitationClosed;
@@ -38,10 +39,13 @@ export function PortalEntryPage({ invitationLink, page = entryPageFromPath(windo
 
     {state.error && <Alert variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertTitle>{state.error}</AlertTitle>
+      <AlertTitle>{state.error.message}</AlertTitle>
       {state.uncertain && <AlertDescription>La réponse à votre acceptation n’est pas encore connue. Réessayer conserve la même demande : ne demandez pas de nouvelle invitation pour la remplacer.</AlertDescription>}
-      {(!state.uncertain || !state.preview) && <div className="entry-alert-actions">
-        <Button variant="outline" disabled={busy} onClick={() => state.refresh()}><RefreshCw aria-hidden="true" />{state.uncertain ? 'Retrouver la demande' : 'Réessayer'}</Button>
+      {(errorAction === 'retry' || errorAction === 'recover') && <div className="entry-alert-actions">
+        <Button variant="outline" disabled={busy} onClick={() => state.refresh()}><RefreshCw aria-hidden="true" />{errorAction === 'recover' ? 'Retrouver la demande' : 'Réessayer'}</Button>
+      </div>}
+      {errorAction === 'schools' && state.authenticated && <div className="entry-alert-actions">
+        <a className={buttonVariants({ variant: 'outline' })} href={routes.account}>Voir mes écoles</a>
       </div>}
     </Alert>}
 

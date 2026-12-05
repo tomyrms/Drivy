@@ -234,6 +234,7 @@ function Invoices({ data }: { data: SchoolSubscription }) {
           </div>
           <Button variant="ghost" size="icon" disabled={!invoice.hasDocument || busy !== null} aria-busy={busy === invoice.id}
             aria-label={invoice.hasDocument ? `Télécharger ${invoiceFileName(invoice)}` : `Document de ${invoice.number} indisponible`} onClick={() => void download(invoice)}><Download aria-hidden="true" /></Button>
+          {!invoice.hasDocument && <Badge className="col-span-full" variant="secondary">PDF indisponible</Badge>}
         </div>
         {problem && <p className="subscription-error" role="alert">{problem}</p>}
         <details>
