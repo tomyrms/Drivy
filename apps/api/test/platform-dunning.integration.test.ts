@@ -18,7 +18,7 @@ import { freshDatabase, issuer, lessonBody, prepareCommercial, prepareSchool, se
  * doublon, âge de la dette gardé malgré un paiement partiel, avertissement daté avant toute suspension automatique, remise en échec qui exige
  * un opérateur, suspension distincte de l'archivage, causes PAYMENT et MANUAL levées chacune pour elle-même, exceptions motivées, pause de
  * facturation selon le contrat, blocage au serveur des engagements nouveaux, alertes de la console, fin de mois, février et fuseau de Zurich.
- * Exécuté sur PostgreSQL 17 ; les envois passent par un transport de recette, jamais par un serveur SMTP. Aucun abonnement réel ni suspension réelle n'est activé.
+ * Exécuté sur PostgreSQL 17 ; le transport SMTP est vérifié sur Mailpit, les pannes sont simulées. Les comptes sont synthétiques.
  * Jeu d'essai synthétique ; aucun montant, IBAN ni identité réels (IBAN : exemple publié de la norme).
  * Jeton de recette : `Bearer <sujet>` ; `demo-*` viennent du jeu d'essai de l'API, `op-a` et `op-b` sont des opérateurs de plateforme.
  * Les passages planifiés sont simulés par `platform_dunning_run_at(jour)` ; les échéances passées sont posées déclencheurs suspendus.
@@ -849,6 +849,37 @@ describe('rappels par courriel', () => {
       await db.query('BEGIN'); await db.query('SET LOCAL ROLE drivy_billing_mailer');
       await expect(db.query('SELECT * FROM drivy.platform_dunning_mail')).rejects.toThrow(/permission denied/);
     } finally { await db.query('ROLLBACK'); db.release(); }
+  });
+
+  it('remet le rappel à Mailpit par SMTP et ne le renvoie pas au passage suivant', async () => {
+    const mailpit = new URL(process.env.TEST_MAILPIT_URL ?? 'http://127.0.0.1:8025');
+    if (mailpit.protocol !== 'http:' || mailpit.hostname !== '127.0.0.1') throw new Error('Mailpit local requis');
+    const readMailpit = async (path: string) => {
+      const response = await fetch(new URL(path, mailpit), { signal: AbortSignal.timeout(5_000), redirect: 'error' });
+      if (!response.ok) throw new Error('Mailpit indisponible');
+      return response.json();
+    };
+    await mailing();
+    const day = today();
+    const { clientId, number } = await overdueClient(addDays(day, -20));
+    expect(await runAt(day)).toMatchObject({ reminders: 1 });
+    const { id: jobId } = (await pool.query<{ id: string }>('SELECT id FROM drivy.platform_dunning_mail WHERE client_id=$1', [clientId])).rows[0]!;
+    const config = { ...billingMail, port: Number(process.env.TEST_SMTP_PORT ?? 1025) };
+    expect(await deliverOneDunningMail(pool, config)).toBe(true);
+    expect(await runAt(day)).toMatchObject({ reminders: 0 });
+    expect(await deliverOneDunningMail(pool, config)).toBe(false);
+    expect(await mailsOf(clientId)).toEqual([expect.objectContaining({ status: 'ACCEPTED', attempts: 1 })]);
+    const { messages } = await readMailpit('/api/v1/messages?limit=100') as { messages: { ID: string; MessageID: string }[] };
+    const received = messages.filter(message => message.MessageID === `drivy-dunning-${jobId}@example.invalid`);
+    expect(received).toHaveLength(1);
+    const message = await readMailpit(`/api/v1/message/${encodeURIComponent(received[0]!.ID)}`) as {
+      Subject: string; To: { Address: string }[]; Text: string; Attachments: unknown[] | null;
+    };
+    expect(message.Subject).toBe(`Rappel – facture ${number}`);
+    expect(message.To.map(item => item.Address)).toEqual(['marie@example.invalid']);
+    expect(message.Text).toContain('CHF 400.00');
+    expect(message.Text).not.toMatch(/IBAN/);
+    expect(message.Attachments ?? []).toHaveLength(0);
   });
 
   it('un avertissement refusé reste visible et retient la suspension jusqu’à une confirmation ; le rappel du même passage ne part pas', async () => {
