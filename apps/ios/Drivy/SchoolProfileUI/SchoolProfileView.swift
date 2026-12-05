@@ -196,7 +196,7 @@ struct SchoolProfileConflictNotice: View {
             Button("Recharger", role: .destructive) { Task { await model.load(preserveDraft: false) } }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("Ton brouillon sera remplacé par les informations enregistrées dans l’école.")
+            Text("Ta saisie sera remplacée par les informations enregistrées dans l’école.")
         }
     }
 }

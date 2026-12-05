@@ -48,7 +48,7 @@ struct SchoolCourseEditorView: View {
                 }
                 .environment(\.timeZone, zone)
                 .environment(\.locale, Locale(identifier: "fr_CH"))
-                .navigationTitle(model.isNew ? "Cours collectif" : "Brouillon").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(model.isNew ? "Cours collectif" : "Pas encore proposé").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Fermer") { close() }.disabled(model.isBusy) }
                     if model.catalogue != nil && model.isLoading {
@@ -82,7 +82,7 @@ struct SchoolCourseEditorView: View {
                     dismiss()
                 }
                 .alert("Quitter sans enregistrer ?", isPresented: $confirmsDiscard) {
-                    Button("Enregistrer le brouillon et quitter") { Task { await model.saveDraft() } }.disabled(!model.canSave)
+                    Button("Enregistrer et quitter") { Task { await model.saveDraft() } }.disabled(!model.canSave)
                     Button("Quitter sans enregistrer", role: .destructive) { dismiss() }
                     Button("Continuer la saisie", role: .cancel) {}
                 }
@@ -269,7 +269,7 @@ struct SchoolCourseEditorView: View {
         .disabled(!model.canPublish)
         .accessibilityValue(model.isBusy ? "Envoi en cours" : "")
         .accessibilityIdentifier("course-publish")
-        Button("Enregistrer le brouillon") { Task { await model.saveDraft() } }
+        Button("Enregistrer") { Task { await model.saveDraft() } }
             .buttonStyle(DrivySecondaryButtonStyle())
             .disabled(!model.canSave)
             .accessibilityIdentifier("course-save-draft")
@@ -427,7 +427,7 @@ struct SchoolCourseDetailView: View {
 
     private var statusTitle: String {
         switch series.status {
-        case .draft: "Brouillon"
+        case .draft: "Pas encore proposé"
         case .published: "Publié"
         case .cancelled: "Annulé"
         case .closed: "Clos"

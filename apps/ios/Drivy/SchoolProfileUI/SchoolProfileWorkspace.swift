@@ -242,7 +242,7 @@ final class SchoolProfileWorkspace: Identifiable {
             restoreOnboardingDraftIfNeeded()
             isLoading = false; isReplacingDraft = false; needsReload = hasProfileConflict
             errorMessage = hasProfileConflict
-                ? "Ces informations ont changé dans l’école pendant ta saisie. Ton brouillon est conservé. Recharge les informations avant de les modifier à nouveau."
+                ? "Ces informations ont changé dans l’école pendant ta saisie. Ta saisie est conservée. Recharge les informations avant de les modifier à nouveau."
                 : storageError ?? (receiptRefused ? "Le résultat ne peut pas être consulté avec tes droits actuels. Sa référence reste conservée." : nil)
         } catch {
             guard request == generation else { return }

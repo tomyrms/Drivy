@@ -401,7 +401,7 @@ struct SchoolAgendaView: View {
                                     .accessibilityIdentifier("agenda-event-course-\(item.occurrence.id.uuidString)")
                             }
                             .buttonStyle(DrivyRowButtonStyle())
-                            .accessibilityHint(item.series.isDraft && item.series.canManage ? "Ouvre le brouillon" : "Ouvre le cours")
+                            .accessibilityHint(item.series.isDraft && item.series.canManage ? "Ouvre l’éditeur du cours" : "Ouvre le cours")
                             .accessibilityIdentifier("agenda-course-occurrence")
                         }
                     }
@@ -566,7 +566,7 @@ struct SchoolAgendaView: View {
         if showsInstructor { details.insert(item.occurrence.instructorDisplayName, at: 0) }
         return DrivyLessonRow(start: time(item.occurrence.start), end: time(item.occurrence.end), title: item.series.title,
             details: details, state: item.series.status == .cancelled ? .cancelled : nil,
-            note: item.series.isDraft ? DrivyRowNote(text: "Brouillon") : nil, railPosition: position)
+            note: item.series.isDraft ? DrivyRowNote(text: "Pas encore proposé") : nil, railPosition: position)
     }
     private func open(_ series: SchoolCourseSeries, occurrenceID: UUID) {
         guard let membership = workspace.membership else { return }

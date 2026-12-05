@@ -230,8 +230,8 @@ enum SchoolReportFailure: Error, LocalizedError, Equatable {
         if status == 401 { return .unauthorized }; if status == 403 { return .forbidden }; if status == 404 { return .notFound }
         if (status == 412 && code == "VERSION_CONFLICT") || (status == 409 && code == "PUBLICATION_VERSION_CONFLICT") { return .conflict }
         let messages = [
-            "REPORT_INCOMPLETE": "Complète le travail réalisé, le constat et la prochaine étape avant de publier.",
-            "ANOMALY_REASON_REQUIRED": "Explique le constat avec un contrôle de permis non confirmé et les éventuels écarts horaires.",
+            "REPORT_INCOMPLETE": "Complète les champs « Travail réalisé », « À retenir » et « Prochaine étape » avant d’enregistrer le bilan.",
+            "ANOMALY_REASON_REQUIRED": "Indique la situation du permis et explique les éventuels écarts d’horaire.",
             "INVALID_ACTUAL_INTERVAL": "La fin réelle doit suivre le début et ne pas être future.",
             "LESSON_NOT_STARTED": "Commence la leçon avant de la terminer.",
             "LESSON_STARTED": "La leçon a déjà commencé. Actualise-la pour continuer.",
@@ -239,8 +239,8 @@ enum SchoolReportFailure: Error, LocalizedError, Equatable {
             "CORRECTION_REASON_REQUIRED": "Explique la correction avant de publier une nouvelle version.",
             "CURRICULUM_VERSION_MISMATCH": "Le référentiel de cette formation a changé. Relis les compétences.",
             "LESSON_CLOSED": "La leçon possède déjà un résultat. Recharge-la pour retrouver le bilan.",
-            "LESSON_NOT_COMPLETED": "Le constat de réalisation doit être enregistré avant ce bilan.",
-            "ENTITLEMENT_NOT_READY": "La consommation du pack doit être disponible avant ce constat. Contacte l’école.",
+            "LESSON_NOT_COMPLETED": "Termine la leçon avant d’enregistrer le bilan.",
+            "ENTITLEMENT_NOT_READY": "La leçon ne peut pas encore être décomptée du pack. Contacte l’école.",
             "WISH_LESSON_INVALID": "Le souhait doit concerner une leçon planifiée de cette formation.",
             "ATTACHMENT_NOT_READY": "Cette pièce n’est pas encore disponible pour le bilan.",
             "OBSERVATION_PUBLICATION_NOT_READY": "Cette sélection d’annotations nécessite encore une qualification avant partage.",

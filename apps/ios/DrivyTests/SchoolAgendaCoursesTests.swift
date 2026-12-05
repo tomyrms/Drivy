@@ -191,7 +191,8 @@ import Testing
         let summary = SchoolAgendaEvent.summary(events, isComplete: false)
         #expect(summary.total == 3 && summary.lessonCount == 0)
         #expect(summary.marks == [.active, .provisional, .closed])
-        #expect(summary.spokenCount == "3 séances collectives, dont 1 brouillon, dont 1 séance annulée, Agenda incomplet")
+        #expect(summary.spokenCount == "3 séances collectives, dont 1 pas encore proposée, dont 1 séance annulée, Agenda incomplet")
+        #expect(SchoolAgendaDaySummary(courseDraft: 2).spokenCount == "2 séances collectives, dont 2 pas encore proposées")
     }
 
     @Test func instructorFilterUsesTheOccurrenceInstructorNotOnlyTheSeriesResponsible() {

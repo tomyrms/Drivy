@@ -232,7 +232,7 @@ struct SchoolObservationEditor: Identifiable {
                     guard valid(request) else { return }
                     if isRevoked(error) { throw error }
                     draft = nil
-                    draftMessage = "Le brouillon privé n’a pas pu être relu. Les observations enregistrées restent consultables."
+                    draftMessage = "La saisie des observations privées n’a pas pu être relue. Les observations enregistrées restent consultables."
                 }
             } else {
                 draft = nil; draftMessage = nil

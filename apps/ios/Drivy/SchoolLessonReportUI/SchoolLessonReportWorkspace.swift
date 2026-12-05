@@ -214,8 +214,8 @@ import Observation
             return true
         } catch {
             reportDraftError = reportEdited
-                ? "Le brouillon n’a pas pu être conservé sur cet appareil. Garde cette fiche ouverte et réessaie."
-                : "Le brouillon n’a pas pu être supprimé de cet appareil. Réessaie avant de quitter."
+                ? "Le bilan n’a pas pu être conservé sur cet appareil. Garde cette fiche ouverte et réessaie."
+                : "La saisie du bilan n’a pas pu être effacée de cet appareil. Réessaie avant de quitter."
             return false
         }
     }
@@ -264,7 +264,7 @@ import Observation
             return true
         } catch {
             localDraftRemovalFailed = true
-            reportDraftError = "Le brouillon n’a pas pu être supprimé de cet appareil. Réessaie avant de quitter."
+            reportDraftError = "La saisie du bilan n’a pas pu être effacée de cet appareil. Réessaie avant de quitter."
             return false
         }
     }
@@ -381,7 +381,7 @@ import Observation
             return true
         } catch {
             textDraftRemovalFailed = true
-            textDraftError = "Le brouillon de préparation ou de souhait n’a pas pu être supprimé. Réessaie avant de quitter."
+            textDraftError = "La saisie de la préparation ou du souhait n’a pas pu être effacée. Réessaie avant de quitter."
             return false
         }
     }
@@ -404,7 +404,7 @@ import Observation
             textDraftReadFailed = false; textDraftError = nil
         } catch {
             textDraftReadFailed = true
-            textDraftError = "Le brouillon de préparation ou de souhait n’a pas pu être relu. Réessaie avant de modifier la saisie."
+            textDraftError = "La saisie de la préparation ou du souhait n’a pas pu être relue. Réessaie avant de la modifier."
         }
         return conflict
     }
@@ -432,7 +432,7 @@ import Observation
             } catch {
                 reportDraftReadFailed = true
                 localDraftRemovalFailed = false; localDraftDiscardRequested = false
-                reportDraftError = "Le brouillon de cet appareil n’a pas pu être relu. Réessaie avant de modifier le bilan."
+                reportDraftError = "Le bilan conservé sur cet appareil n’a pas pu être relu. Réessaie avant de le modifier."
                 return false
             }
         }
@@ -512,7 +512,7 @@ import Observation
         case .saveWish: title = "Enregistrement du souhait"
         case .completeLesson: title = "Fin de la leçon"
         case .saveReportDraft: title = "Enregistrement du bilan"
-        case .publishReportDraft: title = "Publication du bilan à l’élève"
+        case .publishReportDraft: title = "Envoi du bilan"
         case .updateLessonSharing: title = "Partage avec l’élève"
         case .recordPermitCheck: title = "Permis d’élève vu"
         case .markNoShow: title = "Élève absent"
@@ -750,7 +750,7 @@ import Observation
                 try await self.client.preparation(schoolID: schoolID, lessonID: id)
             }
             let draftsTask = supplement(request, when: author && lesson.status == "COMPLETED",
-                unavailable: "Le brouillon privé n’a pas pu être chargé. Actualise avant de le modifier.") {
+                unavailable: "Le bilan privé n’a pas pu être chargé. Actualise avant de le modifier.") {
                 let values = try await self.client.drafts(schoolID: schoolID, lessonID: id)
                 guard values.count <= 1, values.allSatisfy({ $0.authorMembershipId == membershipID }) else { throw SchoolReportFailure.invalidResponse }
                 return values
