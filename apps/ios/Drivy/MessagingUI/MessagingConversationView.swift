@@ -692,7 +692,7 @@ struct MessagingConversationView: View {
             }
         }
         .navigationDestination(isPresented: $showMembers) { MessagingMembersView(workspace: workspace) }
-        .alert("Signalement transmis", isPresented: $reportSent) { Button("OK") {} }
+        .alert("Signalement transmis", isPresented: $reportSent) { Button("Fermer", role: .cancel) {} }
         .confirmationDialog(confirmationTitle, isPresented: confirmationPresented, titleVisibility: .visible) {
             if let message = thread.confirmDeleteForEveryone {
                 Button("Supprimer pour tout le monde", role: .destructive) { thread.confirmDeletion(message, for: .everyone) }
@@ -794,8 +794,7 @@ struct MessagingConversationView: View {
                 .padding(.horizontal, unseen ? DrivySpacing.s : 0)
                 .frame(minWidth: DrivyLayout.tapTarget, minHeight: DrivyLayout.tapTarget)
                 .background(unseen ? AnyShapeStyle(DrivyTheme.accentFill) : AnyShapeStyle(DrivyTheme.surfaceRaised), in: Capsule())
-                .overlay(Capsule().stroke(DrivyTheme.border, lineWidth: unseen ? 0 : 1))
-                .shadow(color: DrivyTheme.shadow.opacity(0.12), radius: 6, y: 2)
+                .overlay(Capsule().strokeBorder(DrivyTheme.border, lineWidth: unseen ? 0 : 1))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, DrivySpacing.m)
@@ -1081,7 +1080,7 @@ private struct MessagingThreadRow: View {
             Button("Réessayer la synchronisation") { workspace.retryMutations(for: wire) }
         }
         if thread.needsSendRetry(item) {
-            Button("Réessayer l'envoi") { thread.retrySend(displayID: item.id) }
+            Button("Réessayer l’envoi") { thread.retrySend(displayID: item.id) }
         }
     }
 
@@ -1146,6 +1145,7 @@ private struct MessagingQuoteBlock: View {
     let thread: MessagingThreadModel
     let quotedID: UUID
     let mine: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let quote = thread.quote(quotedID)
@@ -1153,17 +1153,19 @@ private struct MessagingQuoteBlock: View {
             HStack(spacing: 0) {
                 Rectangle().fill(DrivyTheme.accent).frame(width: 4)
                 VStack(alignment: .leading, spacing: 1) {
+                    // Aux tailles d’accessibilité, l’auteur n’est plus coupé et l’extrait s’allonge (DESIGN, Layout).
                     if let author = quote.author {
-                        Text(author).font(.footnote.weight(.semibold)).foregroundStyle(DrivyTheme.accent).lineLimit(1)
+                        Text(author).font(.footnote.weight(.semibold)).foregroundStyle(DrivyTheme.accent)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                     Text(quote.summary).font(.footnote).italic(!quote.available)
-                        .foregroundStyle(DrivyTheme.muted).lineLimit(2)
+                        .foregroundStyle(DrivyTheme.muted).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 }
-                .padding(.horizontal, DrivySpacing.xs).padding(.vertical, 6)
+                .padding(.horizontal, DrivySpacing.xs).padding(.vertical, DrivySpacing.xs)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Teinte de la bulle porteuse : accent pour mes messages, surface claire pour les autres.
-            .background(mine ? DrivyTheme.accent.opacity(0.12) : DrivyTheme.surfaceRaised)
+            // La citation doit rester distincte du fond accentSoft de mes messages.
+            .background(mine ? DrivyTheme.surfaceMuted : DrivyTheme.surfaceRaised)
             .clipShape(RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous))
         }
@@ -1239,14 +1241,13 @@ private struct MessagingReplyBubble<Actions: View>: View {
                     .font(.body)
                     .foregroundStyle(DrivyTheme.text)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, DrivySpacing.s)
                 Text(message.createdAt, format: .dateTime.hour().minute())
                     .font(Self.timeFont)
                     .foregroundStyle(DrivyTheme.textTertiary)
-                    .padding(.trailing, 12)
+                    .padding(.trailing, DrivySpacing.s)
             }
-            .padding(.top, 6)
-            .padding(.bottom, 8)
+            .padding(.vertical, DrivySpacing.xs)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(thread.accessibilityLabel(item))
             .accessibilityIdentifier(item.pending == nil ? "messaging.message" : "messaging.pending")
@@ -1448,7 +1449,7 @@ private struct MessagingThreadStateLine: View {
             // Refus de l’école (#177) : l’intention est déjà retirée, il n’y a rien à renvoyer. L’appui ouvre
             // l’explication ; un conflit propose d’actualiser, et masquer est un geste à part.
             Menu {
-                Section(rejection.failure.localizedDescription) {
+                Section(rejection.failure.message) {
                     if rejection.failure == .stateConflict {
                         Button("Actualiser la conversation", systemImage: "arrow.clockwise") {
                             Task {
@@ -1461,12 +1462,12 @@ private struct MessagingThreadStateLine: View {
                         .accessibilityIdentifier("messaging.mutation.rejected.dismiss")
                 }
             } label: {
-                Label(rejection.summary, systemImage: "exclamationmark.triangle")
+                Label(rejection.summary, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption2).foregroundStyle(DrivyTheme.danger)
                     .contentShape(Rectangle().inset(by: -14))
             }
             .accessibilityLabel(rejection.summary)
-            .accessibilityValue(rejection.failure.localizedDescription)
+            .accessibilityValue(rejection.failure.message)
             .accessibilityHint("Ouvre l’explication")
             .accessibilityIdentifier("messaging.mutation.rejected")
         } else if let status = workspace.mutationAttention(for: message) {
@@ -1492,14 +1493,13 @@ private struct MessagingThreadStateLine: View {
                 .accessibilityHint("Renvoie la même modification")
                 .accessibilityIdentifier("messaging.mutation.retry")
             case .storageFailed:
-                Button { workspace.retryMutations(for: message) } label: {
-                    Label("Modification non conservée · Réessayer", systemImage: "exclamationmark.triangle")
-                        .font(.caption2).foregroundStyle(DrivyTheme.danger)
-                        .contentShape(Rectangle().inset(by: -14))
+                // Échec réel : note d’erreur et relance communes (DESIGN, États).
+                VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
+                    DrivyActionNote(text: "Modification non conservée", isError: true)
+                    DrivyRetryButton { workspace.retryMutations(for: message) }
+                        .accessibilityHint("Réessaie de conserver la modification sur cet appareil avant de la synchroniser")
+                        .accessibilityIdentifier("messaging.mutation.storageFailed")
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Réessaie de conserver la modification sur cet appareil avant de la synchroniser")
-                .accessibilityIdentifier("messaging.mutation.storageFailed")
             default:
                 EmptyView()
             }
@@ -1527,7 +1527,7 @@ private struct MessagingThreadStateLine: View {
                 .accessibilityLabel("Échec : \(description)")
                 .accessibilityHint("Ouvre l’explication")
                 .accessibilityIdentifier("messaging.pending.failure")
-                if presentation.canRetry { retryButton }
+                if presentation.canRetry { failedRetryButton }
             }
             .font(.caption2)
         } else if let label = presentation.label {
@@ -1542,6 +1542,14 @@ private struct MessagingThreadStateLine: View {
         }
     }
 
+    /// Échec : la relance commune, en ton d’erreur.
+    private var failedRetryButton: some View {
+        DrivyRetryButton { thread.retrySend(displayID: item.id) }
+            .accessibilityHint("Renvoie le même message")
+            .accessibilityIdentifier("messaging.pending.retry")
+    }
+
+    /// Envoi non confirmé : ce n’est pas un échec (#104), la relance reste neutre.
     private var retryButton: some View {
         Button("Réessayer") { thread.retrySend(displayID: item.id) }
             .font(.caption.weight(.semibold))
@@ -1580,6 +1588,7 @@ private struct MessagingOlderMessagesButton: View {
 
 /// Pied du fil : composeur Drivy, barre de signalement ou lecture seule. Un seul champ, un seul focus.
 private struct MessagingThreadFooter: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let thread: MessagingThreadModel
     let onReported: () -> Void
     /// Transmettre un signalement est un acte explicite : la personne voit d'abord qui le lira et ce qu'il contient (#77).
@@ -1601,8 +1610,7 @@ private struct MessagingThreadFooter: View {
                     .frame(maxWidth: .infinity).padding()
                     .accessibilityIdentifier("messaging.readonly")
                     if let error = thread.mediaComposer?.error {
-                        Text(error).font(.footnote).foregroundStyle(DrivyTheme.danger)
-                            .fixedSize(horizontal: false, vertical: true)
+                        DrivyInlineMessage(text: error, tone: .danger)
                             .padding(.horizontal, DrivySpacing.s)
                     }
                 }
@@ -1617,7 +1625,9 @@ private struct MessagingThreadFooter: View {
     }
 
     private var reportBar: some View {
-        HStack {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: DrivySpacing.xxs))
+                                                 : AnyLayout(HStackLayout(spacing: DrivySpacing.s))
+        return layout {
             Button("Annuler") {
                 Task {
                     if await workspace.abandonReport(conversationID: thread.conversationID) {
@@ -1626,8 +1636,7 @@ private struct MessagingThreadFooter: View {
                     }
                 }
             }
-            .frame(minHeight: DrivyLayout.tapTarget)
-            Spacer()
+            .buttonStyle(DrivySecondaryButtonStyle())
             Button("Transmettre (\(thread.reportSelection.count))") {
                 let includesMedia = workspace.visibleMessages(thread.conversationID).contains {
                     thread.reportSelection.contains($0.id)
@@ -1636,13 +1645,12 @@ private struct MessagingThreadFooter: View {
                 if includesMedia { confirmingMediaReport = true }
                 else { confirmingReport = true }
             }
-            .bold()
-            .frame(minHeight: DrivyLayout.tapTarget)
+            .buttonStyle(DrivyPrimaryButtonStyle(size: .field))
             .disabled(thread.reportSelection.isEmpty)
             .accessibilityIdentifier("messaging.report.send")
         }
         .padding(.horizontal, DrivySpacing.m)
-        .confirmationDialog("Transmettre aux administrateurs de l'école ?", isPresented: $confirmingReport,
+        .confirmationDialog("Transmettre aux administrateurs de l’école ?", isPresented: $confirmingReport,
                             titleVisibility: .visible) {
             Button("Transmettre") { transmitReport() }
             .accessibilityIdentifier("messaging.report.confirm")
@@ -1650,7 +1658,7 @@ private struct MessagingThreadFooter: View {
         } message: {
             let count = thread.reportSelection.count
             let noun = count == 1 ? "ce message" : "ces \(count) messages"
-            Text("Les administrateurs de l'école pourront lire \(noun), avec leur auteur et leur date. Le reste de la conversation ne leur est pas montré.")
+            Text("Les administrateurs de l’école pourront lire \(noun), avec leur auteur et leur date. Le reste de la conversation ne leur est pas montré.")
         }
         .sheet(isPresented: $confirmingMediaReport, onDismiss: {
             // Present the existing acknowledgement only after the confirmation sheet has closed.
@@ -1735,6 +1743,7 @@ private struct MessagingThreadComposer: View {
     @Bindable var composer: MessagingComposerModel
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showPhotos = false
     @State private var showDocument = false
     @State private var photo: PhotosPickerItem?
@@ -1750,8 +1759,7 @@ private struct MessagingThreadComposer: View {
                 }
             }
             if let failure = composer.deliveryLabel ?? composer.draftFailure {
-                Text(failure)
-                    .font(.footnote).foregroundStyle(DrivyTheme.danger)
+                DrivyInlineMessage(text: failure, tone: .danger)
                     .padding(.horizontal, DrivySpacing.s)
                     .accessibilityIdentifier(composer.deliveryLabel != nil ? "messaging.delivery" : "messaging.draft.error")
             }
@@ -1784,7 +1792,7 @@ private struct MessagingThreadComposer: View {
                         .frame(width: DrivyLayout.tapTarget, height: DrivyLayout.tapTarget)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Plus d'options")
+                .accessibilityLabel("Plus d’options")
                 .accessibilityIdentifier("messaging.compose.more")
                 // #475 : le champ reste visible pendant le choix d'une pièce et sert de légende (même valeur
                 // que le brouillon : rien de masqué, rien de perdu, rien de dupliqué).
@@ -1795,7 +1803,7 @@ private struct MessagingThreadComposer: View {
                     .focused($focused)
                     .foregroundStyle(DrivyTheme.text)
                     .padding(.horizontal, DrivySpacing.s)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, DrivySpacing.xs)
                     .frame(minHeight: DrivyLayout.tapTarget)
                     .background(DrivyTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .accessibilityLabel(attached ? "Légende de la pièce jointe" : "Rédiger un message")
@@ -1898,11 +1906,12 @@ private struct MessagingThreadComposer: View {
             HStack(spacing: 0) {
                 Rectangle().fill(DrivyTheme.accent).frame(width: 4)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.footnote.weight(.semibold)).foregroundStyle(DrivyTheme.accent).lineLimit(1)
+                    Text(title).font(.footnote.weight(.semibold)).foregroundStyle(DrivyTheme.accent)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     Text(quote.summary).font(.footnote).italic(!quote.available)
-                        .foregroundStyle(DrivyTheme.muted).lineLimit(1)
+                        .foregroundStyle(DrivyTheme.muted).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 }
-                .padding(.horizontal, DrivySpacing.xs).padding(.vertical, 6)
+                .padding(.horizontal, DrivySpacing.xs).padding(.vertical, DrivySpacing.xs)
                 Spacer(minLength: 0)
             }
             .background(DrivyTheme.surfaceMuted)
@@ -1970,7 +1979,7 @@ struct MessagingDaySeparator: View {
 
     static func label(_ date: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Aujourd'hui" }
+        if calendar.isDateInToday(date) { return "Aujourd’hui" }
         if calendar.isDateInYesterday(date) { return "Hier" }
         if calendar.isDate(date, equalTo: Date(), toGranularity: .year) {
             return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
@@ -1992,19 +2001,21 @@ struct MessagingConversationStatusStrip: View {
         if workspace.error != nil || workspace.actionError != nil || detail != nil || muted || muteStatus != nil {
             VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
                 if let error = workspace.error {
-                    Text(error.localizedDescription).font(.footnote).foregroundStyle(DrivyTheme.muted)
+                    SchoolErrorNotice(message: error.message,
+                                      retry: { Task { await workspace.refreshVisible(conversationID: conversationID) } },
+                                      retryIdentifier: "messaging.conversation.retry")
+                        .accessibilityIdentifier("messaging.conversation.error")
                 }
                 if let failure = workspace.actionError {
                     // Lire l’erreur et la masquer sont deux choses (#177) : le texte se lit, la croix masque.
-                    HStack(alignment: .firstTextBaseline, spacing: DrivySpacing.xs) {
-                        Label(failure.localizedDescription, systemImage: "exclamationmark.triangle")
-                            .font(.footnote).foregroundStyle(DrivyTheme.danger)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .center, spacing: DrivySpacing.xs) {
+                        DrivyInlineMessage(text: failure.message, tone: .danger)
                             .accessibilityIdentifier("messaging.action.error")
                         Button { workspace.clearActionError() } label: {
                             Image(systemName: "xmark")
                                 .font(.footnote.weight(.semibold)).foregroundStyle(DrivyTheme.muted)
-                                .contentShape(Rectangle().inset(by: -14))
+                                .frame(width: DrivyLayout.tapTarget, height: DrivyLayout.tapTarget)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Masquer l’erreur")

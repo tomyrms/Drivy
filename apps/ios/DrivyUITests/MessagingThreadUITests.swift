@@ -27,6 +27,38 @@ final class MessagingThreadUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Envoyer un e-mail"].exists)
     }
 
+    /// Les commandes du membre ne vivent pas que dans le balayage et le menu : le profil les montre (audit du 02/12, P3).
+    func testAdminManagesMemberFromProfile() throws {
+        let app = launch()
+        let list = openGeneralMembers(in: app)
+        let row = list.buttons["Léa Fixture"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let admin = app.buttons["messaging.member.profile.admin"].firstMatch
+        XCTAssertTrue(admin.waitForExistence(timeout: 5), "Le profil propose de nommer administrateur")
+        XCTAssertEqual(admin.label, "Nommer administrateur")
+        XCTAssertGreaterThanOrEqual(admin.frame.height, 44)
+        let remove = app.buttons["messaging.member.profile.remove"].firstMatch
+        XCTAssertTrue(remove.exists)
+        XCTAssertEqual(remove.label, "Retirer du général")
+        let snapshot = XCTAttachment(screenshot: app.screenshot())
+        snapshot.name = "messaging-member-profile-actions"
+        snapshot.lifetime = .keepAlways
+        add(snapshot)
+        admin.tap()
+        let roleConfirmed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Retirer des administrateurs"), object: admin)
+        XCTAssertEqual(XCTWaiter.wait(for: [roleConfirmed], timeout: 5), .completed)
+        admin.tap()
+        let roleRevoked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Nommer administrateur"), object: admin)
+        XCTAssertEqual(XCTWaiter.wait(for: [roleRevoked], timeout: 5), .completed)
+        remove.tap()
+        let confirm = try confirmationButton(in: app, identifier: "messaging.member.profile.confirmRemove")
+        XCTAssertEqual(confirm.label, "Retirer Léa Fixture")
+        confirm.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5), "Le profil se ferme après le retrait")
+        XCTAssertTrue(app.buttons["messaging.members.reinstate"].waitForExistence(timeout: 5))
+    }
+
     /// Administrateur seulement : retirer puis réintégrer, chaque fois après confirmation.
     func testAdminReinstatesRemovedMemberAfterConfirmation() throws {
         let app = launch()
@@ -175,7 +207,8 @@ final class MessagingThreadUITests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: send)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
         send.tap()
-        let failure = app.staticTexts["messaging.delivery"]
+        // Message en ligne commun (DrivyInlineMessage) : le type d'élément exposé ne fait pas partie du contrat.
+        let failure = app.descendants(matching: .any)["messaging.delivery"].firstMatch
         XCTAssertTrue(failure.waitForExistence(timeout: 5))
         XCTAssertTrue(failure.label.contains("Aucun envoi en clair"))
         XCTAssertEqual(composer.value as? String, "Message de qualification")

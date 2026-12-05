@@ -40,8 +40,8 @@ final class MessagingDiagnostics: @unchecked Sendable {
     /// Texte affiché : message inchangé, puis le code seulement pour une panne de protection ou de service.
     func describe(_ failure: MessagingFailure) -> String {
         guard failure == .protectionUnavailable || failure == .unavailable || failure == .invalidResponse,
-              let code = last else { return failure.localizedDescription }
-        return "\(failure.localizedDescription)\nCode : \(code)"
+              let code = last else { return failure.message }
+        return "\(failure.message)\nCode : \(code)"
     }
 
     static func isSafe(_ code: String) -> Bool {

@@ -17,14 +17,14 @@ final class MessagingKeyBackupModel {
 
         var message: String {
             switch self {
-            case .createFailed: "La sauvegarde n'a pas pu être créée. Réessaie plus tard."
+            case .createFailed: "La sauvegarde n’a pas pu être créée. Réessaie plus tard."
             case .existingBackup: "Une sauvegarde existe déjà pour ce compte. Restaure-la avec ta clé de récupération."
-            case .wrongKey: "Clé de récupération refusée. Vérifie-la puis réessaie. Rien n'a été modifié."
-            case .unreachable: "Messages est injoignable. Ta clé n'a pas été vérifiée et rien n'a été modifié."
-            case .sessionExpired: "Ta session a expiré. Reconnecte-toi puis réessaie. Rien n'a été modifié."
-            case .restoreFailed: "La restauration n'a pas abouti. Ta clé n'est pas en cause. Réessaie plus tard."
+            case .wrongKey: "Clé de récupération refusée. Vérifie-la puis réessaie. Rien n’a été modifié."
+            case .unreachable: "Messages est injoignable. Ta clé n’a pas été vérifiée et rien n’a été modifié."
+            case .sessionExpired: "Ta session a expiré. Reconnecte-toi puis réessaie. Rien n’a été modifié."
+            case .restoreFailed: "La restauration n’a pas abouti. Ta clé n’est pas en cause. Réessaie plus tard."
             case .emptyKey: "Saisis ta clé de récupération."
-            case .contextChanged: MessagingFailure.contextChanged.localizedDescription
+            case .contextChanged: MessagingFailure.contextChanged.message
             }
         }
 
@@ -236,7 +236,7 @@ struct MessagingKeyBackupView: View {
                         .accessibilityLabel("Clé de récupération")
                         .accessibilityValue(key.map(String.init).joined(separator: " "))
                         .accessibilityIdentifier("messaging.backup.key")
-                    Button("J'ai noté la clé") { model.acknowledgeKey() }
+                    Button("J’ai noté la clé") { model.acknowledgeKey() }
                         .frame(minHeight: DrivyLayout.tapTarget)
                         .accessibilityIdentifier("messaging.backup.key.done")
                 } else {

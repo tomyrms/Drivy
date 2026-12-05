@@ -23,6 +23,7 @@ struct MessagingMembersView: View {
         }
     }
     @State private var pending: PendingAction?
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Recherche par nom dans les membres déjà autorisés (#171), sans casse ni accents ; rien d’autre n’est lu.
     @State private var query = ""
 
@@ -47,8 +48,12 @@ struct MessagingMembersView: View {
     var body: some View {
         let homonyms = references
         List {
-            if let failure = workspace.actionError {
-                SchoolErrorNotice(message: failure.localizedDescription)
+            if let failure = workspace.error {
+                SchoolErrorNotice(message: failure.message, retry: { Task { await workspace.loadMembers() } },
+                                  retryIdentifier: "messaging.members.retry")
+                    .accessibilityIdentifier("messaging.members.error")
+            } else if let failure = workspace.actionError {
+                SchoolErrorNotice(message: failure.message)
                     .accessibilityIdentifier("messaging.members.error")
             }
             if !trimmedQuery.isEmpty && shownMembers.isEmpty && shownRemoved.isEmpty {
@@ -59,9 +64,13 @@ struct MessagingMembersView: View {
             }
             Section {
                 ForEach(shownMembers) { member in
+                    let large = typeSize.isAccessibilitySize
                     Button { profile = member } label: {
+                        // Aux tailles d’accessibilité : sans avatar, l’état passe sous le nom (DESIGN, Layout).
                         HStack(spacing: DrivySpacing.s) {
-                            DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 40, photo: workspace.photo(for: member.id))
+                            if !large {
+                                DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 40, photo: workspace.photo(for: member.id))
+                            }
                             VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
                                 Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).foregroundStyle(DrivyTheme.text)
                                 if workspace.hasPendingProfile(for: member.id) {
@@ -70,37 +79,35 @@ struct MessagingMembersView: View {
                                 if let reference = homonyms[member.id] {
                                     Text("Réf. \(reference)").font(.caption).foregroundStyle(DrivyTheme.muted)
                                 }
+                                if large { memberState(member) }
                             }
-                            Spacer()
-                            if workspace.isInProgress(MessagingWorkspace.memberOperation(member.id)) {
-                                Text("En cours").font(.caption).foregroundStyle(DrivyTheme.muted)
-                                    .accessibilityIdentifier("messaging.members.inProgress")
-                            } else if member.isGroupAdmin {
-                                Text("Admin").font(.caption).foregroundStyle(DrivyTheme.muted)
+                            if !large {
+                                Spacer()
+                                memberState(member)
                             }
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel([workspace.profileDisplayName(member.id, fallback: member.displayName), homonyms[member.id].map { "Réf. \($0)" },
+                    .accessibilityLabel([workspace.profileDisplayName(member.id, fallback: member.displayName), homonyms[member.id].map { "référence \($0)" },
                                          workspace.hasPendingProfile(for: member.id) ? "Modification en attente" : nil,
-                                         member.isGroupAdmin ? "administrateur du groupe" : nil].compactMap { $0 }.joined(separator: ", "))
+                                         member.isGroupAdmin ? "administrateur" : nil].compactMap { $0 }.joined(separator: ", "))
                     .accessibilityHint("Ouvre le profil")
                     .task { if member.hasPhoto { await workspace.loadPhoto(member.id) } }
+                    // Raccourcis seulement : les deux commandes vivent aussi dans le profil du membre (DESIGN, Lignes).
                     .swipeActions {
-                        if isAdmin && member.id != workspace.scope.accountID {
-                            Button("Retirer", role: .destructive) { pending = .remove(member) }
-                            Button(member.isGroupAdmin ? "Retirer des administrateurs" : "Nommer administrateur") {
+                        if canManage(member) {
+                            Button(Self.removeTitle, role: .destructive) { pending = .remove(member) }
+                            Button(Self.adminTitle(member)) {
                                 Task { await workspace.setGroupAdmin(member.id, admin: !member.isGroupAdmin) }
                             }
                         }
                     }
                     .contextMenu {
-                        if isAdmin && member.id != workspace.scope.accountID {
-                            Button(member.isGroupAdmin ? "Retirer des administrateurs" : "Nommer administrateur",
-                                   systemImage: "person.badge.shield.checkmark") {
+                        if canManage(member) {
+                            Button(Self.adminTitle(member), systemImage: "person.badge.shield.checkmark") {
                                 Task { await workspace.setGroupAdmin(member.id, admin: !member.isGroupAdmin) }
                             }
-                            Button("Retirer du général", systemImage: "person.badge.minus", role: .destructive) { pending = .remove(member) }
+                            Button(Self.removeTitle, systemImage: "person.badge.minus", role: .destructive) { pending = .remove(member) }
                         }
                     }
                 }
@@ -110,11 +117,17 @@ struct MessagingMembersView: View {
             if !shownRemoved.isEmpty {
                 Section("Retirés") {
                     ForEach(shownRemoved) { member in
-                        HStack(spacing: DrivySpacing.s) {
-                            DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 40, photo: workspace.photo(for: member.id))
+                        let large = typeSize.isAccessibilitySize
+                        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: DrivySpacing.xxs))
+                                           : AnyLayout(HStackLayout(spacing: DrivySpacing.s))
+                        layout {
+                            if !large {
+                                DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 40, photo: workspace.photo(for: member.id))
+                            }
                             Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).foregroundStyle(DrivyTheme.muted)
-                            Spacer()
+                            if !large { Spacer() }
                             Button("Réintégrer") { pending = .reinstate(member) }
+                                .frame(minHeight: DrivyLayout.tapTarget)
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel("Réintégrer \(workspace.profileDisplayName(member.id, fallback: member.displayName))")
                                 .accessibilityIdentifier("messaging.members.reinstate")
@@ -152,34 +165,103 @@ struct MessagingMembersView: View {
             }
         }
     }
+
+    /// Mêmes libellés au balayage, au menu et dans le profil.
+    static let removeTitle = "Retirer du général"
+    static func adminTitle(_ member: MessagingMember) -> String {
+        member.isGroupAdmin ? "Retirer des administrateurs" : "Nommer administrateur"
+    }
+
+    private func canManage(_ member: MessagingMember) -> Bool { isAdmin && member.id != workspace.scope.accountID }
+
+    @ViewBuilder private func memberState(_ member: MessagingMember) -> some View {
+        if workspace.isInProgress(MessagingWorkspace.memberOperation(member.id)) {
+            Text("En cours").font(.caption).foregroundStyle(DrivyTheme.muted)
+                .accessibilityIdentifier("messaging.members.inProgress")
+        } else if member.isGroupAdmin {
+            Text("Administrateur").font(.caption).foregroundStyle(DrivyTheme.muted)
+        }
+    }
 }
 
-/// Profil visible depuis le général : uniquement le nom et la photo (#64, décision 2).
+/// Profil visible depuis le général : uniquement le nom et la photo (#64, décision 2). Un administrateur du groupe
+/// y trouve aussi les commandes du membre, que le balayage et le menu de la ligne ne font que raccourcir.
 struct MessagingMemberProfileView: View {
     let workspace: MessagingWorkspace
     let member: MessagingMember
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmingRemoval = false
+
+    /// La liste relue après une commande fait foi : le rôle affiché suit le serveur, pas la ligne touchée.
+    private var current: MessagingMember { workspace.members.first { $0.id == member.id } ?? member }
+    private var name: String { workspace.profileDisplayName(member.id, fallback: member.displayName) }
+    private var busy: Bool { workspace.isInProgress(MessagingWorkspace.memberOperation(member.id)) }
+    private var canManage: Bool {
+        member.id != workspace.scope.accountID
+            && workspace.members.contains { $0.id == workspace.scope.accountID && $0.isGroupAdmin }
+            && workspace.members.contains { $0.id == member.id }
+    }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: DrivySpacing.m) {
-                DrivyAvatar(name: workspace.profileDisplayName(member.id, fallback: member.displayName), size: 120, photo: workspace.photo(for: member.id))
-                Text(workspace.profileDisplayName(member.id, fallback: member.displayName)).font(.drivyTitle).multilineTextAlignment(.center)
-                if workspace.hasPendingProfile(for: member.id) {
-                    DrivyStatusBadge(title: "Modification en attente", tone: .warning)
+            ScrollView {
+                VStack(spacing: DrivySpacing.l) {
+                    VStack(spacing: DrivySpacing.m) {
+                        DrivyAvatar(name: name, size: 120, photo: workspace.photo(for: member.id))
+                        Text(name).font(.drivyTitle).multilineTextAlignment(.center)
+                        if workspace.hasPendingProfile(for: member.id) {
+                            DrivyStatusBadge(title: "Modification en attente", tone: .warning)
+                        }
+                        if current.isGroupAdmin { Text("Administrateur").foregroundStyle(DrivyTheme.muted) }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("messaging.member.profile")
+                    if canManage { actions }
                 }
-                if member.isGroupAdmin { Text("Administrateur du groupe").foregroundStyle(DrivyTheme.muted) }
-                Spacer()
+                .padding(.top, DrivySpacing.xl)
+                .padding(.horizontal, DrivySpacing.l)
+                .frame(maxWidth: DrivyLayout.compactColumn)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.top, DrivySpacing.xl)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("messaging.member.profile")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
             }
+            .confirmationDialog(MessagingMembersView.removeTitle + " ?", isPresented: $confirmingRemoval,
+                                titleVisibility: .visible) {
+                Button("Retirer \(name)", role: .destructive) {
+                    Task {
+                        await workspace.removeMember(member.id)
+                        // Fermer sur la liste relue, pas sur l'absence d'erreur : un échec antérieur ne retient pas la feuille.
+                        if !workspace.members.contains(where: { $0.id == member.id }) { dismiss() }
+                    }
+                }
+                .accessibilityIdentifier("messaging.member.profile.confirmRemove")
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var actions: some View {
+        VStack(spacing: DrivySpacing.s) {
+            if let failure = workspace.actionError ?? workspace.error {
+                DrivyInlineMessage(text: failure.message, tone: .danger)
+                    .accessibilityIdentifier("messaging.member.profile.error")
+            }
+            Button {
+                Task { await workspace.setGroupAdmin(member.id, admin: !current.isGroupAdmin) }
+            } label: {
+                DrivyBusyLabel(title: MessagingMembersView.adminTitle(current), busyTitle: "Enregistrement…", isBusy: busy)
+            }
+            .buttonStyle(DrivySecondaryButtonStyle())
+            .accessibilityIdentifier("messaging.member.profile.admin")
+            Button(role: .destructive) { confirmingRemoval = true } label: {
+                Text(MessagingMembersView.removeTitle)
+            }
+            .buttonStyle(DrivyDangerButtonStyle())
+            .accessibilityIdentifier("messaging.member.profile.remove")
+        }
+        .disabled(busy)
     }
 }
 
@@ -190,6 +272,7 @@ struct MessagingPinnedBanner: View {
     let onSelect: (UUID) -> Void
     @State private var selection = MessagingPinnedSelection()
     @ScaledMetric(relativeTo: .footnote) private var bannerHeight = DrivyLayout.tapTarget
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let ids = pinned.map(\.id)
@@ -211,7 +294,7 @@ struct MessagingPinnedBanner: View {
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(DrivyTheme.accent)
                                 .accessibilityHidden(true)
-                            Text(summary).lineLimit(1).font(.footnote).foregroundStyle(DrivyTheme.text)
+                            Text(summary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1).font(.footnote).foregroundStyle(DrivyTheme.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if pinned.count > 1 {
                                 Text("\(position)/\(pinned.count)")
@@ -248,8 +331,7 @@ struct MessagingPinnedBanner: View {
                 }
                 .buttonStyle(.plain)
                 .background(DrivyTheme.surfaceRaised, in: Capsule())
-                .overlay(Capsule().stroke(DrivyTheme.border, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                .overlay(Capsule().strokeBorder(DrivyTheme.border, lineWidth: 0.5))
                 .frame(maxWidth: 320)
                 .padding(.top, DrivySpacing.xxs)
             }
@@ -281,7 +363,7 @@ struct MessagingPollCard: View {
                 .font(.caption).foregroundStyle(DrivyTheme.muted)
             if workspace.mutation(.vote, on: message).map({ $0.status != .confirmed }) == true {
                 // Totaux provisoires : jamais présentés comme confirmés.
-                Text("Vote en cours d'enregistrement").font(.caption2).foregroundStyle(DrivyTheme.textTertiary)
+                Text("Vote en cours d’enregistrement").font(.caption2).foregroundStyle(DrivyTheme.textTertiary)
                     .accessibilityIdentifier("messaging.poll.pending")
             }
             ForEach(poll.options, id: \.id) { option in
@@ -506,6 +588,7 @@ struct MessagingSearchView: View {
     @State private var searchedQuery: String?
     /// L’historique protégé de l’appareil a pu être lu pour cette réponse (#244).
     @State private var historyAvailable = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// Une frappe plus récente que la réponse : les résultats d’avant ne sont plus montrés comme les siens.
@@ -529,20 +612,25 @@ struct MessagingSearchView: View {
                         .accessibilityElement(children: .combine)
                     }
                     ForEach(isSearching ? [] : results) { entry in
+                        let large = typeSize.isAccessibilitySize
+                        let header = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: DrivySpacing.xxs))
+                                           : AnyLayout(HStackLayout())
                         Button { onSelect(entry.messageID); dismiss() } label: {
                             HStack(alignment: .top, spacing: DrivySpacing.s) {
-                                DrivyAvatar(name: workspace.displayName(entry.senderID), size: 32, photo: workspace.photo(for: entry.senderID))
+                                if !large {
+                                    DrivyAvatar(name: workspace.displayName(entry.senderID), size: 32, photo: workspace.photo(for: entry.senderID))
+                                }
                                 VStack(alignment: .leading, spacing: DrivySpacing.xxs) {
-                                    HStack {
+                                    header {
                                         Text(workspace.displayName(entry.senderID)).font(.subheadline.weight(.semibold))
                                             .foregroundStyle(DrivyTheme.text)
-                                        Spacer()
+                                        if !large { Spacer() }
                                         Text(entry.acceptedAt, format: .dateTime.day().month().hour().minute())
                                             .font(.caption).foregroundStyle(DrivyTheme.muted)
                                     }
                                     // Le passage trouvé, pas le début du message (#245).
                                     Text(MessagingSearchExcerpt.make(entry.content, query: query))
-                                        .font(.subheadline).lineLimit(3).foregroundStyle(DrivyTheme.text)
+                                        .font(.subheadline).lineLimit(large ? nil : 3).foregroundStyle(DrivyTheme.text)
                                 }
                             }
                             .padding(.vertical, DrivySpacing.xxs)

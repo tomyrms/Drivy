@@ -134,6 +134,6 @@ import Observation
     func retry(_ entry: MessagingPending) { workspace.retrySend(entry) }
 
     private static func describe(_ error: Error) -> String {
-        (error as? MessagingFailure ?? .protectionUnavailable).localizedDescription
+        (error as? MessagingFailure ?? .protectionUnavailable).message
     }
 }

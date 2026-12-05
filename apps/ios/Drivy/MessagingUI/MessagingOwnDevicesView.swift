@@ -41,7 +41,11 @@ struct MessagingOwnDevicesView: View {
                 }
             }
             if let aliasError = model.aliasError {
-                Section { Label(aliasError, systemImage: "exclamationmark.triangle") }
+                Section {
+                    SchoolErrorNotice(message: aliasError)
+                        .accessibilityIdentifier("messaging.devices.alias.error")
+                        .drivyClearRow()
+                }
             }
             if model.selected == nil, let failure = model.failure {
                 Section {
