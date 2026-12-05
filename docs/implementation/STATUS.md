@@ -3,6 +3,7 @@
 - W10. Les confirmations d’abandon du portail, des éditeurs de leçon, de cours et d’horaires et des Signalements du compte utilisent « Quitter sans enregistrer ». « Continuer la saisie » conserve les modifications.
 - W12. Après un refus définitif d’invitation, le portail propose « Voir mes écoles » ou « Changer de compte » selon le motif. « Réessayer » relit les invitations dont l’aperçu a changé. Quand le résultat est inconnu, la reprise conserve la demande déjà envoyée.
 - W15 et W16. Le titre « Notifications · Toutes mes écoles » indique la portée du réglage avant les bascules. Le bouton « Rejoindre l’école » reprend le libellé iOS après lecture de l’invitation.
+- Les recettes navigateur actives utilisent le nouveau libellé pour les invitations par e-mail et par code.
 - Vérifié sous Node 24 avec les 107 fichiers de tests Web (1 197 tests réussis et 1 échec attendu), le contrôle TypeScript, les compilations du client, du BFF et de l’aperçu, et `git diff --check`. Le projet Web ne définit pas de commande de lint.
 - Chromium à 375 et 1280 px, en clair et en sombre, sur données fictives. Contrôle des confirmations d’abandon au clavier, du titre et d’une bascule des notifications, de l’acceptation nominale, des refus et de la reprise après perte de réponse. La reprise envoie le même corps de demande. Captures et résultats conservés localement.
 - À qualifier avec le fournisseur d’identité et le BFF réels, puis dans Safari et avec un lecteur d’écran.
