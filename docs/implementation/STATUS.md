@@ -14,6 +14,17 @@
 - Hors périmètre, non modifié : les autres `Alert` neutres des pages (lecture seule, vue partielle…) restent en `alert` par défaut ; les refus propres au Planning (`ScheduleRefusal`, rendez-vous existants) gardent leur présentation.
 - **À qualifier** : lecteur d'écran réel (NVDA, VoiceOver) sur les erreurs de champ et les annonces `status`, Firefox et Safari, cible tactile sur un vrai téléphone.
 
+## 5 décembre 2026 — Audit de cohérence web · plateforme et abonnement (W17, W18 et W20)
+
+- Les trois constats du 2 décembre ont été reproduits sur `master` `ea4b6f51`, après la fusion de la PR #519.
+- W17 · « Tableau de bord » figure dans l’arbre d’accessibilité comme titre de niveau 2 et nom de la section. Le titre est masqué comme celui des autres panneaux.
+- W18 · Les factures sans document affichent le badge secondaire « PDF indisponible ». Quand la place manque, la ligne empile l’intitulé et le montant pour les garder lisibles avec le badge. Le test de rendu couvre aussi l’action Télécharger des factures avec PDF.
+- W20 · Le relevé et les chiffres des écoles adoptent leurs dispositions empilées selon la largeur du panneau en rem. Les libellés et les montants reviennent à la ligne dans leur cellule.
+- Vérifié dans l’aperçu synthétique Chromium aux 12 combinaisons de 375, 768 et 1280 px, des thèmes clair et sombre et du texte à 100 % et 200 % (racine de 16 et 32 px). À 1280 px et 200 %, le débordement horizontal de la Plateforme passe de 160 à 0 px. À 375 px et 200 %, les intitulés et les montants des factures restent séparés. Le filtrage, l’ouverture des lignes d’écoles au clavier et le détail des factures ont été rejoués. [Captures avant/après](proofs/plateforme-20261205/).
+- `npm run typecheck`, `npm run build`, build de l’aperçu et `git diff --check` réussis. Vitest Web · 107 fichiers, 1 195 tests réussis et 1 échec attendu. Smoke de l’aperçu · 34 contrôles réussis. Aucun script lint Web dédié dans le dépôt.
+- **À qualifier** · Safari et Firefox, taille du texte réglée par le navigateur et navigation avec un lecteur d’écran. Les vérifications portent sur l’aperçu local. Aucun déploiement.
+
+
 ## 2 décembre 2026 — Audit de cohérence web : navigation et annuaires (chantier Web 2, W02, W03, W04, W07, W19)
 
 - Branche `tomyrms/drivy-ui2-navigation-web`, depuis `master` cc035054. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W02, W03, W04, W07 et W19.
@@ -37,6 +48,14 @@
 - W08 corrigé : l'en-tête de la semaine réserve la même gouttière de défilement que la grille ; l'anneau de focus des jours est dessiné à l'intérieur de la case, entier sur ses quatre côtés.
 - Vérifié : `tsc` (client, serveur, contrôle) propre ; suite web entière verte (106 fichiers, 1183 tests) ; aperçu dans Edge (Playwright) à 375, 768, 1024 et 1280 px en clair et en sombre : 0 carte coupée (7 sur 9 avant à 768 et 1024 px), colonnes de l'en-tête et de la grille alignées au pixel à 1280 px (13 px d'écart avant), aucun défilement horizontal ni erreur de console ; aller-retour 1280 → 1024 → 1280 et retour d'une leçon conservent la semaine. Captures : `proofs/agenda-semaine-20261202/`.
 - **À qualifier** : Firefox et Safari (gouttière `scrollbar-gutter` sur un en-tête `overflow: hidden`), barres de défilement superposées de macOS, noms d'élèves réels plus longs que ceux de l'aperçu.
+
+## 1er décembre 2026 UTC — R01-T11, recette commerciale de bout en bout (#463), reprise le 4 décembre
+
+- Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur le socle [`45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). La [recette R01](mise-en-service-r01-20261123.md) consigne les huit parcours `PASS` sur le code de [`372f4ea5`](https://github.com/tomyrms/Drivy/commit/372f4ea569348e311d351a9f52c1afef250aa4ab), les réglages privés à fournir et la recette courte. [261 contrôles Chromium](https://github.com/tomyrms/Drivy/actions/runs/47299408214) et [CI API et web](https://github.com/tomyrms/Drivy/actions/runs/47299395140) après rebase sur `e4f618f2`.
+- Le navigateur suit une même école, de l’ouverture par code à la résiliation, avec deux factures, un SMTP Mailpit et la réconciliation des règlements. PostgreSQL valide l’isolation, les commandes concurrentes et les jobs à dates contrôlées. La répétition sur une sauvegarde vérifiée du homelab passe de 84 à 86 migrations sans facture ni restriction ajoutée.
+- La ligne de mensualité ne répète plus une période déjà inscrite dans son libellé. Le changement concerne le rendu des nouveaux PDF. Le test rouvre le document et vérifie également les dates d’une ligne qui en a besoin.
+- L’ouverture par code et la reprise sont qualifiées sur iPhone et iPad simulés, avec réseau synthétique. Le presse-papiers, le reçu et l’écriture unique sont vérifiés avec Chromium et PostgreSQL. La [fiche de recette](mise-en-service-r01-20261123.md) relie les rapports.
+- **Homelab** : l’aperçu avant fusion sert `14c7999b`. Le SHA effectivement servi et les vérifications figureront dans la section Déploiement homelab de la [PR #519](https://github.com/tomyrms/Drivy/pull/519). L’environnement sert à l’essai sur données fictives, services de facturation automatique et SMTP désactivés.
 
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
