@@ -43,7 +43,7 @@ struct SchoolCoursePublicationReviewView: View {
                     Button("Publier le cours") { Task { await model.publish() } }
                         .buttonStyle(DrivyPrimaryButtonStyle()).disabled(!model.canPublish)
                         .accessibilityIdentifier("course-confirm-publication")
-                    if model.isBusy { ProgressView().accessibilityLabel("Publication en cours") }
+                    if model.isBusy { ProgressView().accessibilityLabel("Envoi du cours…") }
                 }.drivyFormRows()
             }
             .scrollContentBackground(.hidden)
