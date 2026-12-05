@@ -1,20 +1,31 @@
 /**
  * #456 : contrat commercial depuis les écrans réels, BFF, API et PostgreSQL isolés. #460 : l'espace abonnement de l'école y est vérifié
- * de bout en bout (facture et téléchargement, échec de téléchargement, demande de l'école refusée, réponse perdue reprise par le reçu, retrait).
+ * de bout en bout. #463 : facture initiale et mensualité, Mailpit, règlement et correction, tableau de bord et résiliation.
  * Données synthétiques uniquement.
  */
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import type { Page } from '../../infra/dev/browser.js';
 import { chfAmount, civilLabel, instantDayLabel, invoiceFileName } from '../../apps/web/client/subscription-model.js';
 
+const billingContact = 'facture-recette@example.invalid';
+const mailIdentifier = z.string().regex(/^[a-zA-Z0-9.-]+$/);
+const mailList = z.object({ messages: z.array(z.object({
+  ID: mailIdentifier, Subject: z.string(), To: z.array(z.object({ Address: z.string() })),
+})) });
+const mailDetail = z.object({ Attachments: z.array(z.object({
+  PartID: mailIdentifier, ContentType: z.string(), FileName: z.string(),
+})) });
+
 export async function verifyPlatformCommercial(options: {
   origin: string; administration: Pool; operatorPage: Page; schoolPage: Page; schoolId: string; artifactDirectory: string;
+  mailOrigin: string; deliverInvoice: () => Promise<boolean>;
   assert: (value: unknown, label: string) => void; setStage: (value: string) => void;
 }) {
-  const { origin, administration, operatorPage: page, schoolPage, schoolId, artifactDirectory, assert, setStage } = options;
+  const { origin, administration, operatorPage: page, schoolPage, schoolId, artifactDirectory, mailOrigin, deliverInvoice, assert, setStage } = options;
   const step = (name: string) => setStage(`contrat commercial · ${name}`);
   const clientId = (await administration.query('SELECT id FROM drivy.platform_client WHERE school_id=$1', [schoolId])).rows[0].id as string;
   const count = async (table: string) => Number((await administration.query(`SELECT count(*) AS n FROM drivy.${table} WHERE client_id=$1`, [clientId])).rows[0].n);
@@ -70,6 +81,40 @@ export async function verifyPlatformCommercial(options: {
   const compact = (value: string | null) => (value ?? '').replace(/\s+/g, '');
   const requests = (kind: string) => administration.query('SELECT status,source FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind=$2', [clientId, kind]).then(result => result.rows);
   const rights = async () => [await count('platform_offer_assignment'), await count('platform_module_adjustment')].join('/');
+  const billingPath = `platform/clients/${clientId}`;
+  const dashboardRow = page.locator('.platform-dashboard-list > li').filter({ hasText: 'Auto-école Recette' });
+  const dashboard = async (invoicedAmount: number, collected: number, outstanding: number) => {
+    await page.goto(`${origin}/app/plateforme`);
+    await page.getByRole('tab', { name: 'Tableau de bord', exact: true }).waitFor();
+    await dashboardRow.waitFor();
+    for (const [label, amount] of [['Facturé', invoicedAmount], ['Encaissé', collected], ['Dû', outstanding], ['Mensuel', 9_000]] as const) {
+      const figure = dashboardRow.locator('.platform-dashboard-figures > span').filter({ has: page.getByText(label, { exact: true }) });
+      assert(compact(await figure.textContent()) === compact(`${label}${chfAmount(amount)}`), `Le tableau de bord affiche « ${label} » d’après les écritures (${amount} centimes)`);
+    }
+  };
+  const mailAttachment = async (subject: string, filename: string) => {
+    const mail = (path: string) => fetch(`${mailOrigin}/api/v1/${path}`, { signal: AbortSignal.timeout(5_000), redirect: 'error' });
+    const matches = async () => {
+      const result = await mail('messages?limit=100');
+      if (!result.ok) throw new Error('MAILPIT_LIST_UNAVAILABLE');
+      return mailList.parse(await result.json()).messages.filter(message =>
+        message.Subject === subject && message.To.some(recipient => recipient.Address === billingContact));
+    };
+    const before = new Set((await matches()).map(message => message.ID));
+    assert(await deliverInvoice() && !await deliverInvoice(), 'Le service d’envoi traite la facture une seule fois sur une reprise');
+    const received = (await matches()).filter(message => !before.has(message.ID));
+    assert(received.length === 1, 'Mailpit reçoit un seul courriel pour cette facture et ce contact synthétique');
+    const details = await mail(`message/${received[0]!.ID}`);
+    if (!details.ok) throw new Error('MAILPIT_MESSAGE_UNAVAILABLE');
+    const { Attachments: attachments } = mailDetail.parse(await details.json());
+    const attachment = attachments[0];
+    if (attachments.length !== 1 || attachment?.FileName !== filename || attachment.ContentType !== 'application/pdf') {
+      throw new Error('MAILPIT_ATTACHMENT_MISMATCH');
+    }
+    const payload = await mail(`message/${received[0]!.ID}/part/${attachment.PartID}`);
+    if (!payload.ok) throw new Error('MAILPIT_ATTACHMENT_UNAVAILABLE');
+    return Buffer.from(await payload.arrayBuffer());
+  };
 
   step('conditions incomplètes puis complètes depuis le formulaire');
   await open();
@@ -136,7 +181,7 @@ export async function verifyPlatformCommercial(options: {
   const fiche = await operator(`platform/clients/${clientId}`);
   // Une fiche ouverte par un code n'a pas encore de nom de facturation : l'émission l'exige avec l'adresse complète.
   await operator(`platform/clients/${clientId}/update`, { version: fiche.version, ...(fiche.displayName ? {} : { displayName: 'Auto-école Recette' }),
-    billingStreet: 'Rue de la Recette 1', billingPostalCode: '1200', billingCity: 'Genève', billingCountry: 'CH' });
+    contactEmail: billingContact, billingStreet: 'Rue de la Recette 1', billingPostalCode: '1200', billingCity: 'Genève', billingCountry: 'CH' });
   const issuerSettings = await operator('platform/billing/issuer');
   await operator('platform/billing/issuer', { version: issuerSettings.version, legalName: 'Drivy Recette Sàrl', street: 'Rue de l’Exemple', buildingNumber: '1', accountHolder: null,
     postalCode: '1000', city: 'Lausanne', country: 'CH', email: 'facturation@example.invalid', iban: 'CH9300762011623852957', taxMode: 'NONE', vatNumber: null,
@@ -144,7 +189,7 @@ export async function verifyPlatformCommercial(options: {
   let billing = await operator(`platform/clients/${clientId}/billing`);
   billing = await operator(`platform/clients/${clientId}/invoices`, { version: billing.version, kind: 'INITIAL' });
   const draftId = (billing.invoices as { id: string; status: string }[]).find(item => item.status === 'DRAFT')?.id;
-  assert(draftId, 'L’opérateur prépare la facture du montant initial');
+  if (!draftId) throw new Error('INITIAL_DRAFT_MISSING');
   billing = await operator(`platform/clients/${clientId}/invoices/${draftId}/issue`, { version: billing.version, confirm: true });
   await operator(`platform/clients/${clientId}/invoices/${draftId}/document`, { version: billing.version });
   const issued = (await administration.query('SELECT number,total,kind,due_on::text AS due_on FROM drivy.platform_invoice WHERE id=$1', [draftId])).rows[0] as { number: string; total: number; kind: 'INITIAL'; due_on: string };
@@ -176,6 +221,76 @@ export async function verifyPlatformCommercial(options: {
   assert(file.suggestedFilename() === invoiceFileName(issued) && bytes.subarray(0, 5).toString('latin1') === '%PDF-'
     && await invoiceRow.getByRole('alert').count() === 0, 'Après un échec, le même bouton télécharge le PDF conservé de la facture');
   await schoolPage.screenshot({ path: resolve(artifactDirectory, '22-subscription-desktop-synthetic.png'), fullPage: true });
+
+  step('mensualité remisée, deuxième document et véritable envoi SMTP sur Mailpit');
+  billing = await operator(`${billingPath}/billing`);
+  billing = await operator(`${billingPath}/invoices`, { version: billing.version, kind: 'PERIOD', periodStart: day() });
+  const monthlyDraft = (billing.invoices as { id: string; status: string }[]).find(item => item.status === 'DRAFT');
+  if (!monthlyDraft) throw new Error('MONTHLY_DRAFT_MISSING');
+  const monthlyId = monthlyDraft.id;
+  billing = await operator(`${billingPath}/invoices/${monthlyId}/issue`, { version: billing.version, confirm: true });
+  await operator(`${billingPath}/invoices/${monthlyId}/document`, { version: billing.version });
+  const monthly = (await administration.query<{ number: string; total: number; due_on: string }>(
+    "SELECT number,total,due_on::text FROM drivy.platform_invoice WHERE id=$1 AND kind='PERIOD'", [monthlyId],
+  )).rows[0]!;
+  assert(monthly.total === 9_000 && monthly.number !== issued.number, 'La première mensualité applique sa remise et reçoit un numéro distinct');
+  await schoolState('Abonnement actif');
+  const monthlyDownload = schoolPage.getByRole('button', { name: `Télécharger ${invoiceFileName({ ...monthly, kind: 'PERIOD' })}`, exact: true });
+  const [monthlyFile] = await Promise.all([schoolPage.waitForEvent('download'), monthlyDownload.click()]);
+  const monthlyBytes = await readFile(await monthlyFile.path());
+  assert(monthlyBytes.subarray(0, 5).toString('latin1') === '%PDF-', 'L’école télécharge aussi la mensualité au format PDF');
+  if (process.env.DRIVY_E2E_LOCAL_PDF === '1' && !process.env.CI) {
+    const directory = resolve(artifactDirectory, '../r01-local');
+    await mkdir(directory, { recursive: true });
+    await writeFile(resolve(directory, 'initial-synthetic.pdf'), bytes);
+    await writeFile(resolve(directory, 'monthly-synthetic.pdf'), monthlyBytes);
+  }
+  const deliveryPath = `${billingPath}/invoices/${draftId}/delivery`;
+  const preview = await operator(`${deliveryPath}/preview`);
+  assert(preview.ready && preview.to === billingContact && preview.paymentMode === 'QR', 'L’aperçu signé de l’envoi vise le contact synthétique et le PDF avec QR');
+  billing = await operator(`${billingPath}/billing`);
+  await operator(deliveryPath, { version: billing.version, confirm: true, resend: false, previewToken: preview.previewToken });
+  assert(bytes.equals(await mailAttachment(preview.subject, preview.fileName)), 'Le PDF reçu par SMTP est identique octet pour octet à celui téléchargé par l’école');
+  billing = await operator(`${billingPath}/billing`);
+  const initialAfterMail = (billing.invoices as { id: string; balance: number; dueOn: string; delivery: { status: string } | null }[])
+    .find(invoice => invoice.id === draftId);
+  assert(initialAfterMail?.delivery?.status === 'ACCEPTED' && initialAfterMail?.balance === 40_000
+    && initialAfterMail?.dueOn === issued.due_on && await count('platform_payment') === 0,
+  'L’acceptation SMTP est enregistrée, avec échéance et solde inchangés et aucun règlement');
+
+  step('règlement partiel, solde puis correction visibles par les deux parties');
+  const payment = { currency: 'CHF', receivedOn: day(), method: 'BANK_TRANSFER', reference: null, note: null };
+  const pay = async (amount: number, allocations: { invoiceId: string; amount: number }[]) => {
+    const current = await operator(`${billingPath}/billing`);
+    return operator(`${billingPath}/payments`, { ...payment, version: current.version, amount, allocations, spread: false, confirmDuplicate: false });
+  };
+  const reconcile = async (collected: number, outstanding: number) => {
+    await schoolState('Abonnement actif');
+    assert(compact(await fact('Solde dû').textContent()) === compact(chfAmount(outstanding)),
+      `L’abonnement affiche le solde des écritures (${outstanding} centimes)`);
+    await dashboard(49_000, collected, outstanding);
+  };
+  await pay(10_000, [{ invoiceId: draftId, amount: 10_000 }]);
+  await reconcile(10_000, 39_000);
+  billing = await pay(39_000, [{ invoiceId: draftId, amount: 30_000 }, { invoiceId: monthlyId, amount: 9_000 }]);
+  await reconcile(49_000, 0);
+  const finalPayment = (billing.payments as { id: string; amount: number }[]).find(item => item.amount === 39_000);
+  if (!finalPayment) throw new Error('PAYMENT_TO_CORRECT_MISSING');
+  billing = await operator(`${billingPath}/payments/${finalPayment.id}/correct`, {
+    ...payment, version: billing.version, amount: 38_000, reason: 'Montant relu pour la recette',
+  });
+  const writtenPayments = billing.payments as { id: string; amount: number; status: string; correctsPaymentId: string | null }[];
+  assert(writtenPayments.some(item => item.id === finalPayment.id && item.status === 'VOIDED')
+    && writtenPayments.some(item => item.correctsPaymentId === finalPayment.id && item.amount === 38_000 && item.status === 'RECORDED'),
+  'La correction conserve l’original et le lien vers le règlement rectifié');
+  await reconcile(48_000, 1_000);
+  await page.screenshot({ path: resolve(artifactDirectory, '23-dashboard-desktop-synthetic.png'), fullPage: true });
+  const desktopViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+    'Le tableau de bord opérateur est utilisable sans défilement horizontal à 390 px');
+  await page.screenshot({ path: resolve(artifactDirectory, '24-dashboard-mobile-synthetic.png'), fullPage: true });
+  if (desktopViewport) await page.setViewportSize(desktopViewport);
 
   step('demande de changement d’offre de l’école, sans effet avant décision, puis refusée');
   const rightsBefore = await rights();
@@ -225,19 +340,23 @@ export async function verifyPlatformCommercial(options: {
     'L’école retire sa demande tant que Drivy ne l’a pas décidée');
 
   step('demande puis confirmation distinctes de résiliation');
-  // Les demandes et le retrait de l'école ont changé la version du dossier : la console relit la fiche avant d'écrire.
-  await open();
-  await panel.getByRole('button', { name: 'Enregistrer une demande', exact: true }).click();
-  await dialog.getByLabel('Demande', { exact: true }).click();
-  await page.getByRole('option', { name: 'Résiliation', exact: true }).click();
-  await submit('Enregistrer');
-  assert((await administration.query("SELECT status,decided_at,effective_on FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind='TERMINATION'", [clientId])).rows[0].status === 'RECEIVED',
-    'Enregistrer la demande ne confirme pas la résiliation');
+  await schoolPage.getByRole('button', { name: 'Résilier', exact: true }).click();
+  const terminationForm = schoolPage.getByRole('dialog');
+  await terminationForm.getByLabel('Date souhaitée', { exact: true }).fill(day(2));
+  await terminationForm.getByRole('button', { name: 'Envoyer la demande', exact: true }).click();
+  await schoolPage.getByText('Demande reçue. Elle reste en attente de confirmation par Drivy.', { exact: true }).waitFor();
+  const requestedTermination = (await administration.query(
+    "SELECT source,status,decided_at,effective_on FROM drivy.platform_commercial_request WHERE client_id=$1 AND kind='TERMINATION'", [clientId],
+  )).rows[0];
+  assert(requestedTermination.source === 'SCHOOL' && requestedTermination.status === 'RECEIVED'
+    && requestedTermination.decided_at === null && requestedTermination.effective_on === null,
+  'La demande du responsable crée une résiliation en attente sans arrêter l’abonnement');
   await schoolState('Abonnement actif');
   const pendingTermination = schoolPage.locator('.subscription-requests > li').filter({ hasText: 'Résiliation' })
     .getByText('En attente de confirmation', { exact: true });
   await pendingTermination.waitFor();
   assert(await pendingTermination.count() === 1, 'L’école voit sa résiliation « En attente de confirmation » tant que Drivy ne l’a pas confirmée');
+  await open();
   await panel.getByRole('button', { name: 'Traiter la demande : Résiliation', exact: true }).click();
   await dialog.getByLabel('Décision', { exact: true }).click();
   await page.getByRole('option', { name: 'Accepter', exact: true }).click();
@@ -257,6 +376,11 @@ export async function verifyPlatformCommercial(options: {
     'L’école lit la résiliation confirmée et la date d’effet acceptée');
   assert(await schoolPage.getByText(`Nouvelles conditions dès le ${civilLabel(scheduled.effective_from)}`, { exact: true }).count() === 0,
     'Les conditions prévues après la fin du service ne sont plus annoncées');
+  billing = await operator(`${billingPath}/billing`);
+  assert(billing.terminationOn === day(2) && billing.periods.length === 1 && billing.periods[0].startsOn === day(),
+    'L’échéancier s’arrête à la date d’effet et conserve la période déjà engagée');
+  const [retainedFile] = await Promise.all([schoolPage.waitForEvent('download'), download.click()]);
+  assert(bytes.equals(await readFile(await retainedFile.path())), 'La résiliation confirmée conserve l’accès au document de la facture initiale');
 
   step('rendu du contrat et de l’espace école, bureau et mobile');
   await page.screenshot({ path: resolve(artifactDirectory, '20-commercial-desktop-synthetic.png'), fullPage: true });
