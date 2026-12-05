@@ -150,7 +150,8 @@ function draw(doc: PDFKit.PDFDocument, model: InvoicePdfModel, title: string, cr
   y = header(y);
   for (const line of model.lines) {
     const label = pdfText(line.label);
-    const dates = line.periodStart && line.periodEnd ? `${pdfDay(line.periodStart)} au ${pdfDay(line.periodEnd)}` : null;
+    const period = line.periodStart && line.periodEnd ? `${pdfDay(line.periodStart)} au ${pdfDay(line.periodEnd)}` : null;
+    const dates = period && !label.includes(period) ? period : null;
     doc.font(regular).fontSize(9.5);
     const height = doc.heightOfString(label, { width: 285 }) + (dates ? 11 : 0) + 6;
     const top = ensure(height, y);

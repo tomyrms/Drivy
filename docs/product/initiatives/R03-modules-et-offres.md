@@ -50,6 +50,8 @@ Il reste également à définir la granularité des modules, leur tarification �
 
 Le lot R01-T03 ([#455](https://github.com/tomyrms/Drivy/issues/455), fermé) est sur `master` : un catalogue de deux modules (messagerie, cours collectifs), des offres sans montant, leur attribution à une école avec date d'effet, des ajustements motivés et le refus côté serveur de tout nouvel usage non accordé, que le web et l'iPhone/iPad respectent aussi ; une école sans offre garde tout. Décisions, matrice et transitions : `docs/implementation/offres-modules-20261115.md`. Le lot R01-T04 ([#456](https://github.com/tomyrms/Drivy/issues/456), fermé) y ajoute les conditions par école, l'essai et la date d'effet d'un changement d'offre. Aucun prix ni quota n'est fixé dans le dépôt ; aucune offre n'est encore appliquée à une vraie école, ce qui relève de la [mise en service R01](../../implementation/mise-en-service-r01-20261123.md).
 
+Les parcours 3 et 7 de la [recette #463](../../implementation/mise-en-service-r01-20261123.md) sont `PASS` sur le code de [`372f4ea5`](https://github.com/tomyrms/Drivy/commit/372f4ea569348e311d351a9f52c1afef250aa4ab). L’attribution d’offre, l’ajustement d’un module, le refus côté serveur des nouveaux usages d’un client qui n’a pas relu ses droits, la conservation des engagements et la reprise de la messagerie ont été vérifiés sur PostgreSQL. La mise en service chez des clients reste à décider. [PR #519](https://github.com/tomyrms/Drivy/pull/519).
+
 ## Extensions à cadrer
 
 Définir le socle et les modules retenus, puis les transitions d'offre et le devenir des données. Vérifier leur faisabilité sur l'architecture du moment avant de découper l'implémentation iOS, web et serveur.

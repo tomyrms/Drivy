@@ -15,6 +15,7 @@ import { buildApp } from '../../apps/api/src/app.js';
 import { createTokenVerifier } from '../../apps/api/src/auth.js';
 import { createKeycloakProvisioner } from '../../apps/api/src/account-provisioning.js';
 import { deliverOneInvitation,type InvitationMailConfig } from '../../apps/api/src/invitation-mail.js';
+import { deliverOneInvoice,type BillingMailConfig } from '../../apps/api/src/billing-mail.js';
 import { buildWebApp } from '../../apps/web/server/app.js';
 import { createIdentityProvider } from '../../apps/web/server/oidc.js';
 import { SessionStore } from '../../apps/web/server/session.js';
@@ -134,7 +135,7 @@ async function main() {
   if(!databaseURL)throw new Error('ISOLATED_DATABASE_REQUIRED');const target=new URL(databaseURL);
   if(target.pathname!=='/drivy_onboarding_e2e'||!['localhost','127.0.0.1','[::1]'].includes(target.hostname))throw new Error('ISOLATED_DATABASE_REQUIRED');
   const administration=new Pool({connectionString:databaseURL,max:3});
-  let runtime:Pool|undefined,mailer:Pool|undefined,browser:Browser|undefined,api:ReturnType<typeof buildApp>|undefined,web:Awaited<ReturnType<typeof buildWebApp>>|undefined;
+  let runtime:Pool|undefined,mailer:Pool|undefined,billingMailer:Pool|undefined,browser:Browser|undefined,api:ReturnType<typeof buildApp>|undefined,web:Awaited<ReturnType<typeof buildWebApp>>|undefined;
   let temporary:string|undefined,containerStarted=false;
   const syntheticSecret=()=>randomBytes(36).toString('base64url');
   try {
@@ -150,6 +151,7 @@ async function main() {
     stage='accès à la plateforme : personne avant la mise en service';
     assert((await administration.query('SELECT count(*)::int AS n FROM drivy.platform_operator')).rows[0].n===0,'Une base migrée n’a aucun opérateur : la mise en service est une étape explicite');
     mailer=new Pool({connectionString:databaseURL,options:'-c role=drivy_invitation_mailer',max:2});
+    const invoiceMailer=billingMailer=new Pool({connectionString:databaseURL,options:'-c role=drivy_billing_mailer',max:2});
     const runtimeRole=(await runtime.query('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')).rows[0];
     assert(!runtimeRole.rolsuper&&!runtimeRole.rolbypassrls,'Le service métier utilise drivy_app sans BYPASSRLS');
 
@@ -226,6 +228,8 @@ async function main() {
     const config={origin,apiBaseURL:apiOrigin,issuer,clientId:'drivy-web-e2e',clientSecret,development:true,host:'127.0.0.1',port:3002,accountRecoveryEnabled:true};
     const invitationMail:InvitationMailConfig={webURL:`${origin}/app/invitation`,encryptionKey:randomBytes(32).toString('hex'),host:'127.0.0.1',port:1025,
       secure:false,requireTLS:false,from:'school@drivy.example.invalid'};
+    const billingMail:BillingMailConfig={encryptionKey:randomBytes(32).toString('hex'),host:'127.0.0.1',port:1025,
+      secure:false,requireTLS:false,from:'facturation@drivy.example.invalid'};
     stage='mise en service de l’opérateur par la voie officielle';
     const bootstrapReport=await bootstrapOperators(databaseURL,[{issuer,subject:operatorList[0]!.id,displayName:'Opérateur Synthétique'}]);
     assert(/1 ajouté\(s\), 0 déjà actif\(s\)/.test(bootstrapReport),'La mise en service officielle ajoute l’opérateur et ne rapporte que des nombres');
@@ -234,7 +238,7 @@ async function main() {
       'La mise en service laisse une ligne d’équipe et un événement SYSTEM au journal');
     api=buildApp({pool:runtime,accountRecovery:{available:true,recoveryUrl:origin+'/app/recover'},verifyToken:createTokenVerifier({OIDC_ISSUER:issuer,OIDC_AUDIENCE:'drivy-api',OIDC_JWKS_URL:`${issuer}/protocol/openid-connect/certs`}),
       // Aucune liste d'opérateurs en configuration : l'équipe se lit dans la base, et seule la mise en service l'y a mise.
-      cursorSecret:syntheticSecret(),invitationMail,schoolOpening:{operators:[],validityDays:7},
+      cursorSecret:syntheticSecret(),invitationMail,billingMail,schoolOpening:{operators:[],validityDays:7},
       provisionAccount:createKeycloakProvisioner({baseURL:keycloakOrigin,realm:realmName,clientId:'drivy-accounts-e2e',clientSecret:accountsSecret})});
     const sessionStore=new SessionStore();
     web=await buildWebApp({config,identity:await createIdentityProvider(config),store:sessionStore,staticRoot:fileURLToPath(new URL('../../apps/web/dist/client/',import.meta.url))});
@@ -668,7 +672,8 @@ async function main() {
     assert((await administration.query('SELECT modules FROM drivy.school WHERE id=$1',[school.id])).rows[0].modules.gpsEnabled===true,
       'Le réglage GPS est accepté et durable après confirmation explicite avec la preuve récente');
     await page.screenshot({path:resolve(artifactDirectory,'13-gps-enabled-synthetic.png'),fullPage:true});
-    await verifyPlatformCommercial({origin,administration,operatorPage,schoolPage:page,schoolId:school.id,artifactDirectory,
+    await verifyPlatformCommercial({origin,administration,operatorPage,schoolPage:page,schoolId:school.id,artifactDirectory,mailOrigin,
+      deliverInvoice:()=>deliverOneInvoice(invoiceMailer,billingMail),
       assert,setStage:value=>{stage=value;}});
     if(extendedSuites.has('recovery')) {
       // Les trois rôles récupèrent leur propre compte déjà rattaché : administrateur (école, leçon donnée),
@@ -686,7 +691,7 @@ async function main() {
       scope:'Chromium desktop et viewport mobile, Keycloak réel à inscription fermée, ouverture d’école, invitation et première leçon, connexion par formulaire, BFF, API et PostgreSQL isolés ; données synthétiques uniquement. Les suites étendues formations/tarifs, saisie par code et récupération de compte ne sont pas exécutées par ce parcours sans --extended. Aucun appareil, GPS, batterie ou lecteur d’écran physique qualifié.'},null,2));
     console.log(`${checks.length} contrôles de recette réussis : navigateur → OIDC → BFF → API → PostgreSQL.`);
   } finally {
-    await browser?.close();await web?.close();await api?.close();await runtime?.end();await mailer?.end();await administration.end();
+    await browser?.close();await web?.close();await api?.close();await runtime?.end();await mailer?.end();await billingMailer?.end();await administration.end();
     if(containerStarted)try{await docker(['rm','--force',containerName]);}catch{/* Runner teardown also removes the ephemeral container. */}
     if(temporary){const absolute=resolve(temporary),prefix=resolve(tmpdir())+sep+'drivy-opening-e2e-';if(absolute.startsWith(prefix))await rm(absolute,{recursive:true,force:true});}
   }

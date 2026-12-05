@@ -4,7 +4,7 @@
 
 | Maturité | Horizon | Décision de développement |
 | --- | --- | --- |
-| Cadré | Volet manuel en développement dans R01 | [Epic #452](https://github.com/tomyrms/Drivy/issues/452) |
+| Volet manuel livré dans R01 | Mise en service à décider | [Epic #452](https://github.com/tomyrms/Drivy/issues/452) |
 
 ## Volet retenu le 11 novembre 2026
 
@@ -52,6 +52,6 @@ Le volet manuel s'appuie sur les offres de [R03](R03-modules-et-offres.md) et le
 
 **Aucun encaissement, abonnement réel, mécanisme de suspension ou modification de données n'est autorisé par cette fiche.**
 
-## État au 1er décembre 2026
+## État au 4 décembre 2026
 
-Les conditions commerciales sont livrées ([#456](https://github.com/tomyrms/Drivy/issues/456), fermée) : montant initial, mensualité, remises, essai, début payant et résiliation confirmée. Factures, règlements, PDF avec QR suisse, espace de l'école, relances et suspension (#457 à #461) sont écrits sur `master` et restent à qualifier. Aucune facture réelle n'est émise ni aucun traitement facturant activé ; la mise en service suit la [procédure R01](../../implementation/mise-en-service-r01-20261123.md).
+Les [lots #456 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur [master `45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). Les parcours 4, 5, 6 et 8 de la [recette #463](../../implementation/mise-en-service-r01-20261123.md) sont `PASS` sur le code de [`372f4ea5`](https://github.com/tomyrms/Drivy/commit/372f4ea569348e311d351a9f52c1afef250aa4ab). Ils couvrent les factures, la correction des règlements, le rapprochement école et opérateur, la relance et la suspension à dates contrôlées, et la résiliation avec conservation des documents. Le SMTP de recette est Mailpit. L’émetteur, le compte bancaire, la fiscalité, le SMTP et les réglages commerciaux restent à fournir avant la mise en service. [PR #519](https://github.com/tomyrms/Drivy/pull/519).
