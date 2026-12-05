@@ -96,9 +96,10 @@ struct SchoolFieldVisualReview: View {
         themes = SchoolObservationThemeStore(scope: scope, client: agenda.observationThemeClient, cache: SchoolVisualThemeCache())
         recorder = SchoolLiveObservationRecorder(scope: scope, lessonID: SchoolVisualData.plannedLessonID,
             client: agenda.observationClient, themeStore: themes, outbox: SchoolFieldVisualOutbox())
-        live = SchoolCaptureSessionController.visualReviewRecording(lessonID: SchoolVisualData.plannedLessonID, recorder: recorder)
+        live = SchoolCaptureSessionController.visualReviewRecording(lessonID: SchoolVisualData.plannedLessonID,
+            learnerID: context.learner.id, recorder: recorder)
         waiting = SchoolCaptureSessionController.visualReviewRecording(lessonID: SchoolVisualData.plannedLessonID,
-            recorder: recorder, waitingForPosition: true)
+            learnerID: context.learner.id, recorder: recorder, waitingForPosition: true)
         observations = SchoolObservationWorkspace(scope: scope, lessonID: SchoolVisualData.plannedLessonID,
             client: agenda.observationClient, outbox: SchoolFieldVisualOutbox())
         preparation = SchoolCapturePreparationWorkspace(scope: scope, lessonID: SchoolVisualData.plannedLessonID,

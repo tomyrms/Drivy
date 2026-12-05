@@ -144,6 +144,8 @@ import XCTest
         let back = app.descendants(matching: .any)["capture-return"]
         XCTAssertTrue(back.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(back.isHittable)
+        let namedReturn = app.buttons.matching(NSPredicate(format: "value == %@", "Camille de la Fontaine des Prés")).firstMatch
+        XCTAssertTrue(namedReturn.waitForExistence(timeout: 5), app.debugDescription)
         capture(app, name: "retour-trajet-grand-texte-sombre")
         back.tap()
         XCTAssertTrue(app.buttons["capture-signal-observation"].waitForExistence(timeout: 10))

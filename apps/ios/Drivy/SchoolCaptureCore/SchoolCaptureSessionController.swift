@@ -1054,12 +1054,13 @@ final class SchoolCaptureSessionController {
 extension SchoolCaptureSessionController {
     /// Présentation synthétique seulement : aucune source Core Location, aucun
     /// coffre ni autorisation réelle. Ce chemin n'existe pas dans l'IPA Release.
-    static func visualReviewRecording(lessonID: UUID, recorder: SchoolLiveObservationRecorder? = nil,
+    static func visualReviewRecording(lessonID: UUID, learnerID: UUID, recorder: SchoolLiveObservationRecorder? = nil,
                                      waitingForPosition: Bool = false) -> SchoolCaptureSessionController {
         let controller = SchoolCaptureSessionController()
         controller.state = .recording
         controller.captureID = UUID(uuidString: "00000000-0000-0000-0000-000000009091")!
         controller.lessonID = lessonID
+        controller.learnerID = learnerID
         controller.beginning = ContinuousClock.now.advanced(by: .seconds(-214))
         controller.liveObservations = recorder
         controller.locationMessage = waitingForPosition ? SchoolCaptureLocationSignal.waitingForPosition.message : nil

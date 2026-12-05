@@ -244,8 +244,10 @@ struct SchoolVisualShell: View {
     private static let incompleteFields: [SchoolProfileField] = [.birthDate, .postalAddress, .contactPhone]
 
     private static var learnerObject: [String: Any] {
-        ["id": learnerID.uuidString, "schoolId": schoolID.uuidString, "personId": identifier(11).uuidString,
-         "version": 1, "displayName": "Camille Perret", "contactEmail": "camille@example.invalid",
+        let name = ProcessInfo.processInfo.environment["DRIVY_VISUAL_SCREEN"] == "live"
+            ? "Camille de la Fontaine des Prés" : "Camille Perret"
+        return ["id": learnerID.uuidString, "schoolId": schoolID.uuidString, "personId": identifier(11).uuidString,
+         "version": 1, "displayName": name, "contactEmail": "camille@example.invalid",
          "contactPhone": NSNull(), "archivedAt": NSNull(), "profileReadiness": incompleteProfile ? "ACTION_REQUIRED" : "READY"]
     }
 
