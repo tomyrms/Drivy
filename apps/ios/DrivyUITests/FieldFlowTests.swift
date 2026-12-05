@@ -154,22 +154,26 @@ import XCTest
     }
 
     func testAnObservationUsesAPreciseThemeAndAnExplicitStatus() {
-        let app = launch("signal")
-        let priority = app.buttons["live-observation-theme-Priorité à droite"]
-        let attention = app.buttons["live-observation-status-ATTENTION"]
-        XCTAssertTrue(priority.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(app.buttons["live-observation-theme-Signalisation"].exists)
-        XCTAssertFalse(attention.exists, "Une appréciation demande d’abord le choix d’un thème.")
-        capture(app, name: "signal-themes")
-        priority.tap()
-        XCTAssertTrue(attention.waitForExistence(timeout: 5))
-        XCTAssertTrue(attention.isEnabled)
-        XCTAssertTrue(priority.exists && priority.isSelected)
-        XCTAssertTrue(app.buttons["live-observation-theme-Signalisation"].exists)
-        capture(app, name: "signal-status")
-        attention.tap()
-        XCTAssertTrue(app.staticTexts["field-observation-saved"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(attention.exists)
+        continueAfterFailure = false
+        for appearance in ["Light", "Dark"] {
+            let app = launch("signal", appearance: appearance)
+            let priority = app.buttons["live-observation-theme-Priorité à droite"]
+            let attention = app.buttons["live-observation-status-ATTENTION"]
+            XCTAssertTrue(priority.waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertTrue(app.buttons["live-observation-theme-Signalisation"].exists)
+            XCTAssertFalse(attention.exists, "Une appréciation demande d’abord le choix d’un thème.")
+            capture(app, name: "signal-themes-\(appearance.lowercased())")
+            priority.tap()
+            XCTAssertTrue(attention.waitForExistence(timeout: 5))
+            XCTAssertTrue(attention.isEnabled)
+            XCTAssertTrue(priority.exists && priority.isSelected)
+            XCTAssertTrue(app.buttons["live-observation-theme-Signalisation"].exists)
+            capture(app, name: "signal-status-\(appearance.lowercased())")
+            attention.tap()
+            XCTAssertTrue(app.staticTexts["field-observation-saved"].waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertFalse(attention.exists)
+            app.terminate()
+        }
     }
 
     func testAnUnstartedLessonMustStartBeforeFinishingAndSavingItsReport() {
@@ -318,9 +322,10 @@ import XCTest
         return tab
     }
 
-    private func launch(_ screen: String) -> XCUIApplication {
+    private func launch(_ screen: String, appearance: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
+        if let appearance { app.launchArguments = ["-AppleInterfaceStyle", appearance] }
         app.launch()
         return app
     }
