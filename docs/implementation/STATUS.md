@@ -1,12 +1,22 @@
+## 5 décembre 2026 — Audit de cohérence web · plateforme et abonnement (W17, W18 et W20)
+
+- Les trois constats du 2 décembre ont été reproduits sur `master` `ea4b6f51`, après la fusion de la PR #519.
+- W17 · « Tableau de bord » figure dans l’arbre d’accessibilité comme titre de niveau 2 et nom de la section. Le titre est masqué comme celui des autres panneaux.
+- W18 · Les factures sans document affichent le badge secondaire « PDF indisponible ». Quand la place manque, la ligne empile l’intitulé et le montant pour les garder lisibles avec le badge. Le test de rendu couvre aussi l’action Télécharger des factures avec PDF.
+- W20 · Le relevé et les chiffres des écoles adoptent leurs dispositions empilées selon la largeur du panneau en rem. Les libellés et les montants reviennent à la ligne dans leur cellule.
+- Vérifié dans l’aperçu synthétique Chromium aux 12 combinaisons de 375, 768 et 1280 px, des thèmes clair et sombre et du texte à 100 % et 200 % (racine de 16 et 32 px). À 1280 px et 200 %, le débordement horizontal de la Plateforme passe de 160 à 0 px. À 375 px et 200 %, les intitulés et les montants des factures restent séparés. Le filtrage, l’ouverture des lignes d’écoles au clavier et le détail des factures ont été rejoués. [Captures avant/après](proofs/plateforme-20261205/).
+- `npm run typecheck`, `npm run build`, build de l’aperçu et `git diff --check` réussis. Vitest Web · 107 fichiers, 1 195 tests réussis et 1 échec attendu. Smoke de l’aperçu · 34 contrôles réussis. Aucun script lint Web dédié dans le dépôt.
+- **À qualifier** · Safari et Firefox, taille du texte réglée par le navigateur et navigation avec un lecteur d’écran. Les vérifications portent sur l’aperçu local. Aucun déploiement.
+
 ## 5 décembre 2026 — Audit de cohérence Web, compte et invitations (chantier 4)
 
 - W10. Les confirmations d’abandon du portail, des éditeurs de leçon, de cours et d’horaires et des Signalements du compte utilisent « Quitter sans enregistrer ». « Continuer la saisie » conserve les modifications.
 - W12. Après un refus définitif d’invitation, le portail propose « Voir mes écoles » ou « Changer de compte » selon le motif. « Réessayer » relit les invitations dont l’aperçu a changé. Quand le résultat est inconnu, la reprise conserve la demande déjà envoyée.
 - W15 et W16. Le titre « Notifications · Toutes mes écoles » indique la portée du réglage avant les bascules. Le bouton « Rejoindre l’école » reprend le libellé iOS après lecture de l’invitation.
-- Les recettes navigateur actives utilisent le nouveau libellé pour les invitations par e-mail et par code.
-- Vérifié sous Node 24 avec les 107 fichiers de tests Web (1 197 tests réussis et 1 échec attendu), le contrôle TypeScript, les compilations du client, du BFF et de l’aperçu, et `git diff --check`. Le projet Web ne définit pas de commande de lint.
-- Chromium à 375 et 1280 px, en clair et en sombre, sur données fictives. Contrôle des confirmations d’abandon au clavier, du titre et d’une bascule des notifications, de l’acceptation nominale, des refus et de la reprise après perte de réponse. La reprise envoie le même corps de demande. Captures et résultats conservés localement.
-- À qualifier avec le fournisseur d’identité et le BFF réels, puis dans Safari et avec un lecteur d’écran.
+- Les recettes Chromium avec OIDC, BFF, API et PostgreSQL vérifient le nouveau libellé pour les invitations par e-mail et par code.
+- Vérifié sous Node 24 avec la suite Vitest Web, le contrôle TypeScript, les compilations du client, du BFF et de l’aperçu, et `git diff --check`. Le projet Web ne définit pas de commande de lint.
+- 56 parcours Chromium à 375 et 1280 px en clair et en sombre sur données fictives, complétés par 34 contrôles de fumée. Contrôle des confirmations d’abandon au clavier, du titre et de la synchronisation des notifications, de l’acceptation nominale, des refus et de la reprise après perte de réponse. La reprise envoie le même corps de demande. Captures et résultats conservés localement.
+- À qualifier sur le service déployé, dans Safari et avec un lecteur d’écran.
 
 ## 2 décembre 2026 — Audit de cohérence web : navigation et annuaires (chantier Web 2, W02, W03, W04, W07, W19)
 
