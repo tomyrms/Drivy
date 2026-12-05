@@ -6,11 +6,12 @@ import {
   type InvitationPreview, type Me, type Member, type Session,
 } from '../../protocol';
 import {
-  acceptanceFailure, accountEntryDestination, admissionNeedsCheck, canAcceptInvitation, invitationNeedsVerifiedEmail, sessionLost,
+  acceptanceFailure, accountEntryDestination, admissionNeedsCheck, canAcceptInvitation, invitationFailureAction, invitationNeedsVerifiedEmail, sessionLost,
   type AccessKind, type EntryPageKind, type EntryRoutes,
 } from './entry-model';
 
 type Preview = { data: InvitationPreview; confirmation: string };
+type EntryError = { message: string; action: ReturnType<typeof invitationFailureAction> };
 
 /**
  * Session, linked schools and received invitation of `/app` and `/app/invitation`: the historical `App` behaviour,
@@ -27,7 +28,7 @@ export function useEntrySession({ invitationLink, initialPage, routes }: { invit
   const [reviewed, setReviewed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState<string | null>('Ouverture de votre espace…');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<EntryError | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [linkMustReopen, setLinkMustReopen] = useState(false);
   const [linkError, setLinkError] = useState(invitationLink.error);
@@ -73,7 +74,7 @@ export function useEntrySession({ invitationLink, initialPage, routes }: { invit
         // The new link was not admitted. Recover the preceding server-owned intention,
         // instead of repeatedly trying to replace its unknown result.
         setUncertain(true);
-        setError('Une précédente acceptation doit être vérifiée. Le nouveau lien n’a pas été ouvert ; vous pourrez le rouvrir ensuite.');
+        setError({ message: 'Une précédente acceptation doit être vérifiée. Le nouveau lien n’a pas été ouvert ; vous pourrez le rouvrir ensuite.', action: 'retry' });
       }
       if (current !== generation.current) return;
       invitationLink.token = null;
@@ -116,7 +117,7 @@ export function useEntrySession({ invitationLink, initialPage, routes }: { invit
         acceptedSession.current = null;
         if (pageRef.current === 'invitation') setLinkMustReopen(true);
       }
-      setError(errorMessage(cause));
+      setError({ message: errorMessage(cause), action: pageRef.current === 'invitation' ? invitationFailureAction(cause) : 'retry' });
     } finally {
       if (current === generation.current) {
         inFlight.current = false;

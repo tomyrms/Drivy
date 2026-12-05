@@ -32,9 +32,10 @@ function ReferenceRoute({ section }: { section: SectionKey }) {
   const { navigate } = useConsole();
   const loaded = useLegacyReference(section);
   return <section className="cat-page">
-    {loaded.status === 'error'
+    <h1>Formations</h1>
+    {loaded.status === 'ready' && loaded.data === null
       ? <Empty className="cat-empty"><EmptyHeader><EmptyMedia variant="icon"><BookOpen /></EmptyMedia><EmptyTitle>Référence introuvable</EmptyTitle>
-        <EmptyDescription>{loaded.error ?? 'Cet élément n’existe pas ou n’est pas accessible avec vos accès.'}</EmptyDescription></EmptyHeader>
+        <EmptyDescription>Cet élément n’existe pas ou n’est pas accessible avec vos accès.</EmptyDescription></EmptyHeader>
         <EmptyContent><Button variant="outline" onClick={() => navigate('formations', {})}>Voir les formations</Button></EmptyContent></Empty>
       : <ReadFeedback loaded={loaded} label="Recherche de l’élément demandé" />}
   </section>;

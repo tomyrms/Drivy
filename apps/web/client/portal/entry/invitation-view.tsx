@@ -65,7 +65,7 @@ export function InvitationView({ state, routes }: { state: EntrySessionState; ro
           <Button size="lg" disabled={busy || !state.canAccept} focusableWhenDisabled onClick={state.acceptInvitation}
             aria-describedby={state.emailVerificationRequired ? `${uid}-verify` : !state.reviewed ? `${uid}-hint` : undefined}>
             {state.busy === 'Confirmation par votre école…' && <Loader2 className="entry-spin" aria-hidden="true" />}
-            {state.uncertain ? 'Vérifier et réessayer' : 'Rejoindre cette école'}
+            {state.uncertain ? 'Vérifier et réessayer' : 'Rejoindre l’école'}
           </Button>
           <Button variant="outline" size="lg" disabled={busy || state.uncertain} onClick={state.clearInvitation}>Pas maintenant</Button>
         </div>

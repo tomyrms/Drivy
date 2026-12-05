@@ -144,5 +144,5 @@ function LessonEditor({ original: loadedOriginal, requestId, learnerId, catalogu
 }
 
 function DiscardDialog({ open, onCancel, onDiscard }: { open: boolean; onCancel: () => void; onDiscard: () => void }) {
-  return <Dialog open={open} onOpenChange={value => { if (!value) onCancel(); }}><DialogContent><DialogHeader><DialogTitle>Quitter sans enregistrer ?</DialogTitle><DialogDescription>Votre saisie sera perdue.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={onCancel}>Continuer la saisie</Button><Button variant="destructive" onClick={onDiscard}>Abandonner</Button></DialogFooter></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={value => { if (!value) onCancel(); }}><DialogContent><DialogHeader><DialogTitle>Quitter sans enregistrer ?</DialogTitle><DialogDescription>Votre saisie sera perdue.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={onCancel}>Continuer la saisie</Button><Button variant="destructive" onClick={onDiscard}>Quitter sans enregistrer</Button></DialogFooter></DialogContent></Dialog>;
 }

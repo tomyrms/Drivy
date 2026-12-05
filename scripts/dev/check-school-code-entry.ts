@@ -80,7 +80,7 @@ export async function verifySchoolCodeEntry(options:{browser:Browser;origin:stri
       assert(await preview.locator('.entry-facts').getByText(`${firstName} ${lastName}`,{exact:true}).isVisible()
         &&await page.getByLabel('Code ou lien reçu',{exact:true}).count()===0,
         `Le code du ${fresh?'nouveau compte':'compte existant'} est conservé jusqu’à l’aperçu de l’école et de l’identité, sans nouvelle saisie`);
-      const join=preview.getByRole('button',{name:'Rejoindre cette école',exact:true});
+      const join=preview.getByRole('button',{name:'Rejoindre l’école',exact:true});
       step('absence de dossier avant la confirmation');
       assert(await join.isDisabled()&&(await administration.query('SELECT count(*)::int AS n FROM drivy.learner_profile WHERE school_id=$1',[schoolId])).rows[0].n===before,
         'Lire l’aperçu du code ne crée aucun dossier avant la confirmation volontaire');
