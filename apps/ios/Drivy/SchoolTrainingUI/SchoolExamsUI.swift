@@ -531,10 +531,7 @@ struct SchoolExamScheduleSheet: View {
                     else if !escortValid { DrivyActionNote(text: "Choisis le moniteur et une durée d’accompagnement de 12 heures au plus, qui finit après son début.", isError: true) }
                     else if tooLong { DrivyActionNote(text: "Raccourcis le texte saisi.", isError: true) }
                     Button { Task { if await submit() { dismiss() } } } label: {
-                        HStack(spacing: DrivySpacing.xs) {
-                            if model.isSending { ProgressView().accessibilityHidden(true) }
-                            Text(asksReason ? "Enregistrer" : "Prévoir l’examen")
-                        }
+                        DrivyBusyLabel(title: asksReason ? "Enregistrer" : "Prévoir l’examen", busyTitle: "Enregistrement…", isBusy: model.isSending)
                     }
                     .buttonStyle(DrivyPrimaryButtonStyle())
                     .disabled(!escortValid || tooLong || model.isSending || creationClosed)
@@ -624,10 +621,7 @@ struct SchoolExamResultSheet: View {
                     Button {
                         Task { if await model.setResult(exam, result: result, note: note, reason: reason) { dismiss() } }
                     } label: {
-                        HStack(spacing: DrivySpacing.xs) {
-                            if model.isSending { ProgressView().accessibilityHidden(true) }
-                            Text(correction ? "Corriger le résultat" : "Enregistrer le résultat")
-                        }
+                        DrivyBusyLabel(title: correction ? "Corriger le résultat" : "Enregistrer le résultat", busyTitle: "Enregistrement…", isBusy: model.isSending)
                     }
                     .buttonStyle(DrivyPrimaryButtonStyle())
                     .disabled(missingReason || tooLong || model.isSending)

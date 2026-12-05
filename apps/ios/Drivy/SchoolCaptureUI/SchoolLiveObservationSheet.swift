@@ -203,13 +203,14 @@ struct SchoolLiveObservationPalette: View {
                 guard recorder.markMoment(at: observedAt, anchor: anchor) else { return }
                 recorded()
             } label: {
-                SchoolMarkerEmblem(size: 28)
+                // Au soleil, un bouton estompé se lit mal : l’attente prend les jetons désactivés, pleins.
+                SchoolMarkerEmblem(size: 28, isEnabled: !writesWait)
                     .frame(width: DrivyLayout.tapTarget, height: DrivyLayout.tapTarget)
+                    .background(writesWait ? DrivyTheme.disabledSurface : .clear, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(DrivyTileButtonStyle())
             .disabled(!recorder.canRecord)
-            .opacity(writesWait ? 0.45 : 1)
             .animation(DrivyMotion.feedback(reduceMotion), value: writesWait)
             .accessibilityLabel("Marquer un moment")
             .accessibilityIdentifier("live-observation-marker")
@@ -285,11 +286,11 @@ struct SchoolLiveObservationPalette: View {
                   recorder.record(theme: selected, status: status, at: observedAt, anchor: anchor) else { return }
             recorded()
         } label: {
-            SchoolAppraisalLabel(status: status, isVertical: !dynamicTypeSize.isAccessibilitySize)
+            SchoolAppraisalLabel(status: status, isVertical: !dynamicTypeSize.isAccessibilitySize,
+                                 isEnabled: selected != nil && !writesWait)
         }
         .buttonStyle(SchoolObservationChoiceStyle(pressedFill: status.tone.background))
         .disabled(selected == nil || !recorder.canRecord)
-        .opacity(selected == nil || writesWait ? 0.45 : 1)
         .animation(DrivyMotion.feedback(reduceMotion), value: writesWait)
         // The reserved choices are not actionable until a theme has been chosen.
         .accessibilityHidden(selected == nil)
@@ -314,6 +315,8 @@ struct SchoolLiveObservationPalette: View {
 private struct SchoolAppraisalLabel: View {
     let status: SchoolObservationStatus
     let isVertical: Bool
+    /// Indisponible (aucun thème choisi, écriture en attente) : `disabledSurface` + `disabledText`, jamais une opacité.
+    var isEnabled = true
 
     var body: some View {
         Group {
@@ -333,15 +336,17 @@ private struct SchoolAppraisalLabel: View {
                 }
             }
         }
-        .foregroundStyle(DrivyTheme.text)
+        .foregroundStyle(isEnabled ? DrivyTheme.text : DrivyTheme.disabledText)
         .padding(DrivySpacing.xs)
         .frame(maxWidth: .infinity, minHeight: isVertical ? 76 : 56)
+        .background(isEnabled ? .clear : DrivyTheme.disabledSurface,
+                    in: RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous))
     }
 
     private var symbol: some View {
         DrivyObservationGlyphImage(glyph: status.glyph)
-            .foregroundStyle(status.tone.signal)
+            .foregroundStyle(isEnabled ? status.tone.signal : DrivyTheme.disabledText)
             .frame(width: 22, height: 22)
             .frame(width: 24, height: 24)
             .accessibilityHidden(true)

@@ -1309,11 +1309,11 @@ private struct MessagingReactionChips: View {
     }
 
     private func chip(_ text: String, own: Bool, sending: Bool) -> some View {
+        // En envoi : fond désactivé et filet pointillé ; l’emoji reste plein, jamais une opacité.
         Text(text)
             .font(.body)
-            .opacity(sending ? 0.7 : 1)
             .padding(6)
-            .background(Circle().fill(own ? DrivyTheme.accentSoft : DrivyTheme.surfaceMuted))
+            .background(Circle().fill(sending ? DrivyTheme.disabledSurface : own ? DrivyTheme.accentSoft : DrivyTheme.surfaceMuted))
             .overlay(Circle().stroke(DrivyTheme.canvas, style: StrokeStyle(lineWidth: 2, dash: sending ? [4, 3] : [])))
     }
 }

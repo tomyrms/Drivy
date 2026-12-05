@@ -260,15 +260,18 @@ struct DrivyRowChevron: View {
     }
 }
 
-/// Rows highlight while pressed without drawing a card around every item. A disabled row dims its label only
-/// (layout and highlight untouched), so it reads as not tappable.
+/// Rows highlight while pressed without drawing a card around every item. A disabled row takes the disabled ink
+/// (`disabledText`), never an opacity; a row has no shape of its own, so no `disabledSurface` is drawn. Labels that
+/// set their own ink read `isEnabled` (see `DrivyLessonRow`).
 struct DrivyRowButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(isEnabled ? 1 : 0.5)
+        // Active, la ligne garde l’encre de son libellé ; désactivée, l’encre par défaut passe à `disabledText`.
+        Group {
+            if isEnabled { configuration.label } else { configuration.label.foregroundStyle(DrivyTheme.disabledText) }
+        }
             .background {
                 RoundedRectangle(cornerRadius: DrivyRadius.field, style: .continuous)
                     .fill(DrivyTheme.surfaceMuted)

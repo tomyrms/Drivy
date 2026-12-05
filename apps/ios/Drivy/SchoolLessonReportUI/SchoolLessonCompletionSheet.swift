@@ -72,10 +72,7 @@ struct SchoolLessonCompletionSheet: View {
                             isSubmitting = false
                         }
                     } label: {
-                        HStack(spacing: DrivySpacing.xs) {
-                            if isSubmitting { ProgressView().accessibilityHidden(true) }
-                            Text("Terminer la leçon")
-                        }
+                        DrivyBusyLabel(title: "Terminer la leçon", busyTitle: "Fin de la leçon…", isBusy: isSubmitting)
                     }
                     .buttonStyle(DrivyPrimaryButtonStyle())
                     .disabled(!model.canMutate || isSubmitting || (model.completionNeedsReason && !validReason))

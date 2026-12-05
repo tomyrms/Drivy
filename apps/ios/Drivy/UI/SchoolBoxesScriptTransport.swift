@@ -72,6 +72,8 @@ final class SchoolBoxesScriptTransport: SchoolHTTPTransport, @unchecked Sendable
     }
 
     private func refuse(_ request: URLRequest, url: URL) async throws -> SchoolHTTPResponse {
+        // Laisse le temps au test UI d’observer le libellé et la désactivation avant la réponse.
+        try await Task.sleep(for: .seconds(5))
         markRefused()
         var parts = url.pathComponents
         guard let index = parts.firstIndex(of: "lesson-change-requests") else { throw SchoolAPIError.invalidResponse }

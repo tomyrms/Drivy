@@ -157,8 +157,14 @@ struct SchoolMyProfileView: View {
                 ZStack {
                     // Le dernier choix s’affiche aussitôt ; les autres membres ne le voient qu’après l’école (#118).
                     DrivyAvatar(name: previewName, size: 72, photo: editor.displayedPhoto(confirmed: workspace.selfPhoto?.data))
-                        .opacity(editor.photoIntent == nil ? 1 : 0.6)
-                    if editor.photoIntent != nil { ProgressView().accessibilityLabel("Envoi de la photo…") }
+                    if editor.photoIntent != nil {
+                        // La photo reste pleine : l’attente se dit sur un disque désactivé, jamais par une opacité.
+                        ProgressView()
+                            .tint(DrivyTheme.disabledText)
+                            .padding(DrivySpacing.xs)
+                            .background(DrivyTheme.disabledSurface, in: Circle())
+                            .accessibilityLabel("Envoi de la photo…")
+                    }
                 }
                 VStack(alignment: .leading, spacing: DrivySpacing.xs) {
                     // L’aperçu : la photo et le nom affiché, comme les membres de l’école les voient (#157).
