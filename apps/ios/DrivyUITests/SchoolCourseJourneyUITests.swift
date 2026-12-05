@@ -124,11 +124,11 @@ import XCTest
         XCTAssertTrue(app.textFields["course-title"].waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(app.navigationBars["Pas encore proposé"].exists, app.debugDescription)
         attachScreen("Cours pas encore proposé — clair", in: app)
-        // L’apparence changée pendant que l’app tourne n’est pas encore rendue à la capture suivante :
-        // relancer en sombre, comme les autres captures sombres.
+        // Relancer en sombre avec les arguments de la campagne visuelle : changer l’apparence de l’appareil pendant
+        // que l’app tourne laissait la capture en clair (runs 47548604473 et 47567901840).
         app.terminate()
         XCUIDevice.shared.appearance = .dark
-        app = launch("course-editor")
+        app = launch("course-editor", dark: true)
         let title = app.textFields["course-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 15), app.debugDescription)
         let editor = app.navigationBars["Pas encore proposé"]
@@ -336,13 +336,14 @@ import XCTest
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
-    private func launch(_ screen: String, largeText: Bool = false) -> XCUIApplication {
+    private func launch(_ screen: String, largeText: Bool = false, dark: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        if dark { app.launchArguments += ["-AppleInterfaceStyle", "Dark", "-drivy.appearance", "dark"] }
         app.launch()
         return app
     }
