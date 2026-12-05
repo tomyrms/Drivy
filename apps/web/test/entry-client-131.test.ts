@@ -15,12 +15,13 @@ const entry = await import(/* @vite-ignore */ entryModelPath) as {
   accessCodeSchema: z.ZodType;
   accountCreationFailure(kind: string | null, cause: unknown): unknown;
   acceptanceFailure(cause: unknown): { dropPreview: boolean; uncertain: boolean };
+  invitationFailureAction(cause: unknown): 'schools' | 'switch-account' | 'retry';
   codeFromInput(value: string): string;
   entryFailureMessage(cause: unknown): string;
   sessionLost(cause: unknown): boolean;
 };
 const { RequestFailure, endSession, errorMessage, okSchema, request } = protocol;
-const { accessCodeSchema, accountCreationFailure, acceptanceFailure, codeFromInput, entryFailureMessage, sessionLost } = entry;
+const { accessCodeSchema, accountCreationFailure, acceptanceFailure, codeFromInput, entryFailureMessage, invitationFailureAction, sessionLost } = entry;
 
 /**
  * #131, écritures web d'entrée sans test dédié (matrice W01, W03, W04, W05, W06) : ce qui part sur le réseau, avec quelle
@@ -100,6 +101,23 @@ describe('Chaque échec garde une seule lecture : refus définitif, résultat à
   test('W04 : une invitation changée ou utilisée écarte l\'aperçu, sans prétendre que le résultat est incertain', () => {
     for (const code of ['INVITATION_EXPIRED', 'INVITATION_REVOKED', 'INVITATION_USED', 'INVITATION_PREVIEW_CHANGED'])
       expect(acceptanceFailure(new RequestFailure(code, 409))).toEqual({ dropPreview: true, uncertain: false });
+  });
+
+  test('les invitations devenues inutilisables ramènent aux écoles du compte', () => {
+    for (const [code, status] of [['INVITATION_EXPIRED', 410], ['INVITATION_REVOKED', 409], ['INVITATION_USED', 409],
+      ['INVITATION_NOT_FOUND', 404], ['INVITATION_CODE_INVALID', 404], ['INVITATION_INVALID', 0], ['INVITATION_REQUIRED', 400], ['SCHOOL_NOT_ACTIVE', 409]] as const)
+      expect(invitationFailureAction(new RequestFailure(code, status))).toBe('schools');
+  });
+
+  test('un refus lié au compte permet de changer de compte', () => {
+    for (const code of ['INVITATION_IDENTITY_MISMATCH', 'EMAIL_NOT_VERIFIED', 'IDENTITY_EMAIL_NOT_VERIFIED'])
+      expect(invitationFailureAction(new RequestFailure(code, 403))).toBe('switch-account');
+  });
+
+  test('un aperçu modifié, une lecture interrompue ou une acceptation en cours restent consultables', () => {
+    for (const [code, status] of [['INVITATION_PREVIEW_CHANGED', 409], ['INVITATION_CHANGED', 409], ['NETWORK_UNAVAILABLE', 0],
+      ['INTERNAL_ERROR', 503], ['INVITATION_IN_PROGRESS', 409], ['INVITATION_RESULT_UNKNOWN', 409]] as const)
+      expect(invitationFailureAction(new RequestFailure(code, status))).toBe('retry');
   });
 
   test('une réponse sans type JSON, mal formée ou venue d\'une autre adresse ne confirme rien', async () => {

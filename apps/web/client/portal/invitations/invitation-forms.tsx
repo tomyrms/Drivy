@@ -39,18 +39,20 @@ export function CodeForm({ state }: { state: InvitationsState }) {
 /** Inviting by e-mail: an address and the roles proposed, within what the viewer may propose. */
 export function EmailForm({ state }: { state: InvitationsState }) {
   const locked = !state.canWrite;
+  const emailError = state.showErrors ? state.emailError : null;
+  const roleError = state.showErrors ? state.roleError : null;
   return <form className="invitation-form" onSubmit={event => { event.preventDefault(); state.review(); }} noValidate>
     <FieldGroup>
-      <Field data-invalid={state.showErrors && !!state.emailError}><FieldLabel htmlFor="invitation-email">Adresse e-mail</FieldLabel>
+      <Field data-invalid={!!emailError}><FieldLabel htmlFor="invitation-email">Adresse e-mail</FieldLabel>
         <Input id="invitation-email" type="email" inputMode="email" autoComplete="off" maxLength={254} value={state.email} onChange={event => state.setEmail(event.target.value)} disabled={locked}
-          aria-invalid={state.showErrors && !!state.emailError} />
-        {state.showErrors && state.emailError && <FieldError>{state.emailError}</FieldError>}</Field>
-      <FieldSet><FieldLegend>Rôles proposés</FieldLegend>
+          aria-invalid={!!emailError} aria-describedby={emailError ? 'invitation-email-error' : undefined} />
+        {emailError && <FieldError id="invitation-email-error">{emailError}</FieldError>}</Field>
+      <FieldSet aria-invalid={!!roleError} aria-describedby={roleError ? 'invitation-roles-error' : undefined}><FieldLegend>Rôles proposés</FieldLegend>
         <div className="invitation-choices">{accessRoles.filter(role => state.proposable.includes(role.value)).map(role => <Field key={role.value} orientation="horizontal" className="invitation-choice" data-selected={state.invitedRoles.includes(role.value)}>
           <Checkbox id={`invited-${role.value}`} checked={state.invitedRoles.includes(role.value)} disabled={locked}
             onCheckedChange={checked => state.setInvitedRoles(values => checked ? [...values, role.value] : values.filter(value => value !== role.value))} />
           <FieldContent><FieldLabel htmlFor={`invited-${role.value}`}>{roleLabel(role.value)}</FieldLabel><FieldDescription>{role.description}</FieldDescription></FieldContent></Field>)}</div>
-        {state.showErrors && state.roleError && <FieldError>{state.roleError}</FieldError>}
+        {roleError && <FieldError id="invitation-roles-error">{roleError}</FieldError>}
       </FieldSet>
     </FieldGroup>
     <FormActions state={state} />

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarOff, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarOff } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
@@ -34,9 +34,7 @@ function AbsenceRow({ item, mark, state, commands }: { item: Closure; mark: RowM
 }
 
 export function AbsencesReading({ state, commands }: { state: ScheduleState; commands: ScheduleCommands }) {
-  const open = () => { commands.clearOutcome(); state.setView({ kind: 'absence' }); };
-  if (commands.absences.length === 0) return <Empty className="schedule-empty"><EmptyHeader><EmptyMedia variant="icon"><CalendarOff /></EmptyMedia><EmptyTitle>Aucune absence prévue</EmptyTitle></EmptyHeader>
-    <EmptyContent><Button disabled={!state.writable} onClick={open}><Plus data-icon="inline-start" />Ajouter une absence</Button></EmptyContent></Empty>;
+  if (commands.absences.length === 0) return <Empty className="schedule-empty"><EmptyHeader><EmptyMedia variant="icon"><CalendarOff /></EmptyMedia><EmptyTitle>Aucune absence prévue</EmptyTitle></EmptyHeader></Empty>;
   return <section aria-labelledby="schedule-absences-title" className="schedule-section">
     <h2 id="schedule-absences-title">Absences prévues</h2>
     <ul className="schedule-rules">{commands.absences.map(item => <AbsenceRow key={item.id} item={item} mark={commands.absenceMarks.get(item.id)} state={state} commands={commands} />)}</ul>
@@ -81,6 +79,7 @@ export function AbsenceEditor({ state, commands, restored }: { state: ScheduleSt
   const refusal = returned ?? commands.outcomeFor(ABSENCE_TAG);
   const refusedInterval = isFieldRefusal(refusal) ? refusal?.message : undefined;
   const showing = touched ? problems : {};
+  const endError = showing.end ?? refusedInterval;
   const change = (patch: Partial<AbsenceDraft>) => { setReturned(null); commands.clearOutcome(ABSENCE_TAG); setDraft(previous => ({ ...previous, ...patch })); };
   const close = () => { if (dirty) setDiscard(true); else state.setView(null); };
   const review = () => { setTouched(true); if (Object.keys(problems).length === 0) setStage('review'); };
@@ -95,10 +94,20 @@ export function AbsenceEditor({ state, commands, restored }: { state: ScheduleSt
     {stage === 'edit' ? <form className="schedule-form" noValidate onSubmit={event => { event.preventDefault(); review(); }}>
       <FieldGroup>
         <div className="schedule-field-row">
-          <Field data-invalid={Boolean(showing.start)}><FieldLabel htmlFor="absence-start">Début ({school.timeZone})</FieldLabel><Input id="absence-start" type="datetime-local" value={draft.start} aria-invalid={Boolean(showing.start)} disabled={locked} onChange={event => change({ start: event.target.value })} />{showing.start && <FieldError>{showing.start}</FieldError>}</Field>
-          <Field data-invalid={Boolean(showing.end || refusedInterval)}><FieldLabel htmlFor="absence-end">Fin ({school.timeZone})</FieldLabel><Input id="absence-end" type="datetime-local" value={draft.end} aria-invalid={Boolean(showing.end || refusedInterval)} disabled={locked} onChange={event => change({ end: event.target.value })} />{(showing.end || refusedInterval) && <FieldError>{showing.end ?? refusedInterval}</FieldError>}</Field>
+          <Field data-invalid={Boolean(showing.start)}><FieldLabel htmlFor="absence-start">Début ({school.timeZone})</FieldLabel>
+            <Input id="absence-start" type="datetime-local" value={draft.start} aria-invalid={Boolean(showing.start)} aria-describedby={showing.start ? 'absence-start-error' : undefined}
+              disabled={locked} onChange={event => change({ start: event.target.value })} />
+            {showing.start && <FieldError id="absence-start-error">{showing.start}</FieldError>}</Field>
+          <Field data-invalid={Boolean(endError)}><FieldLabel htmlFor="absence-end">Fin ({school.timeZone})</FieldLabel>
+            <Input id="absence-end" type="datetime-local" value={draft.end} aria-invalid={Boolean(endError)} aria-describedby={endError ? 'absence-end-error' : undefined}
+              disabled={locked} onChange={event => change({ end: event.target.value })} />
+            {endError && <FieldError id="absence-end-error">{endError}</FieldError>}</Field>
         </div>
-        <Field data-invalid={Boolean(showing.reason)}><FieldLabel htmlFor="absence-reason">Motif (facultatif)</FieldLabel><Textarea id="absence-reason" value={draft.reason} maxLength={ABSENCE_REASON_LIMIT} rows={3} aria-describedby="absence-reason-help" aria-invalid={Boolean(showing.reason)} disabled={locked} onChange={event => change({ reason: event.target.value })} /><FieldDescription id="absence-reason-help">Visible par l’administration et les moniteurs de l’école.</FieldDescription>{showing.reason && <FieldError>{showing.reason}</FieldError>}</Field>
+        <Field data-invalid={Boolean(showing.reason)}><FieldLabel htmlFor="absence-reason">Motif (facultatif)</FieldLabel>
+          <Textarea id="absence-reason" value={draft.reason} maxLength={ABSENCE_REASON_LIMIT} rows={3} aria-invalid={Boolean(showing.reason)}
+            aria-describedby={showing.reason ? 'absence-reason-help absence-reason-error' : 'absence-reason-help'} disabled={locked} onChange={event => change({ reason: event.target.value })} />
+          <FieldDescription id="absence-reason-help">Visible par l’administration et les moniteurs de l’école.</FieldDescription>
+          {showing.reason && <FieldError id="absence-reason-error">{showing.reason}</FieldError>}</Field>
       </FieldGroup>
       <ScheduleRefusal outcome={refusal} blocked={blocked} instructorName={state.instructorName} busy={locked} onAgenda={agenda} onReread={() => { setReturned(null); commands.clearOutcome(ABSENCE_TAG); state.refresh(); }} />
       <div className="schedule-footer"><Button type="button" variant="ghost" disabled={locked} onClick={close}>Annuler</Button>

@@ -96,7 +96,8 @@ export function DashboardSection({ dashboard, busy, openClient }: { dashboard: P
   const filtered = filters.situation !== null || filters.metric !== null || filters.onlyActions || filters.query.trim() !== '';
   const choose = (metric: DashboardMetric | null) => setFilters({ ...filters, metric });
 
-  return <div className="platform-dashboard" aria-busy={status === 'loading'}>
+  return <section className="platform-section platform-dashboard" aria-labelledby="platform-dashboard-title" aria-busy={status === 'loading'}>
+    <h2 id="platform-dashboard-title">Tableau de bord</h2>
     <div className="platform-dashboard-period">
       <div role="group" aria-label="Période">
         {dashboardPresets.map(item => <Button key={item.value} size="sm" variant={dashboard.preset === item.value ? 'secondary' : 'ghost'} aria-pressed={dashboard.preset === item.value}
@@ -147,5 +148,5 @@ export function DashboardSection({ dashboard, busy, openClient }: { dashboard: P
         </li>)}</ul>}
       {filtered && !filters.metric && rows.length > 0 && <p className="platform-count" role="status">{rows.length} sur {data.clients.length} · facturé {chf(shown.invoiced)} · encaissé {chf(shown.collected)} · dû {chf(shown.outstanding)}</p>}
     </>}
-  </div>;
+  </section>;
 }

@@ -587,7 +587,7 @@ async function main() {
     await staffPage.getByRole('heading',{name:'Auto-école Recette · synthétique',exact:true}).waitFor();
     const staffSession=await staffContext.request.get(`${origin}/app/bff/session`);
     assert(z.object({authenticated:z.literal(true),user:z.object({emailVerified:z.literal(true)})}).safeParse(await staffSession.json()).success,'Le moniteur vérifie son adresse avant de rejoindre l’école');
-    const join=staffPage.getByRole('button',{name:'Rejoindre cette école',exact:true});
+    const join=staffPage.getByRole('button',{name:'Rejoindre l’école',exact:true});
     assert(await join.isDisabled()&&(await administration.query("SELECT count(*)::int AS n FROM drivy.membership WHERE school_id=$1",[school.id])).rows[0].n===1,'Lire l’invitation ne crée aucun rattachement sans consentement');
     await staffPage.getByRole('checkbox').check();await join.click();
     await staffPage.getByText('Vous avez rejoint Auto-école Recette · synthétique',{exact:true}).waitFor();

@@ -136,6 +136,7 @@ export function errorMessage(error: unknown): string {
     INVITATION_REVOKED: 'Cette invitation n’est plus disponible. Contactez votre école pour obtenir un nouveau lien.',
     INVITATION_INVALID: 'Ce lien d’invitation n’est pas disponible. Ouvrez le lien le plus récent envoyé par votre école.',
     INVITATION_NOT_FOUND: 'Ce lien d’invitation n’est pas disponible. Ouvrez le lien le plus récent envoyé par votre école.',
+    INVITATION_CODE_INVALID: 'Ce code n’est pas valide ou n’est plus utilisable. Demandez un nouveau code à votre école.',
     INVITATION_USED: 'Cette invitation a déjà été utilisée. Actualisez vos écoles pour vérifier votre accès.',
     INVITATION_IDENTITY_MISMATCH: 'Cette invitation est destinée à une autre adresse. Connectez-vous avec le compte invité.',
     EMAIL_NOT_VERIFIED: 'Vérifiez votre adresse auprès du service de connexion, puis reconnectez-vous pour continuer.',

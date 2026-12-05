@@ -53,6 +53,11 @@ describe('#462 : détail des indicateurs', () => {
 });
 
 describe('#462 : rendu', () => {
+  it('nomme la section du tableau de bord par son titre de niveau 2', () => {
+    const html = render({ status: 'loading' });
+    expect(html).toMatch(/<section [^>]*aria-labelledby="platform-dashboard-title"[^>]*><h2 id="platform-dashboard-title">Tableau de bord<\/h2>/);
+  });
+
   it('une requête échouée n’affiche aucun montant', () => {
     const html = render({ status: 'failed' });
     expect(html).toContain('Tableau de bord indisponible');

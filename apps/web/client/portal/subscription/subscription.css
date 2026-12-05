@@ -23,12 +23,13 @@
 .subscription-none { margin: 0; color: var(--muted-foreground); font-size: var(--text-body); }
 
 .subscription-invoices, .subscription-lines, .subscription-requests, .subscription-modules, .subscription-revisions { display: grid; margin: 0; padding: 0; list-style: none; }
+.subscription-invoices { container: subscription-invoices / inline-size; }
 .subscription-invoices > li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
 .subscription-invoices > li:first-child { padding-top: 0; border-top: 0; }
-.subscription-invoice-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 12px; }
+.subscription-invoice-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 4px 12px; }
 .subscription-invoice-row button { width: 44px; height: 44px; }
-.subscription-invoice-title { display: grid; min-width: 0; }
-.subscription-invoice-title span { color: var(--muted-foreground); font-size: var(--text-meta); overflow-wrap: anywhere; }
+.subscription-invoice-title { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.subscription-invoice-title span { color: var(--muted-foreground); font-size: var(--text-meta); }
 .subscription-invoice-amount { display: grid; justify-items: end; gap: 3px; font-variant-numeric: tabular-nums; }
 .subscription-invoices summary, .subscription-history summary { width: fit-content; min-height: 28px; color: var(--muted-foreground); font-size: var(--text-meta); cursor: pointer; }
 .subscription-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 16px; margin: 6px 0 4px; }
@@ -77,5 +78,10 @@
   .subscription-notices { align-items: stretch; flex-direction: column; }
   .subscription-statement > div { padding: 10px 12px; }
   .subscription-actions > * { flex: 1 1 auto; }
-  .subscription-invoice-row { gap: 8px; }
+  .subscription-invoice-row { column-gap: 8px; }
+}
+@container subscription-invoices (width < 17rem) {
+  .subscription-invoice-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  .subscription-invoice-title { grid-column: 1 / -1; }
+  .subscription-invoice-amount { justify-items: start; overflow-wrap: anywhere; }
 }
