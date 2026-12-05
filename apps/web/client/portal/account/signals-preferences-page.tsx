@@ -84,7 +84,7 @@ export function PortalSignalsPreferencesPage() {
       {scope.departure && <Dialog open onOpenChange={open => { if (!open) scope.setDeparture(null); }}><DialogContent>
         <DialogHeader><DialogTitle>Quitter sans enregistrer ?</DialogTitle><DialogDescription>Vos modifications ne sont pas enregistrées.</DialogDescription></DialogHeader>
         <DialogFooter><Button variant="outline" onClick={() => scope.setDeparture(null)}>Continuer la saisie</Button>
-          <Button onClick={() => { const next = scope.departure; scope.setDeparture(null); scope.unsaved.current.clear(); next?.proceed(); }}>Quitter la page</Button></DialogFooter>
+          <Button onClick={() => { const next = scope.departure; scope.setDeparture(null); scope.unsaved.current.clear(); next?.proceed(); }}>Quitter sans enregistrer</Button></DialogFooter>
       </DialogContent></Dialog>}
     </main>
   </div>;

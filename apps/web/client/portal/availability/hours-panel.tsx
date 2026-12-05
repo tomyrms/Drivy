@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, Clock3, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Clock3 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../components/ui/collapsible';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
-import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '../../components/ui/toggle-group';
@@ -66,8 +66,7 @@ export function HoursReading({ state, commands }: { state: ScheduleState; comman
   const groups = ruleGroups(commands.rules, state.today);
   const open = (ruleId: string | null) => { commands.clearOutcome(); state.setView({ kind: 'rule', ruleId }); };
   const renderList = (rules: Availability[]) => <ul className="schedule-rules">{rules.map(rule => <RuleRow key={rule.id} rule={rule} mark={commands.ruleMarks.get(rule.id)} state={state} commands={commands} onEdit={() => open(rule.id)} />)}</ul>;
-  if (commands.rules.length === 0) return <Empty className="schedule-empty"><EmptyHeader><EmptyMedia variant="icon"><Clock3 /></EmptyMedia><EmptyTitle>Aucun horaire de conduite</EmptyTitle></EmptyHeader>
-    <EmptyContent><Button disabled={!state.writable} onClick={() => open(null)}><Plus data-icon="inline-start" />Ajouter un horaire</Button></EmptyContent></Empty>;
+  if (commands.rules.length === 0) return <Empty className="schedule-empty"><EmptyHeader><EmptyMedia variant="icon"><Clock3 /></EmptyMedia><EmptyTitle>Aucun horaire de conduite</EmptyTitle></EmptyHeader></Empty>;
   return <>
     {state.rules.length > 0 && <WeekOverview state={state} />}
     <section aria-labelledby="schedule-rules-title" className="schedule-section">
@@ -162,6 +161,8 @@ export function RuleEditor({ state, commands, ruleId, restored }: { state: Sched
   const agenda = () => state.context.navigate('agenda', { instructor: state.instructor });
   const reread = () => { setReturned(null); commands.clearOutcome(tag); state.refresh(); };
   const showing = touched ? problems : {};
+  const endError = showing.end ?? refusedInterval;
+  const overlapId = showing.overlap ? 'rule-overlap' : undefined;
   return <section className="schedule-page">
     <Button variant="ghost" className="schedule-back" disabled={locked} onClick={close}><ArrowLeft data-icon="inline-start" />Retour aux horaires</Button>
     <header className="schedule-heading"><div><span className="schedule-eyebrow">{state.instructorName}</span><h1 ref={heading} tabIndex={-1}>{ruleId ? 'Modifier l’horaire' : 'Nouvel horaire'}</h1></div></header>
@@ -170,18 +171,31 @@ export function RuleEditor({ state, commands, ruleId, restored }: { state: Sched
       <FieldGroup>
         <FieldSet data-invalid={Boolean(showing.weekdays)}>
           <FieldLegend>Jours de conduite</FieldLegend>
-          <ToggleGroup multiple variant="outline" className="schedule-days-toggle" aria-label="Jours de conduite" value={draft.weekdays.map(String)} onValueChange={values => toggle(values as string[])} disabled={locked}>
+          <ToggleGroup multiple variant="outline" className="schedule-days-toggle" aria-label="Jours de conduite" aria-invalid={Boolean(showing.weekdays)}
+            aria-describedby={showing.weekdays ? 'rule-weekdays-error' : undefined} value={draft.weekdays.map(String)} onValueChange={values => toggle(values as string[])} disabled={locked}>
             {weekdayLabels.map((label, index) => <ToggleGroupItem key={label} value={String(index + 1)} aria-label={weekdayNames[index]!}>{label}</ToggleGroupItem>)}
           </ToggleGroup>
-          {showing.weekdays && <FieldError>{showing.weekdays}</FieldError>}
+          {showing.weekdays && <FieldError id="rule-weekdays-error">{showing.weekdays}</FieldError>}
         </FieldSet>
         <div className="schedule-field-row">
-          <Field data-invalid={Boolean(showing.start || showing.overlap)}><FieldLabel htmlFor="rule-start">Début</FieldLabel><Input id="rule-start" type="time" value={draft.start} aria-invalid={Boolean(showing.start || showing.overlap)} aria-describedby={showing.overlap ? 'rule-overlap' : undefined} disabled={locked} onChange={event => change({ start: event.target.value })} />{showing.start && <FieldError>{showing.start}</FieldError>}</Field>
-          <Field data-invalid={Boolean(showing.end || refusedInterval || showing.overlap)}><FieldLabel htmlFor="rule-end">Fin</FieldLabel><Input id="rule-end" type="time" value={draft.end} aria-invalid={Boolean(showing.end || refusedInterval || showing.overlap)} aria-describedby={showing.overlap ? 'rule-overlap' : undefined} disabled={locked} onChange={event => change({ end: event.target.value })} />{(showing.end || refusedInterval) && <FieldError>{showing.end ?? refusedInterval}</FieldError>}</Field>
+          <Field data-invalid={Boolean(showing.start || overlapId)}><FieldLabel htmlFor="rule-start">Début</FieldLabel>
+            <Input id="rule-start" type="time" value={draft.start} aria-invalid={Boolean(showing.start || overlapId)}
+              aria-describedby={[showing.start && 'rule-start-error', overlapId].filter(Boolean).join(' ') || undefined} disabled={locked} onChange={event => change({ start: event.target.value })} />
+            {showing.start && <FieldError id="rule-start-error">{showing.start}</FieldError>}</Field>
+          <Field data-invalid={Boolean(endError || overlapId)}><FieldLabel htmlFor="rule-end">Fin</FieldLabel>
+            <Input id="rule-end" type="time" value={draft.end} aria-invalid={Boolean(endError || overlapId)}
+              aria-describedby={[endError && 'rule-end-error', overlapId].filter(Boolean).join(' ') || undefined} disabled={locked} onChange={event => change({ end: event.target.value })} />
+            {endError && <FieldError id="rule-end-error">{endError}</FieldError>}</Field>
         </div>
         <div className="schedule-field-row">
-          <Field data-invalid={Boolean(showing.from)}><FieldLabel htmlFor="rule-from">Valable dès le</FieldLabel><Input id="rule-from" type="date" value={draft.from} aria-invalid={Boolean(showing.from)} disabled={locked} onChange={event => change({ from: event.target.value })} />{showing.from && <FieldError>{showing.from}</FieldError>}</Field>
-          <Field data-invalid={Boolean(showing.until)}><FieldLabel htmlFor="rule-until">Jusqu’au (facultatif)</FieldLabel><Input id="rule-until" type="date" value={draft.until} aria-invalid={Boolean(showing.until)} disabled={locked} onChange={event => change({ until: event.target.value })} />{showing.until && <FieldError>{showing.until}</FieldError>}</Field>
+          <Field data-invalid={Boolean(showing.from)}><FieldLabel htmlFor="rule-from">Valable dès le</FieldLabel>
+            <Input id="rule-from" type="date" value={draft.from} aria-invalid={Boolean(showing.from)} aria-describedby={showing.from ? 'rule-from-error' : undefined}
+              disabled={locked} onChange={event => change({ from: event.target.value })} />
+            {showing.from && <FieldError id="rule-from-error">{showing.from}</FieldError>}</Field>
+          <Field data-invalid={Boolean(showing.until)}><FieldLabel htmlFor="rule-until">Jusqu’au (facultatif)</FieldLabel>
+            <Input id="rule-until" type="date" value={draft.until} aria-invalid={Boolean(showing.until)} aria-describedby={showing.until ? 'rule-until-error' : undefined}
+              disabled={locked} onChange={event => change({ until: event.target.value })} />
+            {showing.until && <FieldError id="rule-until-error">{showing.until}</FieldError>}</Field>
         </div>
         {showing.overlap && <Alert id="rule-overlap" variant="destructive"><AlertTitle>Cet horaire chevauche un autre créneau</AlertTitle><AlertDescription>{dayRange(showing.overlap.weekdays)} · {showing.overlap.localStart}–{showing.overlap.localEnd} · {periodLabel(showing.overlap)}</AlertDescription></Alert>}
       </FieldGroup>

@@ -1,7 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
-import { useConsole, type Outcome } from '../../console/context';
+import { useConsole } from '../../console/context';
 
 export const money = (cents: number) => new Intl.NumberFormat('fr-CH', { style: 'currency', currency: 'CHF' }).format(cents / 100);
 export const dateTime = (instant: string, timeZone: string) => new Intl.DateTimeFormat('fr-CH', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(instant));
@@ -13,7 +13,5 @@ export function ReadFeedback({ loaded, label, stale = false }: { loaded: { statu
   if (loaded.status !== 'error') return null;
   return <Alert variant="destructive"><AlertTitle>{label}</AlertTitle><AlertDescription>{loaded.error}{stale ? ' Les données affichées datent d’une lecture précédente.' : ''}</AlertDescription><div className="agenda-actions"><Button variant="outline" onClick={loaded.reload}>Réessayer</Button>{loaded.needsLogin && <Button variant="outline" onClick={() => context.login()}>Se reconnecter</Button>}</div></Alert>;
 }
-export function CommandFeedback({ outcome, blocked }: { outcome: Outcome; blocked?: string | null | undefined }) {
-  const context = useConsole();
-  return <>{outcome && <Alert variant={outcome.tone === 'error' ? 'destructive' : 'default'}><AlertTitle>{outcome.title}</AlertTitle><AlertDescription>{outcome.message}</AlertDescription>{outcome.needsLogin && <Button variant="outline" onClick={() => context.login({ reauthenticate: outcome.code === 'REAUTH_REQUIRED' })}>Se reconnecter</Button>}</Alert>}{blocked && <Alert><AlertTitle>Confirmation en attente</AlertTitle><AlertDescription>{blocked}</AlertDescription></Alert>}</>;
-}
+/** Même retour de commande que le reste du portail : refus, succès et attente distingués par le ton, le symbole et l'annonce. */
+export { CommandFeedback } from '../components/feedback';

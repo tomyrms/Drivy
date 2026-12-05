@@ -130,7 +130,7 @@ function PolicyTextsCard({ proposals, fieldsPublished, onAdopted }: { proposals:
   const showForm = !adopted || editing || texts.edited;
   const consequences = replacesTexts && impact.status !== 'loading' ? impactSentences(impact.data ?? null) : [];
   const publishesFields = !fieldsPublished && !!proposals;
-  const shownError = (key: keyof PolicyText) => texts.edited ? errors?.[key] ?? null : null;
+  const shownErrors = texts.edited ? errors : null;
 
   async function confirm() {
     if (!value || !valid || !policy) return;
@@ -157,15 +157,18 @@ function PolicyTextsCard({ proposals, fieldsPublished, onAdopted }: { proposals:
     {policy && showForm && value && <form className="settings-form" noValidate onSubmit={event => { event.preventDefault(); if (valid && mayEdit) { runner.clearOutcome(); setReviewing(true); } }}>
       {!adopted && <Badge variant="secondary" className="justify-self-start">Textes proposés par Drivy</Badge>}
       <FieldGroup>
-        <Field data-invalid={!!shownError('noticeText') || undefined}><FieldLabel htmlFor="privacy-information">Information</FieldLabel>
-          <Textarea id="privacy-information" rows={8} maxLength={20_000} value={value.noticeText} disabled={!mayEdit} aria-invalid={!!shownError('noticeText')} onChange={event => texts.setDraft({ ...value, noticeText: event.target.value })} />
-          {shownError('noticeText') && <FieldError>{shownError('noticeText')}</FieldError>}</Field>
-        <Field data-invalid={!!shownError('retentionText') || undefined}><FieldLabel htmlFor="privacy-retention">Conservation</FieldLabel>
-          <Textarea id="privacy-retention" rows={5} maxLength={20_000} value={value.retentionText} disabled={!mayEdit} aria-invalid={!!shownError('retentionText')} onChange={event => texts.setDraft({ ...value, retentionText: event.target.value })} />
-          {shownError('retentionText') && <FieldError>{shownError('retentionText')}</FieldError>}</Field>
-        <Field data-invalid={!!shownError('contactEmail') || undefined}><FieldLabel htmlFor="privacy-contact">Contact pour les données</FieldLabel>
-          <Input id="privacy-contact" type="email" value={value.contactEmail} disabled={!mayEdit} aria-invalid={!!shownError('contactEmail')} onChange={event => texts.setDraft({ ...value, contactEmail: event.target.value })} />
-          {shownError('contactEmail') && <FieldError>{shownError('contactEmail')}</FieldError>}</Field>
+        <Field data-invalid={!!shownErrors?.noticeText || undefined}><FieldLabel htmlFor="privacy-information">Information</FieldLabel>
+          <Textarea id="privacy-information" rows={8} maxLength={20_000} value={value.noticeText} disabled={!mayEdit} aria-invalid={!!shownErrors?.noticeText}
+            aria-describedby={shownErrors?.noticeText ? 'privacy-information-error' : undefined} onChange={event => texts.setDraft({ ...value, noticeText: event.target.value })} />
+          {shownErrors?.noticeText && <FieldError id="privacy-information-error">{shownErrors.noticeText}</FieldError>}</Field>
+        <Field data-invalid={!!shownErrors?.retentionText || undefined}><FieldLabel htmlFor="privacy-retention">Conservation</FieldLabel>
+          <Textarea id="privacy-retention" rows={5} maxLength={20_000} value={value.retentionText} disabled={!mayEdit} aria-invalid={!!shownErrors?.retentionText}
+            aria-describedby={shownErrors?.retentionText ? 'privacy-retention-error' : undefined} onChange={event => texts.setDraft({ ...value, retentionText: event.target.value })} />
+          {shownErrors?.retentionText && <FieldError id="privacy-retention-error">{shownErrors.retentionText}</FieldError>}</Field>
+        <Field data-invalid={!!shownErrors?.contactEmail || undefined}><FieldLabel htmlFor="privacy-contact">Contact pour les données</FieldLabel>
+          <Input id="privacy-contact" type="email" value={value.contactEmail} disabled={!mayEdit} aria-invalid={!!shownErrors?.contactEmail}
+            aria-describedby={shownErrors?.contactEmail ? 'privacy-contact-error' : undefined} onChange={event => texts.setDraft({ ...value, contactEmail: event.target.value })} />
+          {shownErrors?.contactEmail && <FieldError id="privacy-contact-error">{shownErrors.contactEmail}</FieldError>}</Field>
       </FieldGroup>
       <div className="settings-form-actions">
         {adopted && <Button type="button" variant="outline" onClick={() => { texts.reset(); setEditing(false); }}>Annuler</Button>}

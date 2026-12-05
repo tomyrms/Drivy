@@ -83,7 +83,7 @@ function Preview() {
     <div className="preview-controls"><span>Aperçu interactif · aucun compte réel</span><Button variant="ghost" onClick={() => setSettingsOpen(true)}>Scénario d’essai</Button><Button variant="ghost" onClick={() => navigation.confirmNavigation(() => { commandStore.clear(); location.reload(); })}>Réinitialiser</Button></div>
     <Dialog open={navigation.departure !== null} onOpenChange={open => { if (!open) navigation.cancelDeparture(); }}><DialogContent>
       <DialogHeader><DialogTitle>Quitter sans enregistrer ?</DialogTitle><DialogDescription>Vos modifications ne sont pas encore enregistrées.</DialogDescription></DialogHeader>
-      <DialogFooter><Button variant="outline" onClick={navigation.cancelDeparture}>Continuer la saisie</Button><Button onClick={navigation.leave}>Quitter la page</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" onClick={navigation.cancelDeparture}>Continuer la saisie</Button><Button onClick={navigation.leave}>Quitter sans enregistrer</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}><DialogContent>
       <DialogHeader><DialogTitle>Scénario d’essai</DialogTitle><DialogDescription>Ces situations concernent uniquement les données fictives de cet aperçu.</DialogDescription></DialogHeader>
