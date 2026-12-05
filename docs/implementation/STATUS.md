@@ -33,6 +33,14 @@
 - Vérifié : `tsc` (client, serveur, contrôle) propre ; suite web entière verte (106 fichiers, 1183 tests) ; aperçu dans Edge (Playwright) à 375, 768, 1024 et 1280 px en clair et en sombre : 0 carte coupée (7 sur 9 avant à 768 et 1024 px), colonnes de l'en-tête et de la grille alignées au pixel à 1280 px (13 px d'écart avant), aucun défilement horizontal ni erreur de console ; aller-retour 1280 → 1024 → 1280 et retour d'une leçon conservent la semaine. Captures : `proofs/agenda-semaine-20261202/`.
 - **À qualifier** : Firefox et Safari (gouttière `scrollbar-gutter` sur un en-tête `overflow: hidden`), barres de défilement superposées de macOS, noms d'élèves réels plus longs que ceux de l'aperçu.
 
+## 1er décembre 2026 UTC — R01-T11, recette commerciale de bout en bout (#463), reprise le 4 décembre
+
+- Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur le socle [`45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). La [recette R01](mise-en-service-r01-20261123.md) consigne les huit parcours `PASS` sur le code de [`372f4ea5`](https://github.com/tomyrms/Drivy/commit/372f4ea569348e311d351a9f52c1afef250aa4ab), les réglages privés à fournir et la recette courte. [261 contrôles Chromium](https://github.com/tomyrms/Drivy/actions/runs/47299408214) et [CI API et web](https://github.com/tomyrms/Drivy/actions/runs/47299395140) après rebase sur `e4f618f2`.
+- Le navigateur suit une même école, de l’ouverture par code à la résiliation, avec deux factures, un SMTP Mailpit et la réconciliation des règlements. PostgreSQL valide l’isolation, les commandes concurrentes et les jobs à dates contrôlées. La répétition sur une sauvegarde vérifiée du homelab passe de 84 à 86 migrations sans facture ni restriction ajoutée.
+- La ligne de mensualité ne répète plus une période déjà inscrite dans son libellé. Le changement concerne le rendu des nouveaux PDF. Le test rouvre le document et vérifie également les dates d’une ligne qui en a besoin.
+- L’ouverture par code et la reprise sont qualifiées sur iPhone et iPad simulés, avec réseau synthétique. Le presse-papiers, le reçu et l’écriture unique sont vérifiés avec Chromium et PostgreSQL. La [fiche de recette](mise-en-service-r01-20261123.md) relie les rapports.
+- **Homelab** : l’aperçu avant fusion sert `14c7999b`. Le SHA effectivement servi et les vérifications figureront dans la section Déploiement homelab de la [PR #519](https://github.com/tomyrms/Drivy/pull/519). L’environnement sert à l’essai sur données fictives, services de facturation automatique et SMTP désactivés.
+
 ## 1er décembre 2026 — Audit de cohérence iOS : Messages, rédaction, iPad (chantier 3)
 
 - Branche `tomyrms/drivy-ui-messages-ios`, à jour de `master` (45e28c67, fusionné). Rien déployé, homelab non touché. Source : audit de cohérence UI du 01/12, chantier 3.

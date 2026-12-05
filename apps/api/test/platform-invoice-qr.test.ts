@@ -221,6 +221,25 @@ describe('document et courriel', () => {
     });
   });
 
+  it('n’imprime pas deux fois les dates dans une ligne de mensualité déjà libellée avec sa période', async () => {
+    const period = { startsOn: '2026-11-01', endsOn: '2026-11-30' };
+    const label = 'Abonnement du 01.11.2026 au 30.11.2026';
+    const pdf = await renderInvoicePdf(model({
+      kind: 'PERIOD', period,
+      lines: [
+        { label, periodStart: period.startsOn, periodEnd: period.endsOn, amount: 40_000, discount: 0, net: 40_000 },
+        { label: 'Ajustement', periodStart: '2026-10-01', periodEnd: '2026-10-31', amount: 0, discount: 0, net: 0 },
+      ],
+    }));
+    await inspectPdf(pdf, async document => {
+      const { items } = await (await document.getPage(1)).getTextContent();
+      const printed = items.flatMap(item => 'str' in item ? [item.str] : []);
+      expect(printed).toContain(label);
+      expect(printed.filter(text => text === '01.11.2026 au 30.11.2026')).toHaveLength(1);
+      expect(printed).toContain('01.10.2026 au 31.10.2026');
+    });
+  });
+
   it('conserve le latin étendu et les caractères supplémentaires du jeu SIX dans la facture et le QR', async () => {
     const extendedRecipient = { ...recipient, name: 'Auto-école Ła\u0328ka Șerban €', street: 'Rue du Crêt Ź 2' };
     const payment = planOf(snapshot({ recipient: extendedRecipient })).data;
