@@ -161,7 +161,8 @@ import XCTest
             let attention = app.buttons["live-observation-status-ATTENTION"]
             XCTAssertTrue(priority.waitForExistence(timeout: 20), app.debugDescription)
             XCTAssertTrue(app.buttons["live-observation-theme-Signalisation"].exists)
-            XCTAssertFalse(attention.exists, "Une appréciation demande d’abord le choix d’un thème.")
+            // Réservée à l’écran (disabledSurface), masquée à VoiceOver : l’appréciation n’agit qu’après le choix d’un thème.
+            XCTAssertFalse(attention.exists && attention.isEnabled, "Une appréciation demande d’abord le choix d’un thème.")
             capture(app, name: "signal-themes-\(appearance.lowercased())")
             priority.tap()
             XCTAssertTrue(attention.waitForExistence(timeout: 5))

@@ -63,16 +63,13 @@ import XCTest
         }
     }
 
-    /// Le geste part sous la barre de navigation (titre large et champ de recherche, y 62 à 176 sur iPhone) : parti de 15 % de la liste
-    /// (y 131), il tombait dans le champ de recherche et ne tirait jamais la liste (runs 43020463769 et 43024752953 : aucune boîte
-    /// relue). Lent, avec maintien, pour dépasser le seuil du tirer-pour-actualiser et s'y tenir.
-    private func pullToRefresh(_ app: XCUIApplication) {
+    /// Le geste part d'une ligne de la liste déjà visible, jamais d'un calcul sous la barre de navigation : sur iPhone, parti de 15 % de
+    /// la liste, il tombait dans le champ de recherche (runs 43020463769 et 43024752953) ; sur iPad (iPadOS 26), parti 10 pt sous le
+    /// champ, il restait dans la barre de la colonne et déplaçait la fenêtre de l'app au lieu de tirer la liste (run 47552205712).
+    /// Lent, avec maintien, pour dépasser le seuil du tirer-pour-actualiser et s'y tenir.
+    private func pullToRefresh(_ app: XCUIApplication, from anchor: XCUIElement) {
         let list = directory(in: app)
-        let field = app.searchFields.firstMatch
-        let bar = app.navigationBars.firstMatch
-        let barBottom = max(field.exists ? field.frame.maxY : 0, bar.exists ? bar.frame.maxY : 0)
-        let startY = barBottom > 0 ? barBottom + 10 - list.frame.minY : list.frame.height * 0.2
-        let start = list.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: list.frame.width * 0.5, dy: startY))
+        let start = anchor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
         start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
     }
@@ -172,9 +169,10 @@ import XCTest
         XCTAssertTrue(scrollTo(requestsToggle, in: list), app.debugDescription)
         requestsToggle.tap()
         scrollToTop(app)
-        XCTAssertTrue(row(app, "Élève demande", 1).isHittable, app.debugDescription)
+        let first = row(app, "Élève demande", 1)
+        XCTAssertTrue(first.isHittable, app.debugDescription)
 
-        pullToRefresh(app)
+        pullToRefresh(app, from: first)
         // Les demandes ont changé ailleurs : la première est retirée, une dixième arrive.
         let tenth = row(app, "Élève demande", 10)
         XCTAssertTrue(scrollTo(tenth, in: list), "Nouvelle demande absente : \(app.debugDescription)")
