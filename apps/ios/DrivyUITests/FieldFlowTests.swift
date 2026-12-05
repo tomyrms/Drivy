@@ -150,6 +150,7 @@ import XCTest
     }
 
     func testObservationActionsAndStatusStayReadableInLargeText() {
+        var regularStatusHeight: CGFloat = 0
         for largeText in [false, true] {
             let appearance = largeText ? "dark" : "light"
             let app = launch("observations", largeText: largeText, appearance: appearance)
@@ -168,6 +169,11 @@ import XCTest
             for _ in 0..<5 where !positive.exists || !positive.isHittable { app.swipeUp() }
             XCTAssertTrue(positive.isHittable, app.debugDescription)
             XCTAssertTrue(positive.isSelected)
+            if largeText {
+                XCTAssertGreaterThan(positive.frame.height, regularStatusHeight)
+            } else {
+                regularStatusHeight = positive.frame.height
+            }
             capture(app, name: "observation-appréciation-\(appearance)")
             app.terminate()
         }
@@ -360,7 +366,7 @@ import XCTest
     private func launch(_ screen: String, largeText: Bool = false, appearance: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
-        if largeText { app.launchEnvironment["DRIVY_VISUAL_LARGE_TEXT"] = "1" }
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if let appearance { app.launchArguments += ["-drivy.appearance", appearance] }
         app.launch()
         return app

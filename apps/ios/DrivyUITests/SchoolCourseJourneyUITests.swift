@@ -266,6 +266,7 @@ import XCTest
         modes.buttons["Appel"].tap()
         let present = app.buttons["course-attendance-present"]
         reveal(present, in: app)
+        XCTAssertEqual(present.frame.height, 44, accuracy: 0.5)
         present.tap()
         assertWitness("mutations=2; events=payment,attendance; unexpected=0; mail=0; messages=0", in: app)
         XCTAssertTrue(present.isSelected)

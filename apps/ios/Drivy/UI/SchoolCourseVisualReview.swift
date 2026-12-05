@@ -56,7 +56,7 @@ struct SchoolCourseVisualReview: View {
     let attendance: SchoolCourseAttendanceWorkspace
 
     init(screen: String) throws {
-        let isJourney = ["course-offered", "course-offer-expired", "course-cancel-success", "course-after-deadline", "course-facts", "course-attendance-only"].contains(screen)
+        let isJourney = ["course-offered", "course-offer-expired", "course-cancel-success", "course-after-deadline", "course-facts"].contains(screen)
         self.isJourney = isJourney
         let probe = SchoolCourseVisualProbe()
         self.probe = probe
@@ -88,7 +88,7 @@ struct SchoolCourseVisualReview: View {
             minParticipants: 4, policyVersion: 1, selfCancelHours: 24, selfCancellationDeadline: iso.string(from: first.addingTimeInterval(-86_400)),
             firstStartsAt: occurrences[0].startsAt, lastEndsAt: occurrences[3].endsAt, totalMinutes: 480,
             publishedAt: editing ? nil : iso.string(from: now.addingTimeInterval(-14 * 86_400)), occurrences: occurrences,
-            canManage: !isJourney || facts || screen == "course-attendance-only")
+            canManage: !isJourney || facts)
         let catalogue = SchoolCourseCatalogue(schoolId: school, canManage: true,
             types: [SchoolCourseType(id: type, schoolId: school, stableKey: nil, title: "Sensibilisation", description: "", version: 1, predefined: false)],
             policy: SchoolCoursePolicy(version: 1, selfCancelHours: 24, offerResponseMinutes: 720),

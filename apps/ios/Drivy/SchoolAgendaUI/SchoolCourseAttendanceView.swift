@@ -274,16 +274,17 @@ struct SchoolCourseAttendanceView: View {
                 model.submit(.attendance(enrollmentID: row.enrollmentId, occurrenceID: occurrence.id, status: status,
                     expectedVersion: nil), learnerName: name(row))
             } label: {
-                Label {
-                    Text(SchoolCourseSheetFormat.title(status))
-                        .fontWeight(selected ? .semibold : .regular)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
+                HStack(spacing: DrivySpacing.xxs) {
                     if selected || !typeSize.isAccessibilitySize {
                         Image(systemName: selected ? "checkmark.circle.fill" : icon(status))
+                            .foregroundStyle(selected ? DrivyTheme.accent : DrivyTheme.muted)
                             .accessibilityHidden(true)
                     }
+                    Text(SchoolCourseSheetFormat.title(status))
+                        .fontWeight(selected ? .semibold : .regular)
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
+                .font(.subheadline)
                 .foregroundStyle(DrivyTheme.text)
                 .frame(maxWidth: .infinity)
             }
