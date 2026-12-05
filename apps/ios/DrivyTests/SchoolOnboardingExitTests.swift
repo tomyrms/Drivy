@@ -59,7 +59,8 @@ import Testing
         var masked = false, closed = false
         let ticket = exit.begin(person: person([scope]), apiBaseURL: scope.apiBaseURL, liveWorkspace: nil, mask: { masked = true })
         await exit.finish(ticket, revokePush: {}, closeIdentity: { closed = true })
-        #expect(masked && closed && exit.errorMessage != nil)
+        #expect(masked && closed)
+        #expect(exit.errorMessage == "La session est fermée dans l’app. Ta saisie de l’accueil n’a pas pu être effacée.")
         #expect(try real.read(scope: scope, kind: .staff) == nil)
         #expect(FileManager.default.fileExists(atPath: unreadable.path))
         store.fail = false

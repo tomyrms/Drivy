@@ -22,7 +22,7 @@ struct SchoolAgendaDaySummary: Equatable, Sendable {
         var parts: [String] = []
         if lessonCount > 0 { parts.append(lessonCount == 1 ? "1 leçon" : "\(lessonCount) leçons") }
         if courseCount > 0 { parts.append(courseCount == 1 ? "1 séance collective" : "\(courseCount) séances collectives") }
-        if courseDraft > 0 { parts.append(courseDraft == 1 ? "dont 1 brouillon" : "dont \(courseDraft) brouillons") }
+        if courseDraft > 0 { parts.append(courseDraft == 1 ? "dont 1 pas encore proposée" : "dont \(courseDraft) pas encore proposées") }
         if courseClosed > 0 { parts.append(courseClosed == 1 ? "dont 1 séance annulée" : "dont \(courseClosed) séances annulées") }
         if !isComplete { parts.append("Agenda incomplet") }
         return parts.joined(separator: ", ")

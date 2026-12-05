@@ -131,9 +131,9 @@ enum SchoolObservationFailure: Error, LocalizedError, Equatable {
         case .notFound: "Cette observation n’est pas disponible avec tes droits actuels."
         case .unavailable: "L’école est momentanément inaccessible. La demande en attente reste conservée."
         case .invalidResponse: "La réponse ne peut pas être vérifiée. Conserve la demande pour vérifier son résultat."
-        case .conflict: "L’observation a changé, notamment lors du constat. Relis sa version avant de la modifier."
+        case .conflict: "L’observation a changé. Relis-la avant de la modifier."
         case .anchorNotReady: "Le point de ce signalement attend encore son transfert. L’observation reste en attente."
-        case .reviewRequired: "Un bilan existe déjà. Reprends explicitement cette observation dans le brouillon après relecture."
+        case .reviewRequired: "Un bilan existe déjà. Relis l’observation avant de la reprendre dans le bilan."
         case .uncertain: "Le résultat reste à vérifier. Conserve cette demande et sa référence avant une autre modification."
         case .rejected(let message): message
         }

@@ -16,6 +16,28 @@ import Testing
         #expect(SchoolLessonReportClient.failure(503, "IDENTITY_UNAVAILABLE") == .unavailable)
     }
 
+    @Test func reportErrorsNameTheFieldsAndTheLessonAction() {
+        #expect(SchoolLessonReportClient.failure(422, "REPORT_INCOMPLETE") == .rejected(
+            "Complète les champs « Travail réalisé », « À retenir » et « Prochaine étape » avant d’enregistrer le bilan."))
+        #expect(SchoolLessonReportClient.failure(422, "ANOMALY_REASON_REQUIRED") == .rejected(
+            "Indique la situation du permis et explique les éventuels écarts d’horaire."))
+        #expect(SchoolLessonReportClient.failure(409, "LESSON_NOT_COMPLETED") == .rejected(
+            "Termine la leçon avant d’enregistrer le bilan."))
+        #expect(SchoolLessonReportClient.failure(409, "ENTITLEMENT_NOT_READY") == .rejected(
+            "La leçon ne peut pas encore être décomptée du pack. Contacte l’école."))
+    }
+
+    @Test func planningErrorsNameTheLessonAndItsTariff() {
+        #expect(SchoolPlanningClient.failure(422, "COMMERCIAL_SELECTION_INVALID") == .rejected(
+            "Le tarif de la leçon et ses conditions doivent être valides à la date choisie."))
+        #expect(SchoolPlanningClient.failure(422, "COMMERCIAL_QUANTITY_MISMATCH") == .rejected(
+            "La durée doit correspondre au nombre de leçons choisi."))
+        #expect(SchoolPlanningClient.failure(422, "PRICE_OVERRIDE_REQUIRED") == .rejected(
+            "Le prix doit correspondre au tarif de la leçon."))
+        #expect(SchoolPlanningClient.failure(422, "INVALID_SERVICE_PRODUCT") == .rejected(
+            "Précise la catégorie et la durée de la leçon."))
+    }
+
     @Test func aWriteWhoseProofIsMissingStaysQueuedInsteadOfBeingDroppedAsRefused() async throws {
         let server = MissingReceiptServer(), outbox = ConfigurationOutboxStub()
         let model = SchoolPlanningWorkspace(scope: ConfigurationFixture.scope(), client: client(server),

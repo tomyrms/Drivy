@@ -7,6 +7,14 @@
 - Contraste calculé : `disabledText` sur `disabledSurface` 4,67:1 en clair, 3,15:1 en sombre (couple déjà employé par le bouton primaire désactivé ; un contrôle inactif est hors du seuil 4,5:1).
 - **À qualifier** : CI iOS (sélection d'après le diff, puis passe finale iPhone + iPad sur les suites touchées, notée dans la PR) ; contrôle à l'œil en clair et en sombre ; lisibilité au soleil et VoiceOver sur appareil.
 
+## 4 décembre 2026 — Audit de cohérence iOS et iPadOS · Vocabulaire à l’écran
+
+- P4 et C12 : les erreurs citent les champs « Travail réalisé », « À retenir » et « Prochaine étape », les actions de fin de leçon et le tarif de la leçon selon le refus reçu.
+- C11 : cours « Pas encore proposé », compteur de séances accordé au singulier et au pluriel, et action « Enregistrer et quitter » dans l’éditeur.
+- C14bis, C16 et C17 : « Garder et quitter », « Saisie conservée sur cet appareil », « Envoi du bilan », « observations privées » et « saisie » dans les écrans et messages concernés. Le bandeau de conservation locale couvre les objectifs de préparation et le souhait de l’élève. « Bilan conservé » aurait désigné une autre donnée.
+- Vérification locale : revue du diff et des identifiants, des codes d’erreur et des appels conservés. Assertions d’agenda, de clients API, de la sortie d’accueil et des parcours de cours et de bilan mises à jour. Captures synthétiques de l’éditeur prévues dans le test UI, en clair et en sombre.
+- Exécuté sur runner Apple : run `affected=true` 47536727931 (tête 8c82bc42) vert, tous les tests métier et la fumée UI (`LaunchTests`, `NativeNavigationTests`) sur iPhone. Passe finale iPhone + iPad de `SchoolCourseJourneyUITests` et `SchoolReportFlowUITests` sur la tête finale : voir la PR #524. Rendu sur appareils et VoiceOver à vérifier sur le terrain.
+
 ## 2 décembre 2026 — Audit de cohérence web : formulaires et états communs (chantier Web 3, W05, W06, W09, W11, W13, W14)
 
 - Branche `tomyrms/drivy-ui2-formulaires-web`, depuis `master` e4f618f2. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W05, W06, W09, W11, W13 et W14. Vérifié le 5 décembre 2026.

@@ -115,15 +115,31 @@ import XCTest
     }
 
     func testCourseEditorProtectsOnlyAnActualChange() throws {
-        let app = launch("course-editor")
-        defer { app.terminate() }
+        XCUIDevice.shared.appearance = .light
+        var app = launch("course-editor")
+        defer {
+            app.terminate()
+            XCUIDevice.shared.appearance = .light
+        }
+        XCTAssertTrue(app.textFields["course-title"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.navigationBars["Pas encore proposé"].exists, app.debugDescription)
+        attachScreen("Cours pas encore proposé — clair", in: app)
+        // Relancer en sombre avec les arguments de la campagne visuelle : changer l’apparence de l’appareil pendant
+        // que l’app tourne laissait la capture en clair (runs 47548604473 et 47567901840).
+        app.terminate()
+        XCUIDevice.shared.appearance = .dark
+        app = launch("course-editor", dark: true)
         let title = app.textFields["course-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 15), app.debugDescription)
-        app.navigationBars["Brouillon"].buttons["Fermer"].tap()
+        let editor = app.navigationBars["Pas encore proposé"]
+        XCTAssertTrue(editor.exists, app.debugDescription)
+        attachScreen("Cours pas encore proposé — sombre", in: app)
+        editor.buttons["Fermer"].tap()
         XCTAssertFalse(app.alerts["Quitter sans enregistrer ?"].exists)
         title.tap(); title.typeText(" modifié")
-        app.navigationBars["Brouillon"].buttons["Fermer"].tap()
+        editor.buttons["Fermer"].tap()
         XCTAssertTrue(app.alerts["Quitter sans enregistrer ?"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.alerts.buttons["Enregistrer et quitter"].firstMatch.exists, app.debugDescription)
         try tapAlertAction(in: app, identifier: "Continuer la saisie")
         XCTAssertTrue((title.value as? String)?.contains("modifié") == true)
     }
@@ -320,13 +336,14 @@ import XCTest
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
-    private func launch(_ screen: String, largeText: Bool = false) -> XCUIApplication {
+    private func launch(_ screen: String, largeText: Bool = false, dark: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        if dark { app.launchArguments += ["-AppleInterfaceStyle", "Dark", "-drivy.appearance", "dark"] }
         app.launch()
         return app
     }
