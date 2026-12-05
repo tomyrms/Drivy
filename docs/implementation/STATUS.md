@@ -1,3 +1,13 @@
+## 5 décembre 2026 — Audit de cohérence web · plateforme et abonnement (W17, W18 et W20)
+
+- Les trois constats du 2 décembre ont été reproduits sur `master` `ea4b6f51`, après la fusion de la PR #519.
+- W17 · « Tableau de bord » figure dans l’arbre d’accessibilité comme titre de niveau 2 et nom de la section. Le titre est masqué comme celui des autres panneaux.
+- W18 · Les factures sans document affichent le badge secondaire « PDF indisponible ». Quand la place manque, la ligne empile l’intitulé et le montant pour les garder lisibles avec le badge. Le test de rendu couvre aussi l’action Télécharger des factures avec PDF.
+- W20 · Le relevé et les chiffres des écoles adoptent leurs dispositions empilées selon la largeur du panneau en rem. Les libellés et les montants reviennent à la ligne dans leur cellule.
+- Vérifié dans l’aperçu synthétique Chromium aux 12 combinaisons de 375, 768 et 1280 px, des thèmes clair et sombre et du texte à 100 % et 200 % (racine de 16 et 32 px). À 1280 px et 200 %, le débordement horizontal de la Plateforme passe de 160 à 0 px. À 375 px et 200 %, les intitulés et les montants des factures restent séparés. Le filtrage, l’ouverture des lignes d’écoles au clavier et le détail des factures ont été rejoués. [Captures avant/après](proofs/plateforme-20261205/).
+- `npm run typecheck`, `npm run build`, build de l’aperçu et `git diff --check` réussis. Vitest Web · 107 fichiers, 1 195 tests réussis et 1 échec attendu. Smoke de l’aperçu · 34 contrôles réussis. Aucun script lint Web dédié dans le dépôt.
+- **À qualifier** · Safari et Firefox, taille du texte réglée par le navigateur et navigation avec un lecteur d’écran. Les vérifications portent sur l’aperçu local. Aucun déploiement.
+
 ## 2 décembre 2026 — Audit de cohérence web : navigation et annuaires (chantier Web 2, W02, W03, W04, W07, W19)
 
 - Branche `tomyrms/drivy-ui2-navigation-web`, depuis `master` cc035054. Rien déployé, homelab non touché. Source : deuxième audit de cohérence UI du 02/12, constats W02, W03, W04, W07 et W19.
