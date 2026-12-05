@@ -47,7 +47,7 @@ function LeaveDialog({ open, canSave, busy, onStay, onSave, onDiscard }: { open:
     <DialogHeader><DialogTitle>Quitter sans enregistrer ?</DialogTitle><DialogDescription>Les modifications de ce cours ne sont pas enregistrées.</DialogDescription></DialogHeader>
     <DialogFooter><Button variant="outline" disabled={busy} onClick={onStay}>Continuer la saisie</Button>
       {canSave && <Button variant="outline" disabled={busy} onClick={onSave}>Enregistrer le brouillon et quitter</Button>}
-      <Button variant="destructive" disabled={busy} onClick={onDiscard}>Abandonner</Button></DialogFooter>
+      <Button variant="destructive" disabled={busy} onClick={onDiscard}>Quitter sans enregistrer</Button></DialogFooter>
   </DialogContent></Dialog>;
 }
 
