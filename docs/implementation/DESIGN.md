@@ -546,6 +546,8 @@ Relevé factuel du 29 septembre 2026 sur la branche `codex/revue-integration-202
 
 ### Gravité basse
 
+- **Exception de teinte sur Aujourd’hui.** La carte (`SchoolUI/SchoolTodayView.swift`) garde `.tint(.blue)` pour le point de position MapKit. L’accent pastel du thème sombre le faisait lire comme une position périmée.
+
 15. **Largeurs et seuils en littéraux.** Colonnes de 720 (défaut), 800 (`SchoolAgendaUI/SchoolAgendaView.swift:86`), 820 (`SchoolAgendaUI/SchoolPlanningView.swift:20`, `SchoolAgendaUI/SchoolStartNowView.swift:208`, `SchoolInvitationsUI/SchoolInvitationsView.swift:355`, `:488`), 640 (`SchoolCaptureUI/SchoolCaptureLiveView.swift:71`, `:80`), 600 (`SchoolUI/SchoolTodayView.swift:66`), 560 (`SchoolInvitationsUI/SchoolInvitationsView.swift:425`, `SchoolJoinUI/SchoolCodeJoinView.swift:27`, `:180`, `SchoolCaptureUI/SchoolLiveObservationSheet.swift:35`) et 680 (`UI/DrivyComponents+Agenda.swift:266`). Seuil 760 recopié (`SchoolCaptureUI/SchoolCaptureLiveView.swift:43`) au lieu de `DrivyMapLayout.sidebarBreakpoint` (employé par `SchoolCaptureUI/SchoolCaptureReplayView.swift:163`) ; seuil 960 sans nom (1000 et 900 remplacés le 01/12/2026 par `DrivyLayout.wideBreakpoint`) ; popover figé à 480 × 560 (`SchoolCaptureUI/SchoolCaptureLiveView.swift:257-258`).
 16. **Espacements hors échelle.** `spacing: 16` (`SchoolCaptureUI/SchoolCapturePreparationView.swift:428`), `padding(.vertical, 1)` (`SchoolCaptureUI/SchoolCaptureReplayView.swift:376`).
 17. **Graisse hors échelle.** `.caption.weight(.heavy)` sur les repères du replay (`SchoolCaptureUI/SchoolCaptureReplayView.swift:391`, `:610`) ; heure de la leçon en `.title3.weight(.bold)` (`SchoolUI/SchoolTodayView.swift:150`), entre `drivySection` et `drivyTitle`.

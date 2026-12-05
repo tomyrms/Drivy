@@ -1,3 +1,12 @@
+## 5 décembre 2026 — Audit de cohérence iOS et iPadOS · Résidus de jetons
+
+- C7 et C8 : le bandeau « Trajet en cours » laisse passer le titre et le nom de l’élève sur plusieurs lignes aux tailles d’accessibilité, avec `DrivyLayout.tapTarget`. L’alerte de messagerie se ferme par « Fermer ».
+- C9, C10 et C13 : les statuts d’appel passent sur `DrivySelectionCardStyle` (variante compacte à 44 pt), la confirmation devient « Valider le cours », le menu des inscrits prend `DrivyLayout.tapTarget`.
+- C15, C18 et `SchoolMapCourse` : pictogramme « Signaler » et pastilles d’appréciation retirés aux tailles d’accessibilité, voile de la carte flottante en `DrivyTheme.floatingCardScrim`, flèche de position en `@ScaledMetric`. C14 était déjà résolu sur master (`DrivyMapLayout.sidebarBreakpoint`).
+- `.tint(.blue)` de la carte d’Aujourd’hui consigné comme exception dans `DESIGN.md`.
+- Exécuté : sélection iPhone `affected=true` (run 47571204049) avec 6 suites UI vertes et 712 tests métier sur 713 (seul échec : `MessagingMediaRealRelayTests`, relais réel). Passe finale iPhone + iPad sur la tête fusionnée avec master : voir la PR #525.
+- Reste à qualifier sur appareil : Dynamic Type AX, VoiceOver et contraste réel de l’appel en sombre.
+
 ## 4 décembre 2026 — Audit de cohérence iOS et iPadOS · Vocabulaire à l’écran
 
 - P4 et C12 : les erreurs citent les champs « Travail réalisé », « À retenir » et « Prochaine étape », les actions de fin de leçon et le tarif de la leçon selon le refus reçu.

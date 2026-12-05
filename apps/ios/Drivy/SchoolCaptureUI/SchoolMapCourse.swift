@@ -52,19 +52,21 @@ struct SchoolMapCourse {
 struct SchoolMapPositionMarker: View {
     let course: Double?
     let mapHeading: Double
+    @ScaledMetric(relativeTo: .title2) private var arrowSize: CGFloat = 22
 
     var body: some View {
+        let markerSize = max(34, arrowSize + DrivySpacing.s)
         Group {
             if let course {
                 Image(systemName: "location.north.fill")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(size: arrowSize, weight: .bold))
                     .rotationEffect(.degrees(course - mapHeading))
             } else {
                 Circle().frame(width: 15, height: 15)
             }
         }
         .foregroundStyle(DrivyTheme.route)
-        .frame(width: 34, height: 34)
+        .frame(width: markerSize, height: markerSize)
         .background(DrivyTheme.surfaceRaised, in: Circle())
         .overlay(Circle().strokeBorder(DrivyTheme.routeHalo, lineWidth: 2))
         .shadow(color: DrivyTheme.shadow.opacity(0.2), radius: 3, y: 1)

@@ -463,7 +463,8 @@ struct SchoolCourseRosterSection: View {
                         Menu {
                             Button("Annuler l’inscription", role: .destructive) { presented = .cancel(row) }
                         } label: {
-                            Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
+                            Image(systemName: "ellipsis")
+                                .frame(minWidth: DrivyLayout.tapTarget, minHeight: DrivyLayout.tapTarget)
                         }
                             .disabled(model.isBusy)
                             .accessibilityLabel("Actions pour \(row.learnerDisplayName)")

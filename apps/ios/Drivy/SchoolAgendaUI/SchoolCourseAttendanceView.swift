@@ -6,6 +6,7 @@ import UIKit
 struct SchoolCourseAttendanceView: View {
     @Bindable var model: SchoolCourseAttendanceWorkspace
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var paying: SchoolCourseSheetRow?
     @State private var validating: SchoolCourseSheetRow?
     @State private var reversal: SchoolCourseReversal?
@@ -56,7 +57,7 @@ struct SchoolCourseAttendanceView: View {
                                 isPresented: Binding(get: { validating != nil }, set: { if !$0 { validating = nil } }),
                                 titleVisibility: .visible) {
                 if let row = validating {
-                    Button("Valider") { model.submit(.validate(enrollmentID: row.enrollmentId), learnerName: name(row)) }
+                    Button("Valider le cours") { model.submit(.validate(enrollmentID: row.enrollmentId), learnerName: name(row)) }
                 }
                 Button("Annuler", role: .cancel) { validating = nil }
             }
@@ -138,9 +139,13 @@ struct SchoolCourseAttendanceView: View {
             learnerHeader(row)
             if shown == nil { Text("Non renseigné").font(.subheadline).foregroundStyle(DrivyTheme.muted) }
             if rights?.canTakeAttendance == true {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: DrivySpacing.xs) { statusButtons(row, shown: shown, occurrence: occurrence) }
+                if typeSize.isAccessibilitySize {
                     VStack(spacing: DrivySpacing.xs) { statusButtons(row, shown: shown, occurrence: occurrence) }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: DrivySpacing.xs) { statusButtons(row, shown: shown, occurrence: occurrence) }
+                        VStack(spacing: DrivySpacing.xs) { statusButtons(row, shown: shown, occurrence: occurrence) }
+                    }
                 }
             } else if let status = shown {
                 Text(SchoolCourseSheetFormat.title(status)).font(.subheadline)
@@ -269,12 +274,21 @@ struct SchoolCourseAttendanceView: View {
                 model.submit(.attendance(enrollmentID: row.enrollmentId, occurrenceID: occurrence.id, status: status,
                     expectedVersion: nil), learnerName: name(row))
             } label: {
-                Label(SchoolCourseSheetFormat.title(status), systemImage: selected ? "checkmark.circle.fill" : icon(status))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                HStack(spacing: DrivySpacing.xxs) {
+                    if selected || !typeSize.isAccessibilitySize {
+                        Image(systemName: selected ? "checkmark.circle.fill" : icon(status))
+                            .foregroundStyle(selected ? DrivyTheme.accent : DrivyTheme.muted)
+                            .accessibilityHidden(true)
+                    }
+                    Text(SchoolCourseSheetFormat.title(status))
+                        .fontWeight(selected ? .semibold : .regular)
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                }
+                .font(.subheadline)
+                .foregroundStyle(DrivyTheme.text)
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .tint(selected ? DrivyTheme.accent : nil)
-            .fontWeight(selected ? .semibold : .regular)
+            .buttonStyle(DrivySelectionCardStyle(isSelected: selected, compact: true))
             .accessibilityLabel("\(SchoolCourseSheetFormat.title(status)), \(name(row))")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("course-attendance-\(status.rawValue.lowercased())")

@@ -232,7 +232,13 @@ final class SchoolCaptureSessionController {
     var presentsResumeEnabled: Bool { canResume || (transition == .resuming && state == .preparing) }
     var presentsStopEnabled: Bool { canStop || presentedState == .recording }
     var canRetrySaving: Bool { state == .failed && context != nil }
+    #if DEBUG && targetEnvironment(simulator)
+    /// Élève de la présentation synthétique, sans session de capture réelle.
+    @ObservationIgnored fileprivate var visualReviewLearnerID: UUID?
+    var learnerID: UUID? { context?.session.serverCapture.learnerId ?? visualReviewLearnerID }
+    #else
     var learnerID: UUID? { context?.session.serverCapture.learnerId }
+    #endif
     var canPrepareCapture: Bool { captureID == nil || state == .saved }
     func prepareLiveObservations(client: SchoolObservationClient) {
         guard let active = context, active.scope == permittedScope, let lessonID,
@@ -1054,12 +1060,13 @@ final class SchoolCaptureSessionController {
 extension SchoolCaptureSessionController {
     /// Présentation synthétique seulement : aucune source Core Location, aucun
     /// coffre ni autorisation réelle. Ce chemin n'existe pas dans l'IPA Release.
-    static func visualReviewRecording(lessonID: UUID, recorder: SchoolLiveObservationRecorder? = nil,
+    static func visualReviewRecording(lessonID: UUID, learnerID: UUID, recorder: SchoolLiveObservationRecorder? = nil,
                                      waitingForPosition: Bool = false) -> SchoolCaptureSessionController {
         let controller = SchoolCaptureSessionController()
         controller.state = .recording
         controller.captureID = UUID(uuidString: "00000000-0000-0000-0000-000000009091")!
         controller.lessonID = lessonID
+        controller.visualReviewLearnerID = learnerID
         controller.beginning = ContinuousClock.now.advanced(by: .seconds(-214))
         controller.liveObservations = recorder
         controller.locationMessage = waitingForPosition ? SchoolCaptureLocationSignal.waitingForPosition.message : nil

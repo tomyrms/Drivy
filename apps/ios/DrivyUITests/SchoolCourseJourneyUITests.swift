@@ -128,7 +128,7 @@ import XCTest
         // que l’app tourne laissait la capture en clair (runs 47548604473 et 47567901840).
         app.terminate()
         XCUIDevice.shared.appearance = .dark
-        app = launch("course-editor", dark: true)
+        app = launch("course-editor", appearance: "dark")
         let title = app.textFields["course-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 15), app.debugDescription)
         let editor = app.navigationBars["Pas encore proposé"]
@@ -282,14 +282,17 @@ import XCTest
         modes.buttons["Appel"].tap()
         let present = app.buttons["course-attendance-present"]
         reveal(present, in: app)
+        XCTAssertEqual(present.frame.height, 44, accuracy: 0.5)
         present.tap()
         assertWitness("mutations=2; events=payment,attendance; unexpected=0; mail=0; messages=0", in: app)
+        XCTAssertTrue(present.isSelected)
+        attachScreen("appel-présent-clair", in: app)
         modes.buttons["Validation"].tap()
         XCTAssertTrue(app.staticTexts["4 sur 4 séances obligatoires"].waitForExistence(timeout: 10))
         XCTAssertTrue(validate.isEnabled)
         XCTAssertFalse(app.staticTexts["Cours validé"].exists)
         validate.tap()
-        try tapConfirmation("Valider", in: app)
+        try tapConfirmation("Valider le cours", in: app)
         XCTAssertTrue(app.staticTexts["Cours validé"].waitForExistence(timeout: 10))
         assertWitness("mutations=3; events=payment,attendance,validation; unexpected=0; mail=0; messages=0", in: app)
         attachScreen("accomplissement-explicite", in: app)
@@ -308,6 +311,24 @@ import XCTest
             attachScreen(screen, in: app)
             app.terminate()
         }
+    }
+
+    func testAttendanceOptionsFitLargeTextAndAnnounceSelectionInDarkAppearance() {
+        let app = launch("course-attendance-only", largeText: true, appearance: "dark")
+        defer { app.terminate() }
+        let present = app.buttons["course-attendance-present"]
+        let absent = app.buttons["course-attendance-absent"]
+        let excused = app.buttons["course-attendance-excused"]
+        for status in [present, absent, excused] {
+            reveal(status, in: app)
+            XCTAssertGreaterThanOrEqual(status.frame.height, 44)
+        }
+        XCTAssertLessThan(present.frame.maxY, absent.frame.minY)
+        XCTAssertLessThan(absent.frame.maxY, excused.frame.minY)
+        XCTAssertTrue(excused.isSelected)
+        XCTAssertFalse(present.isSelected)
+        XCTAssertFalse(absent.isSelected)
+        attachScreen("appel-excusé-grand-texte-sombre", in: app)
     }
 
     private func assertStatus(_ label: String, in app: XCUIApplication) {
@@ -336,14 +357,14 @@ import XCTest
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
-    private func launch(_ screen: String, largeText: Bool = false, dark: Bool = false) -> XCUIApplication {
+    private func launch(_ screen: String, largeText: Bool = false, appearance: String = "light") -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchEnvironment["DRIVY_VISUAL_SCREEN"] = screen
-        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH"]
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_CH", "-drivy.appearance", appearance]
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
-        if dark { app.launchArguments += ["-AppleInterfaceStyle", "Dark", "-drivy.appearance", "dark"] }
+        if appearance == "dark" { app.launchArguments += ["-AppleInterfaceStyle", "Dark"] }
         app.launch()
         return app
     }

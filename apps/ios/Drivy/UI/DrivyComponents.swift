@@ -549,6 +549,8 @@ struct DrivyInlineMessage: View {
 /// color alone; VoiceOver hears the Selected trait from the style itself.
 struct DrivySelectionCardStyle: ButtonStyle {
     let isSelected: Bool
+    /// Use the standard tap target when several options share a row.
+    var compact = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -556,8 +558,8 @@ struct DrivySelectionCardStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: DrivyRadius.content, style: .continuous)
         let idleBorder = contrast == .increased ? DrivyTheme.controlBorder : DrivyTheme.border
         return configuration.label
-            .padding(DrivySpacing.m)
-            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+            .padding(compact ? DrivySpacing.xs : DrivySpacing.m)
+            .frame(maxWidth: .infinity, minHeight: compact ? DrivyLayout.tapTarget : 72, alignment: .leading)
             .background(isSelected ? DrivyTheme.accentSoft : DrivyTheme.surfaceCard, in: shape)
             .overlay {
                 shape.strokeBorder(isSelected ? DrivyTheme.accent : idleBorder,

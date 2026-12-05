@@ -43,6 +43,7 @@ struct SchoolObservationView: View {
     @Bindable var model: SchoolObservationWorkspace
     @Bindable var schoolWorkspace: SchoolWorkspace
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var route: ObservationRoute?
     @State private var observationNotice: ObservationNotice?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -183,9 +184,11 @@ struct SchoolObservationView: View {
                     Label {
                         Text("Signaler")
                     } icon: {
-                        Image("Brand-marker").resizable().scaledToFit()
-                            .frame(width: 28, height: 28)
-                            .accessibilityHidden(true)
+                        if !typeSize.isAccessibilitySize {
+                            Image("Brand-marker").resizable().scaledToFit()
+                                .frame(width: 28, height: 28)
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                     .buttonStyle(DrivyPrimaryButtonStyle(size: .field)).accessibilityIdentifier("school-observation-signal")
@@ -281,6 +284,7 @@ struct SchoolObservationComposer: View {
     @Bindable var model: SchoolObservationWorkspace
     let editor: SchoolObservationEditor
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var text: String
     @State private var marker: Bool
     @State private var competencyID: UUID?
@@ -430,13 +434,17 @@ struct SchoolObservationComposer: View {
                     Button { status = value } label: {
                         HStack(spacing: DrivySpacing.s) {
                             // Même pastille que les tuiles du signalement : le symbole et le mot portent l’état.
-                            DrivyObservationGlyphImage(glyph: value.glyph)
-                                .foregroundStyle(value.tone.signal)
-                                .frame(width: 15, height: 15)
-                                .frame(width: 32, height: 32)
-                                .background(value.tone.background, in: Circle())
-                                .accessibilityHidden(true)
-                            Text(value.label).foregroundStyle(DrivyTheme.text)
+                            if !typeSize.isAccessibilitySize {
+                                DrivyObservationGlyphImage(glyph: value.glyph)
+                                    .foregroundStyle(value.tone.signal)
+                                    .frame(width: 15, height: 15)
+                                    .frame(width: 32, height: 32)
+                                    .background(value.tone.background, in: Circle())
+                                    .accessibilityHidden(true)
+                            }
+                            Text(value.label)
+                                .foregroundStyle(DrivyTheme.text)
+                                .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: DrivySpacing.xs)
                             DrivySelectionMark(isSelected: status == value)
                         }.frame(minHeight: DrivyLayout.tapTarget).contentShape(Rectangle())
