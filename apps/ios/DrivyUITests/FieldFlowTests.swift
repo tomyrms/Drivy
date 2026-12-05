@@ -3,7 +3,7 @@ import XCTest
 @MainActor final class FieldFlowTests: XCTestCase {
     func testNewSchoolWithGPSDisabledExplainsTheExplicitStartWithoutGPS() {
         continueAfterFailure = false
-        let app = launch("start-now-gps-disabled")
+        let app = launch("start-now-gps-disabled", appearance: "light")
         let start = app.buttons["start-now-confirm"]
         XCTAssertTrue(start.waitForExistence(timeout: 20), app.debugDescription)
         waitUntilEnabled(start, in: app)
@@ -51,7 +51,7 @@ import XCTest
 
     func testAKnownGPSChoiceIsReusedInACompactCardWithoutTheQuestion() {
         continueAfterFailure = false
-        let app = launch("start-now-gps-known")
+        let app = launch("start-now-gps-known", appearance: "dark")
         let start = app.buttons["start-now-confirm"]
         XCTAssertTrue(start.waitForExistence(timeout: 20), app.debugDescription)
         waitUntilEnabled(start, in: app)

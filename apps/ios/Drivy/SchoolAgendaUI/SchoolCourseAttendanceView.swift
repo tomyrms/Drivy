@@ -289,6 +289,7 @@ struct SchoolCourseAttendanceView: View {
             }
             .buttonStyle(DrivySelectionCardStyle(isSelected: selected, compact: true))
             .accessibilityLabel("\(SchoolCourseSheetFormat.title(status)), \(name(row))")
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("course-attendance-\(status.rawValue.lowercased())")
         }
     }

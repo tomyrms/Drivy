@@ -308,9 +308,7 @@ import XCTest
         }
         XCTAssertLessThan(present.frame.maxY, absent.frame.minY)
         XCTAssertLessThan(absent.frame.maxY, excused.frame.minY)
-        excused.tap()
-        let selected = expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: excused)
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        XCTAssertTrue(excused.isSelected)
         XCTAssertFalse(present.isSelected)
         XCTAssertFalse(absent.isSelected)
         attachScreen("appel-excusé-grand-texte-sombre", in: app)

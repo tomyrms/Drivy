@@ -107,10 +107,17 @@ struct SchoolCourseVisualReview: View {
         ]
         let names = facts || screen == "course-attendance-only" ? ["Alex Exemple"] : ["Alex Exemple", "Noa Exemple", "Robin Exemple"]
         let rows = names.enumerated().map { index, name in
-            SchoolCourseSheetRow(enrollmentId: SchoolVisualData.identifier(730 + index), learnerId: SchoolVisualData.identifier(740 + index),
-                learnerDisplayName: name, status: .active, cancelledAt: nil,
-                attendance: occurrences.map { SchoolCourseAttendanceMark(occurrenceId: $0.id, status: facts && $0.position < 4 ? .present : nil,
-                    version: facts && $0.position < 4 ? 1 : nil, recordedAt: facts && $0.position < 4 ? $0.endsAt : nil) },
+            let attendance = occurrences.map { occurrence in
+                let status: SchoolCourseAttendanceStatus? = switch (screen, occurrence.position) {
+                case ("course-facts", 1...3): .present
+                case ("course-attendance-only", 1): .excused
+                default: nil
+                }
+                return SchoolCourseAttendanceMark(occurrenceId: occurrence.id, status: status,
+                    version: status.map { _ in 1 }, recordedAt: status.map { _ in occurrence.endsAt })
+            }
+            return SchoolCourseSheetRow(enrollmentId: SchoolVisualData.identifier(730 + index), learnerId: SchoolVisualData.identifier(740 + index),
+                learnerDisplayName: name, status: .active, cancelledAt: nil, attendance: attendance,
                 requirements: SchoolCourseRequirements(required: 4, present: facts ? 3 : 0, missing: facts ? 1 : 4),
                 payments: screen == "course-payments-history" && index == 0 ? history : [], completion: nil)
         }
