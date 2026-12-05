@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Skeleton } from '../../components/ui/skeleton';
@@ -26,9 +27,11 @@ export function CommandFeedback({ showSuccess = true, ...props }: CommandFeedbac
   const last = props.runner ? props.runner.outcome : props.outcome;
   const blocked = props.runner ? props.runner.blockedReason : props.blocked;
   const outcome = last && (showSuccess || last.tone !== 'success') ? last : null;
+  const OutcomeIcon = outcome?.tone === 'success' ? CircleCheck : outcome?.tone === 'warning' ? TriangleAlert : CircleAlert;
   return <>
-    {outcome && <Alert variant={outcome.tone === 'error' ? 'destructive' : 'default'}><AlertTitle>{outcome.title}</AlertTitle><AlertDescription>{outcome.message}</AlertDescription>
-      {outcome.needsLogin && <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={() => context.login({ reauthenticate: outcome.code === 'REAUTH_REQUIRED' })}>Se reconnecter</Button></div>}</Alert>}
-    {blocked && <Alert><AlertTitle>Confirmation en attente</AlertTitle><AlertDescription>{blocked}</AlertDescription></Alert>}
+    {outcome && <Alert variant={outcome.tone === 'error' ? 'destructive' : outcome.tone}>
+      <OutcomeIcon aria-hidden="true" /><AlertTitle>{outcome.title}</AlertTitle><AlertDescription>{outcome.message}</AlertDescription>
+      {outcome.needsLogin && <div className="col-start-2 mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={() => context.login({ reauthenticate: outcome.code === 'REAUTH_REQUIRED' })}>Se reconnecter</Button></div>}</Alert>}
+    {blocked && <Alert variant="warning"><TriangleAlert aria-hidden="true" /><AlertTitle>Confirmation en attente</AlertTitle><AlertDescription>{blocked}</AlertDescription></Alert>}
   </>;
 }
