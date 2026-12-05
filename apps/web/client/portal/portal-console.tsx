@@ -92,7 +92,7 @@ export function PortalConsole() {
       <Dialog open={runtime.departure !== null} onOpenChange={open => { if (!open) runtime.setDeparture(null); }}><DialogContent>
         <DialogHeader><DialogTitle>Quitter sans enregistrer ?</DialogTitle><DialogDescription>Vos modifications ne sont pas enregistrées auprès de l’école.</DialogDescription></DialogHeader>
         <DialogFooter><Button variant="outline" onClick={() => runtime.setDeparture(null)}>Continuer la saisie</Button>
-          <Button onClick={() => { const next = runtime.departure; runtime.setDeparture(null); runtime.bypassGuard.current = true; try { next?.proceed(); } finally { runtime.bypassGuard.current = false; } }}>Quitter la page</Button></DialogFooter>
+          <Button onClick={() => { const next = runtime.departure; runtime.setDeparture(null); runtime.bypassGuard.current = true; try { next?.proceed(); } finally { runtime.bypassGuard.current = false; } }}>Quitter sans enregistrer</Button></DialogFooter>
       </DialogContent></Dialog>
       {runtime.identityDialog && <PortalIdentityDialog mode={runtime.identityDialog.mode} initialEmail={runtime.identityDialog.email}
         onCancel={() => runtime.finishIdentity(false)} onConfirmed={runtime.confirmedIdentity} />}

@@ -137,7 +137,7 @@ export async function verifySchoolFirstLesson(options:FirstLessonOptions):Promis
       'Le lien reçu à son adresse vaut vérification : le premier élève peut accepter le rattachement');
     assert(await learnerPage.locator('.entry-facts').getByText(fullName,{exact:true}).isVisible(),
       'L’acceptation présente à l’élève son identité exacte et l’école destinataire avant de créer son dossier');
-    await learnerPage.getByRole('checkbox').check();await learnerPage.getByRole('button',{name:'Rejoindre cette école',exact:true}).click();
+    await learnerPage.getByRole('checkbox').check();await learnerPage.getByRole('button',{name:'Rejoindre l’école',exact:true}).click();
     await learnerPage.getByText(`Vous avez rejoint ${school.name}`,{exact:true}).waitFor();
     await verifyPersonalWelcome({apiOrigin,schoolId,kind:'STUDENT',getAccessToken:()=>getAccessToken(learnerContext),assert,setStage});
   } finally {await learnerContext.close();}

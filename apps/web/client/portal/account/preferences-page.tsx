@@ -142,7 +142,7 @@ function NotificationsSection() {
   }, [state.phase]);
 
   return <section className="account-section" aria-labelledby={`${uid}-notifications`}>
-    <h2 id={`${uid}-notifications`}>Notifications</h2>
+    <h2 id={`${uid}-notifications`}>Notifications · Toutes mes écoles</h2>
     {state.phase === 'loading' && !state.value && <div className="grid gap-3" role="status" aria-label="Chargement des préférences"><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>}
     {state.value && groups.filter(group => visibleNotificationKeys(state.value!).some(item => item.group === group.id)).map(group => <div key={group.id} className="account-switch-group" role="group" aria-labelledby={`${uid}-group-${group.id}`}>
       <h3 id={`${uid}-group-${group.id}`}>{group.title}</h3>

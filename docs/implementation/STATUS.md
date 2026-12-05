@@ -49,6 +49,16 @@
 - Vérifié : `tsc` (client, serveur, contrôle) propre ; suite web entière verte (106 fichiers, 1183 tests) ; aperçu dans Edge (Playwright) à 375, 768, 1024 et 1280 px en clair et en sombre : 0 carte coupée (7 sur 9 avant à 768 et 1024 px), colonnes de l'en-tête et de la grille alignées au pixel à 1280 px (13 px d'écart avant), aucun défilement horizontal ni erreur de console ; aller-retour 1280 → 1024 → 1280 et retour d'une leçon conservent la semaine. Captures : `proofs/agenda-semaine-20261202/`.
 - **À qualifier** : Firefox et Safari (gouttière `scrollbar-gutter` sur un en-tête `overflow: hidden`), barres de défilement superposées de macOS, noms d'élèves réels plus longs que ceux de l'aperçu.
 
+## 5 décembre 2026 — Audit de cohérence Web, compte et invitations (chantier 4)
+
+- W10. Les confirmations d’abandon du portail, des éditeurs de leçon, de cours et d’horaires et des Signalements du compte utilisent « Quitter sans enregistrer ». « Continuer la saisie » conserve les modifications.
+- W12. Après un refus définitif d’invitation, le portail propose « Voir mes écoles » ou « Changer de compte » selon le motif. « Réessayer » relit les invitations dont l’aperçu a changé. Quand le résultat est inconnu, la reprise conserve la demande déjà envoyée.
+- W15 et W16. Le titre « Notifications · Toutes mes écoles » indique la portée du réglage avant les bascules. Le bouton « Rejoindre l’école » reprend le libellé iOS après lecture de l’invitation.
+- Les recettes Chromium avec OIDC, BFF, API et PostgreSQL vérifient le nouveau libellé pour les invitations par e-mail et par code.
+- Vérifié sous Node 24 avec la suite Vitest Web, le contrôle TypeScript, les compilations du client, du BFF et de l’aperçu, et `git diff --check`. Le projet Web ne définit pas de commande de lint.
+- 56 parcours Chromium à 375 et 1280 px en clair et en sombre sur données fictives, complétés par 34 contrôles de fumée. Contrôle des confirmations d’abandon au clavier, du titre et de la synchronisation des notifications, de l’acceptation nominale, des refus et de la reprise après perte de réponse. La reprise envoie le même corps de demande. Captures et résultats conservés localement.
+- À qualifier sur le service déployé, dans Safari et avec un lecteur d’écran.
+
 ## 1er décembre 2026 UTC — R01-T11, recette commerciale de bout en bout (#463), reprise le 4 décembre
 
 - Les lots [#453 à #462](https://github.com/tomyrms/Drivy/issues/452) sont fusionnés sur le socle [`45e28c67`](https://github.com/tomyrms/Drivy/commit/45e28c67d868339b921afa51e242def5f551dfa7). La [recette R01](mise-en-service-r01-20261123.md) consigne les huit parcours `PASS` sur le code de [`372f4ea5`](https://github.com/tomyrms/Drivy/commit/372f4ea569348e311d351a9f52c1afef250aa4ab), les réglages privés à fournir et la recette courte. [261 contrôles Chromium](https://github.com/tomyrms/Drivy/actions/runs/47299408214) et [CI API et web](https://github.com/tomyrms/Drivy/actions/runs/47299395140) après rebase sur `e4f618f2`.
