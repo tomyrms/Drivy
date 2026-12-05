@@ -93,10 +93,15 @@ describe('espace abonnement : relevé et factures', () => {
     expect(page).not.toContain('Intégrale');
   });
 
-  it('une facture au document conservé se télécharge ; sans document, le bouton est désactivé et le dit', () => {
+  it('une facture au document conservé se télécharge ; sans document, la ligne affiche le badge et désactive le bouton', () => {
     const html = render({ ...base, invoices: [invoice(), invoice({ id: uuid(3), number: '2026-0008', kind: 'PERIOD', periodStart: '2026-12-01', periodEnd: '2026-12-31', hasDocument: false })] });
     expect(html).toContain(`aria-label="Télécharger ${invoiceFileName(invoice())}"`);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Document de 2026-0008 indisponible"|<button[^>]*aria-label="Document de 2026-0008 indisponible"[^>]*disabled=""/);
+    const rows = html.match(/<li><div class="subscription-invoice-row">.*?<\/li>/g) ?? [];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).not.toContain('disabled=""');
+    expect(rows[0]).not.toContain('PDF indisponible');
+    expect(rows[1]).toMatch(/<span[^>]*data-variant="secondary"[^>]*>PDF indisponible<\/span>/);
   });
 });
 
