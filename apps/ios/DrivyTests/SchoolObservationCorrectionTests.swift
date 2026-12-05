@@ -146,7 +146,7 @@ import Testing
         #expect(await workspace.remove(first, reason: "Doublon"))
         try await HubFixture.wait { workspace.correctionNotices[first.id] != nil }
         // Refus de l'école : la demande s'arrête, la ligne dit pourquoi, rien ne reste conservé.
-        #expect(workspace.correctionNotices[first.id] == SchoolObservationFailure.conflict.errorDescription)
+        #expect(workspace.correctionNotices[first.id] == "L’observation a changé. Relis-la avant de la modifier.")
         #expect(workspace.correction(for: first.id) == nil)
         #expect(try store.commands(scope: scope(), lessonID: HubFixture.lessonID).isEmpty)
         // Une nouvelle demande sur la même observation efface le refus.

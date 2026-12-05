@@ -31,7 +31,7 @@ extension SchoolCommandKind {
         case .saveWish: "Souhait de l’élève"
         case .completeLesson: "Fin de la leçon"
         case .saveReportDraft: "Bilan de la leçon"
-        case .publishReportDraft: "Publication du bilan"
+        case .publishReportDraft: "Envoi du bilan"
         case .updateLessonSharing: "Partage avec l’élève"
         case .createObservation, .updateObservation, .removeObservation: "Observation"
         case .recordPermitCheck: "Permis d’élève vu"
